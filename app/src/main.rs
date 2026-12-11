@@ -155,23 +155,18 @@ fn open_support_page() {
     westplay_host::browser::open(SUPPORT_PAGE);
 }
 
-/// WestPlay's pages elsewhere, at the foot of the companion's list.
+/// MarkPlay's community link, at the foot of the companion's list.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Social {
-    YouTube,
     Discord,
-    Patreon,
 }
 
-/// Opens one of WestPlay's pages elsewhere (its YouTube channel, its Discord, its Patreon) in the player's browser.
-/// The addresses are fixed here, as the support page's.
+/// Opens MarkPlay's community link in the player's browser.
 #[tauri::command]
 fn open_social(site: Social) {
     westplay_host::browser::open(match site {
-        Social::YouTube => "https://www.youtube.com/@tyraness",
-        Social::Discord => "https://discord.com/invite/Jt34SmwU6",
-        Social::Patreon => "https://www.patreon.com/c/westmods",
+        Social::Discord => "https://discord.gg/JNqYadN8dG",
     });
 }
 

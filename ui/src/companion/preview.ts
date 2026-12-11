@@ -377,15 +377,7 @@ export function answer(command: string, args?: Record<string, unknown>): Promise
       window.open('https://kreosus.com/enes-less', '_blank', 'noopener')
       return later(undefined)
     case 'open_social':
-      window.open(
-        args?.site === 'youtube'
-          ? 'https://www.youtube.com/@tyraness'
-          : args?.site === 'patreon'
-            ? 'https://www.patreon.com/c/westmods'
-            : 'https://discord.com/invite/Jt34SmwU6',
-        '_blank',
-        'noopener',
-      )
+      window.open('https://discord.gg/JNqYadN8dG', '_blank', 'noopener')
       return later(undefined)
     case 'app_log_place':
       return later('C:\\Users\\Player\\Documents\\WestPlay\\logs\\app.log')
