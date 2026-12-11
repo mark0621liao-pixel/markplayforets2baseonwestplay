@@ -747,11 +747,6 @@ impl OffscreenWebView {
         cookies_of(&self.webview, uri)
     }
 
-    /// Deletes the cookies this WebView's profile sends to `uri`.
-    pub fn delete_cookies_for(&self, uri: &str) -> Result<(), Error> {
-        delete_cookies_of(&self.webview, uri)
-    }
-
     /// Adds `cookies` to this WebView's profile (or updates them: the same name, domain and path).
     pub fn add_cookies(&self, cookies: &[Cookie]) -> windows::core::Result<()> {
         use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_COOKIE_SAME_SITE_KIND, ICoreWebView2_2};
@@ -1057,37 +1052,6 @@ pub(crate) fn cookies_of(webview: &ICoreWebView2, uri: &str) -> Result<Vec<Cooki
         }),
     )?;
     Ok(read.take())
-}
-
-/// Deletes every cookie `webview`'s profile sends to `uri` (without touching other sites' cookies).
-pub(crate) fn delete_cookies_of(webview: &ICoreWebView2, uri: &str) -> Result<(), Error> {
-    use webview2_com::GetCookiesCompletedHandler;
-    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_2;
-    // SAFETY: the WebView's own cookie manager, alive while it is.
-    let manager = unsafe { webview.cast::<ICoreWebView2_2>()?.CookieManager()? };
-    let deleter = manager.clone();
-    let uri = HSTRING::from(uri);
-    GetCookiesCompletedHandler::wait_for_async_operation(
-        // SAFETY: `uri` lives through the call; the handler is kept alive until WebView2 calls it.
-        Box::new(move |handler| unsafe {
-            manager.GetCookies(&uri, &handler).map_err(webview2_com::Error::WindowsError)
-        }),
-        Box::new(move |error, list| {
-            error?;
-            let Some(list) = list else { return Ok(()) };
-            // SAFETY: the list WebView2 handed over, iterated within its count; each cookie deleted via its manager.
-            unsafe {
-                let mut count = 0;
-                list.Count(&mut count)?;
-                for at in 0..count {
-                    let cookie = list.GetValueAtIndex(at)?;
-                    let _ = deleter.DeleteCookie(&cookie);
-                }
-            }
-            Ok(())
-        }),
-    )?;
-    Ok(())
 }
 
 #[cfg(test)]

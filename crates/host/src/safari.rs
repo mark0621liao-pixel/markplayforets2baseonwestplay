@@ -536,57 +536,6 @@ impl Safari {
         self.tabs.iter().find(|tab| tab.id == shown.tab).map(|tab| (shown, &tab.view))
     }
 
-    /// Safari's shared WebView2 environment (also used by the desktop Twitch sign-in window so cookies are shared).
-    pub fn environment(&self) -> &ICoreWebView2Environment {
-        &self.environment
-    }
-
-    /// Whether the Safari/Twitch WebView2 profile currently holds a Twitch session cookie (`auth-token`).
-    pub fn twitch_signed_in(&self, stage: &Stage) -> bool {
-        let check = |view: &OffscreenWebView| {
-            view.cookies("https://www.twitch.tv/")
-                .is_ok_and(|cookies| cookies.iter().any(|c| c.name == "auth-token" && !c.value.is_empty()))
-        };
-        if let Some(tab) = self.tabs.first() {
-            return check(&tab.view);
-        }
-        let Ok(view) = OffscreenWebView::on_screen(stage, 64, 64, self.environment.clone()) else {
-            return false;
-        };
-        let signed_in = check(&view);
-        let _ = stage.remove(&view);
-        signed_in
-    }
-
-    /// Signs Twitch out by clearing Twitch cookies on Safari's profile (leaving other sites' cookies intact) and
-    /// reloading the Twitch app tab if it is open.
-    pub fn twitch_sign_out(&mut self, stage: &Stage) {
-        const URIS: [&str; 4] = [
-            "https://www.twitch.tv/",
-            "https://twitch.tv/",
-            "https://id.twitch.tv/",
-            "https://passport.twitch.tv/",
-        ];
-        let clear = |view: &OffscreenWebView| {
-            for uri in URIS {
-                let _ = view.delete_cookies_for(uri);
-            }
-        };
-        if let Some(tab) = self.tabs.first() {
-            clear(&tab.view);
-        } else if let Ok(view) = OffscreenWebView::on_screen(stage, 64, 64, self.environment.clone()) {
-            clear(&view);
-            let _ = stage.remove(&view);
-        }
-        self.reload_twitch();
-    }
-
-    /// Reloads the reserved Twitch app tab (`TWITCH_TAB = 900_000`) if it is currently live.
-    pub fn reload_twitch(&self) {
-        const TWITCH_TAB: u32 = 900_000;
-        self.with(TWITCH_TAB, |web| unsafe { web.Reload() });
-    }
-
     pub fn command(&mut self, stage: &Stage, command: &Command) -> Result<(), webview::Error> {
         match command {
             Command::Show { tab, url, x, y, width, height, zoom, covers, dark, radius, language } => {

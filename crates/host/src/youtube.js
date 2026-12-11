@@ -104,10 +104,14 @@
     }
     return wait > 0
   }
+  const AD_URL_RE = /(doubleclick\.net|googlesyndication\.com|googleadservices\.com|\/api\/stats\/ads|\/pagead\/|\/ptracking|\/get_midroll_info)/i
   const fetch = window.fetch
   window.fetch = function (input, init) {
-    const result = fetch.call(this, input, init)
     const url = typeof input === 'string' ? input : (input?.url ?? '')
+    if (AD_URL_RE.test(url)) {
+      return Promise.resolve(new Response('', { status: 204 }))
+    }
+    const result = fetch.call(this, input, init)
     if (url.includes('/videoplayback')) {
       result
         .then(async (response) => {
@@ -143,7 +147,7 @@
   }
 
   // And any ad slots that come anyway taken out of the player data, wherever it comes from, as uBlock does.
-  const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams']
+  const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams', 'adBreakParams', 'adSafetyReason']
   const strip = (data) => {
     if (data && typeof data === 'object') {
       for (const key of AD_KEYS) delete data[key]
@@ -185,6 +189,8 @@
       object-fit: contain !important; }
     /* Filling a box of another shape (the Dashboard's Now Playing): cropped, no bars. */
     html.westplay-crop #movie_player video { object-fit: cover !important; }
+    .ytp-ad-overlay-container, .ytp-ad-module, .ytp-ad-player-overlay, .ytp-ad-player-overlay-layout,
+    ytd-enforcement-message-view-model { display: none !important; visibility: hidden !important; }
   `
   const addStyle = () => {
     const parent = document.head || document.documentElement
@@ -815,6 +821,8 @@
     return `${videos.length} video(s) in a ${page} page: ${each.join('; ')}${held.length ? `; held by ${held.join(', ')}` : ''}`
   }
 
+  let adMuting = false
+  let adWasMuted = false
   let last = ''
   let lastAt = 0
   // The last video YouTube's warning was got past for (asked for again once).
@@ -828,6 +836,39 @@
     const p = player()
     if (!p) return
     listen(p)
+    // Fallback AdBlock: if a YouTube ad somehow slips past request/JSON stripping, mute, click skip, and fast-forward.
+    const adShowing = p.classList?.contains('ad-showing') || p.classList?.contains('ad-interrupting')
+    const adVideo = document.querySelector('#movie_player video')
+    if (adShowing) {
+      for (const sel of ['.ytp-skip-ad-button', '.ytp-ad-skip-button', '.ytp-ad-skip-button-modern', '.ytp-ad-skip-button-container button']) {
+        const btn = document.querySelector(sel)
+        if (btn && typeof btn.click === 'function') {
+          try { btn.click() } catch {}
+        }
+      }
+      if (adVideo) {
+        if (!adMuting) {
+          adMuting = true
+          adWasMuted = !!adVideo.muted
+        }
+        try {
+          adVideo.muted = true
+          if (Number.isFinite(adVideo.duration) && adVideo.duration > 0 && adVideo.currentTime < adVideo.duration - 0.1) {
+            adVideo.currentTime = adVideo.duration
+          } else {
+            adVideo.playbackRate = 16
+          }
+        } catch {}
+      }
+    } else if (adMuting) {
+      adMuting = false
+      if (adVideo) {
+        try {
+          adVideo.muted = adWasMuted
+          if (adVideo.playbackRate > 4) adVideo.playbackRate = 1
+        } catch {}
+      }
+    }
     // The speakers' way, on the video there is now (YouTube may make a new one); the sound's context woken if
     // it sleeps.
     cab.tick()

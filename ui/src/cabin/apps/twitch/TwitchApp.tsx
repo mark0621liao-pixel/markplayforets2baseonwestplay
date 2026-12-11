@@ -1,127 +1,379 @@
-import { useRef } from 'react'
+import { useEffect, useState } from 'react'
+import type { TwitchStream } from '../../../shared/host'
+import { TextField } from '../../keyboard/TextField'
 import { useText } from '../../state/text'
-import { BackGlyph, CloseGlyph, ForwardGlyph, ReloadGlyph } from '../safari/glyphs'
-import { useCover } from '../safari/hole'
-import { PageDialog, PageList, WebField } from '../safari/SafariApp'
-import { useSafari } from '../safari/safari'
-import { WebPage } from '../safari/WebPage'
 import {
-  TWITCH_HOME,
-  TWITCH_TAB,
-  twitchBack,
-  twitchClosedTab,
-  twitchExitFullScreen,
-  twitchForward,
-  twitchGoHome,
-  twitchReloadOrStop,
+  clearRecentSearches,
+  formatViewers,
+  loadFeed,
+  playStream,
+  reopenPlayer,
+  searchChannels,
+  setTab,
+  signIn,
+  signOut,
+  startTwitch,
+  stopStream,
+  type TwitchTab,
   useTwitch,
 } from './twitch'
 import './twitch.css'
 
 /**
- * Twitch App: embedded live Twitch browser powered by MarkPlay's WebView2 tab host.
- * Preserves WebView2 login state, routes audio through cab speakers, pauses/mutes with the game,
- * and participates in oneAtATime media mutual exclusion automatically.
+ * Native CarPlay-style Twitch App: browse Followed live channels, Top Live streams,
+ * and search channels directly without web chrome or mobile app prompts.
+ * Video playback happens cleanly in `TwitchPlayer.tsx` backed by `crates/host/src/twitch.rs`.
  */
 export function TwitchApp() {
   const text = useText()
   const w = text.markplay.twitch
-  const activeTab = useTwitch((state) => state.activeTab)
-  const url = useTwitch((state) => state.url)
-  const page = useSafari((state) => state.pages[activeTab])
-  const full = Boolean(page?.fullScreen)
-  const exitBtn = useRef<HTMLButtonElement>(null)
-  useCover(exitBtn, full)
 
-  const currentUrl = page?.url || url || TWITCH_HOME
-  const title = page?.title || 'Twitch'
-  const isPopup = activeTab !== TWITCH_TAB
+  const tab = useTwitch((s) => s.tab)
+  const account = useTwitch((s) => s.account)
+  const signingIn = useTwitch((s) => s.signingIn)
+  const following = useTwitch((s) => s.following)
+  const live = useTwitch((s) => s.live)
+  const searchResults = useTwitch((s) => s.searchResults)
+  const searchQuery = useTwitch((s) => s.searchQuery)
+  const recentSearches = useTwitch((s) => s.recentSearches)
+  const loading = useTwitch((s) => s.loading)
+  const failed = useTwitch((s) => s.failed)
+  const current = useTwitch((s) => s.current)
+  const returnToPlayer = useTwitch((s) => s.returnToPlayer)
+
+  const [draftQuery, setDraftQuery] = useState(searchQuery)
+  const [accountMenu, setAccountMenu] = useState(false)
+
+  // Start background Twitch WebView and load the active feed on mount.
+  useEffect(() => {
+    startTwitch()
+    if (returnToPlayer && current) {
+      reopenPlayer(true)
+      return
+    }
+    if (tab === 'following') loadFeed('following')
+    else if (tab === 'live') loadFeed('live')
+  }, [])
+
+  // Default to Following once signed in if user hasn't picked anything yet.
+  useEffect(() => {
+    if (account?.signedIn && tab === 'following' && following === null && !loading) {
+      loadFeed('following', true)
+    }
+  }, [account?.signedIn, tab, following, loading])
+
+  const handleRefresh = () => {
+    if (tab === 'following') loadFeed('following', true)
+    else if (tab === 'live') loadFeed('live', true)
+    else if (searchQuery) searchChannels(searchQuery)
+  }
+
+  const tabs: { id: TwitchTab; label: string }[] = [
+    { id: 'following', label: w.following },
+    { id: 'live', label: w.live },
+    { id: 'search', label: w.search },
+  ]
+
+  const activeStreams: TwitchStream[] | null =
+    tab === 'following' ? following : tab === 'live' ? live : searchResults
 
   return (
-    <section
-      className={`app-panel safari-app twitch-app${full ? ' full-screen' : ''}`}
-      aria-label={text.apps.twitch}
-    >
-      {!full && (
-        <header className="tw-bar">
-          <div className="tw-nav">
-            <button
-              type="button"
-              className="tw-btn"
-              aria-label={w.back}
-              disabled={!page?.back}
-              onClick={twitchBack}
-            >
-              <BackGlyph />
-            </button>
-            {page?.forward && (
-              <button type="button" className="tw-btn" aria-label={w.forward} onClick={twitchForward}>
-                <ForwardGlyph />
-              </button>
-            )}
-            <button
-              type="button"
-              className="tw-btn"
-              aria-label={page?.loading ? w.stop : w.reload}
-              onClick={() => twitchReloadOrStop(Boolean(page?.loading))}
-            >
-              {page?.loading ? <CloseGlyph /> : <ReloadGlyph />}
-            </button>
-          </div>
+    <section className="app-panel twitch-app" aria-label={text.apps.twitch}>
+      <header className="tw-topbar">
+        <div className="tw-brand-mark" aria-hidden>
+          <TwitchLogo />
+          <span>Twitch</span>
+        </div>
 
-          <button type="button" className="tw-brand" onClick={twitchGoHome} aria-label={w.home}>
-            <span className="tw-dot" aria-hidden />
-            <span className="tw-title">{title}</span>
-            {page?.loading && <span className="tw-loading" aria-hidden />}
+        <nav className="tw-tabs" role="tablist" aria-label={w.home}>
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              className={`tw-tab${tab === item.id ? ' active' : ''}`}
+              onClick={() => {
+                setAccountMenu(false)
+                setTab(item.id)
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="tw-topbar-right">
+          {current && (
+            <button type="button" className="tw-now-pill" onClick={() => reopenPlayer(false)}>
+              <span className="tw-live-dot" aria-hidden />
+              <span className="tw-now-name">{current.name}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="tw-icon-btn"
+            aria-label={w.reload}
+            disabled={loading}
+            onClick={handleRefresh}
+          >
+            <RefreshGlyph spinning={loading} />
           </button>
 
-          <div className="tw-actions">
-            {isPopup && (
+          <div className="tw-account-wrap">
+            {account?.signedIn ? (
               <button
                 type="button"
-                className="tw-btn"
-                aria-label={text.close}
-                onClick={() => twitchClosedTab(activeTab)}
+                className="tw-account-btn signed-in"
+                aria-expanded={accountMenu}
+                onClick={() => setAccountMenu((v) => !v)}
               >
-                <CloseGlyph />
+                {account.avatar ? (
+                  <img src={account.avatar} alt="" className="tw-account-avatar" />
+                ) : (
+                  <span className="tw-account-initial">{(account.name || 'T').slice(0, 1).toUpperCase()}</span>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="tw-signin-pill"
+                disabled={signingIn}
+                onClick={signIn}
+              >
+                {signingIn ? w.signingIn : w.signIn}
               </button>
             )}
-            <button type="button" className="tw-home-btn" onClick={twitchGoHome}>
-              {w.home}
+
+            {accountMenu && account?.signedIn && (
+              <div className="tw-account-menu">
+                <div className="tw-account-name">{account.name || 'Twitch'}</div>
+                {current && (
+                  <button
+                    type="button"
+                    className="tw-account-action"
+                    onClick={() => {
+                      setAccountMenu(false)
+                      stopStream()
+                    }}
+                  >
+                    {w.stop}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="tw-account-action danger"
+                  onClick={() => {
+                    setAccountMenu(false)
+                    signOut()
+                  }}
+                >
+                  {w.signOut}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="tw-body" onPointerDown={() => accountMenu && setAccountMenu(false)}>
+        {tab === 'search' && (
+          <div className="tw-search-bar">
+            <TextField
+              id="twitch-search"
+              value={draftQuery}
+              onChange={setDraftQuery}
+              onSubmit={() => searchChannels(draftQuery)}
+              returnKind="search"
+              hint={w.searchHint}
+              label={w.search}
+              icon={<SearchGlyph />}
+            />
+            <button
+              type="button"
+              className="tw-search-submit"
+              onClick={() => searchChannels(draftQuery)}
+            >
+              {w.search}
             </button>
           </div>
-        </header>
-      )}
+        )}
 
-      <div className="sf-content tw-content">
-        {page?.failed ? (
-          <div className="tw-error">
+        {tab === 'search' && !searchQuery && recentSearches.length > 0 && (
+          <div className="tw-recent-block">
+            <div className="tw-recent-header">
+              <span>{w.recentSearches}</span>
+              <button type="button" className="tw-text-btn" onClick={clearRecentSearches}>
+                {text.safari.clear}
+              </button>
+            </div>
+            <div className="tw-recent-chips">
+              {recentSearches.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  className="tw-chip"
+                  onClick={() => {
+                    setDraftQuery(q)
+                    searchChannels(q)
+                  }}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Signed-out prompt on Following tab */}
+        {tab === 'following' && account && !account.signedIn ? (
+          <div className="tw-empty">
+            <div className="tw-empty-icon">
+              <TwitchLogo large />
+            </div>
+            <h2>{w.signInPrompt}</h2>
+            <p>{w.signInHint}</p>
+            <div className="tw-empty-actions">
+              <button type="button" className="tw-primary-btn" disabled={signingIn} onClick={signIn}>
+                {signingIn ? w.signingIn : w.signIn}
+              </button>
+              <button type="button" className="tw-secondary-btn" onClick={() => setTab('live')}>
+                {w.browseLive}
+              </button>
+            </div>
+          </div>
+        ) : failed && (!activeStreams || activeStreams.length === 0) ? (
+          <div className="tw-empty">
             <h2>{w.cantOpen}</h2>
-            <p>{page.failed}</p>
-            <button type="button" className="tw-retry" onClick={twitchGoHome}>
+            <button type="button" className="tw-primary-btn" onClick={handleRefresh}>
               {w.tryAgain}
             </button>
           </div>
+        ) : loading && (!activeStreams || activeStreams.length === 0) ? (
+          <div className="tw-grid" aria-busy="true" aria-label={w.loading}>
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="tw-card skeleton" />
+            ))}
+          </div>
+        ) : tab === 'search' && !searchQuery ? (
+          <div className="tw-empty compact">
+            <p>{w.searchPrompt}</p>
+          </div>
+        ) : activeStreams && activeStreams.length === 0 ? (
+          <div className="tw-empty">
+            <p>{tab === 'following' ? w.noFollowingLive : w.noResults}</p>
+            {tab === 'following' && (
+              <button type="button" className="tw-primary-btn" onClick={() => setTab('live')}>
+                {w.browseLive}
+              </button>
+            )}
+          </div>
         ) : (
-          <>
-            <WebPage key={activeTab} tab={activeTab} url={currentUrl} />
-            <WebField tab={activeTab} page={page} />
-            <PageList tab={activeTab} list={page?.list} />
-          </>
-        )}
-        {full && (
-          <button
-            ref={exitBtn}
-            type="button"
-            className="tw-exit-fs"
-            aria-label={w.exitFullScreen}
-            onClick={twitchExitFullScreen}
-          >
-            {w.exitFullScreen}
-          </button>
+          <div className="tw-grid">
+            {(activeStreams ?? []).map((stream) => (
+              <StreamCard
+                key={stream.login}
+                stream={stream}
+                active={current?.login === stream.login}
+                onSelect={() => playStream(stream)}
+              />
+            ))}
+          </div>
         )}
       </div>
-      <PageDialog />
     </section>
+  )
+}
+
+function StreamCard({
+  stream,
+  active,
+  onSelect,
+}: {
+  stream: TwitchStream
+  active: boolean
+  onSelect(): void
+}) {
+  const w = useText().markplay.twitch
+  return (
+    <button
+      type="button"
+      className={`tw-card${active ? ' playing' : ''}`}
+      onClick={onSelect}
+    >
+      <div className="tw-thumb">
+        {stream.thumbnail ? (
+          <img src={stream.thumbnail} alt="" loading="lazy" />
+        ) : (
+          <div className="tw-thumb-placeholder">
+            <TwitchLogo large />
+          </div>
+        )}
+        <div className="tw-thumb-badges">
+          <span className={`tw-badge-live${stream.live ? '' : ' offline'}`}>
+            {stream.live ? w.liveBadge : w.offlineBadge}
+          </span>
+          {stream.live && stream.viewers > 0 && (
+            <span className="tw-badge-viewers">{formatViewers(stream.viewers)}</span>
+          )}
+        </div>
+      </div>
+
+      <div className="tw-card-meta">
+        {stream.avatar ? (
+          <img className="tw-card-avatar" src={stream.avatar} alt="" loading="lazy" />
+        ) : (
+          <span className="tw-card-avatar fallback">{stream.name.slice(0, 1).toUpperCase()}</span>
+        )}
+        <div className="tw-card-text">
+          <div className="tw-card-title">{stream.title || stream.name}</div>
+          <div className="tw-card-sub">
+            <span className="tw-card-name">{stream.name}</span>
+            {stream.game && <span className="tw-card-game">{stream.game}</span>}
+          </div>
+        </div>
+      </div>
+    </button>
+  )
+}
+
+function TwitchLogo({ large = false }: { large?: boolean }) {
+  const size = large ? 38 : 22
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden>
+      <path d="M4.2 2L2 5.8v14.4h5.1V23l3.1-2.8h4.2L22 12.7V2H4.2zm15.8 9.8l-3.4 3.4h-5.3l-2.9 2.6v-2.6H4.7V4h15.3v7.8z" />
+      <rect x="14.5" y="6.8" width="2" height="5.2" rx="0.5" />
+      <rect x="9.5" y="6.8" width="2" height="5.2" rx="0.5" />
+    </svg>
+  )
+}
+
+function SearchGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.6-3.6" />
+    </svg>
+  )
+}
+
+function RefreshGlyph({ spinning }: { spinning: boolean }) {
+  return (
+    <svg
+      className={spinning ? 'tw-spin' : undefined}
+      viewBox="0 0 24 24"
+      width="19"
+      height="19"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+      <path d="M21 3v6h-6" />
+    </svg>
   )
 }

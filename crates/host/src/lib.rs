@@ -36,6 +36,7 @@ mod signin;
 pub mod speakers;
 mod spotify;
 pub mod startup;
+mod twitch;
 mod typing;
 mod weather;
 mod webview;
@@ -460,8 +461,11 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     let mut safari: Option<safari::Safari> = None;
     let mut safari_tabs: std::collections::BTreeMap<u32, String> = std::collections::BTreeMap::new();
     let mut safari_playing = false;
-    let mut twitch_sign_in: Option<signin::SignInWindow> = None;
-    let mut twitch_sign_in_checked = Instant::now();
+    // Twitch's native player and feed engine (twitch.rs), on its own WebView2 profile (`webview2-twitch`).
+    let mut twitch: Option<twitch::Twitch> = None;
+    let mut twitch_message: Option<String> = None;
+    let mut twitch_account_message: Option<String> = None;
+    let (mut twitch_window_open, mut twitch_confirming) = (false, false);
     // The settings generation last applied (`None`: apply them once at startup).
     let mut applied_settings = None;
     // Each keybind's presses and holds the page was told of (`PluginBlock::keybind_presses`, `keybind_holds`).
@@ -569,58 +573,13 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             });
         }
         if let Some(action) = config.accounts.twitch.take()
-            && let Some(browser) = start_safari(&mut safari, &config, &webview)
+            && let Some(player) = start_twitch(&mut twitch, &stage, &config)
         {
-            match action {
-                AccountAction::SignIn => {
-                    if let Some(window) = &twitch_sign_in {
-                        window.bring_forward();
-                    } else {
-                        match signin::SignInWindow::open(browser.environment(), &signin::TWITCH) {
-                            Ok(window) => {
-                                twitch_sign_in = Some(window);
-                                twitch_sign_in_checked = Instant::now();
-                                status.twitch_signing_in = true;
-                                (config.on_status)(&status);
-                            }
-                            Err(e) => log!("[twitch] couldn't open sign-in window: {e}"),
-                        }
-                    }
-                }
-                AccountAction::SignOut => {
-                    twitch_sign_in = None;
-                    browser.twitch_sign_out(&stage);
-                    status.twitch_signed_in = Some(false);
-                    status.twitch_signing_in = false;
-                    (config.on_status)(&status);
-                }
-                AccountAction::Check => {
-                    let signed_in = browser.twitch_signed_in(&stage);
-                    if status.twitch_signed_in != Some(signed_in) {
-                        status.twitch_signed_in = Some(signed_in);
-                        (config.on_status)(&status);
-                    }
-                }
-            }
-        }
-        let twitch_done = twitch_sign_in.as_ref().and_then(|window| match window.progress() {
-            signin::Progress::Closed => Some(false),
-            signin::Progress::SignedIn if twitch_sign_in_checked.elapsed() >= Duration::from_millis(400) => {
-                twitch_sign_in_checked = Instant::now();
-                window.has_cookie("https://www.twitch.tv/", "auth-token").then_some(true)
-            }
-            signin::Progress::Signing | signin::Progress::SignedIn => None,
-        });
-        if let Some(confirmed) = twitch_done {
-            twitch_sign_in = None;
-            let signed_in =
-                confirmed || safari.as_ref().is_some_and(|browser| browser.twitch_signed_in(&stage));
-            if let Some(browser) = &safari {
-                browser.reload_twitch();
-            }
-            status.twitch_signing_in = false;
-            status.twitch_signed_in = Some(signed_in);
-            (config.on_status)(&status);
+            let _ = player.command(&match action {
+                AccountAction::SignIn => twitch::Command::SignIn,
+                AccountAction::SignOut => twitch::Command::SignOut,
+                AccountAction::Check => twitch::Command::Start,
+            });
         }
 
         // Checked often so the game is picked up right away when it starts or switches GPU.
@@ -981,7 +940,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         let _ = webview.post_json(message);
                     }
                     let youtube = youtube_message.iter().chain(&youtube_account_message);
-                    let all = player_messages.iter().chain(route).chain(&weather_message).chain(youtube);
+                    let twitch_saved = twitch_message.iter().chain(&twitch_account_message);
+                    let all =
+                        player_messages.iter().chain(route).chain(&weather_message).chain(youtube).chain(twitch_saved);
                     for message in all {
                         let _ = webview.post_json(message);
                     }
@@ -1066,6 +1027,21 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         {
                             let _ = music.reload();
                         }
+                    }
+                }
+                Some(PageMessage::Twitch { command }) => {
+                    if command == twitch::Command::Close {
+                        if let Some(closing) = twitch.take() {
+                            closing.close(&stage);
+                        }
+                        twitch_message = None;
+                        let _ = webview.post_json(&twitch::state_message(None));
+                    } else if twitch.is_none()
+                        && matches!(command, twitch::Command::Hide | twitch::Command::Pause | twitch::Command::Stop)
+                    {
+                        // Nothing to hide or pause: Twitch isn't running.
+                    } else if let Some(player) = start_twitch(&mut twitch, &stage, &config) {
+                        let _ = player.command(&command);
                     }
                 }
                 Some(PageMessage::Spotify { command }) => {
@@ -1613,7 +1589,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 }
                 let _ = webview.post_json(&message);
             }
-            if browser.failed() || (players_closing && twitch_sign_in.is_none()) {
+            if browser.failed() || players_closing {
                 if players_closing {
                     log!("[safari] closed with the game");
                 } else {
@@ -1629,6 +1605,63 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 if safari_playing {
                     safari_playing = false;
                     let _ = webview.post_json(&safari::Report::Playing(false).message());
+                }
+            }
+        }
+
+        // What Twitch's page says, for the page and the companion; its WebView failing closes it.
+        if let Some(player) = &twitch {
+            if player.failed() || (players_closing && !player.has_sign_in_window()) {
+                if players_closing {
+                    log!("[twitch] closed with the game");
+                } else {
+                    log!("[twitch] its browser failed: closed, the page opens it again");
+                }
+                if let Some(failed) = twitch.take() {
+                    failed.close(&stage);
+                }
+                twitch_message = None;
+                (twitch_window_open, twitch_confirming) = (false, false);
+                status.twitch_signing_in = false;
+                (config.on_status)(&status);
+                let _ = webview.post_json(&twitch::state_message(None));
+            } else {
+                let mut latest_state = None;
+                for report in player.take_reports() {
+                    match report {
+                        twitch::Report::Spectrum(bars) => {
+                            let _ = webview.post_json(&speakers::spectrum_message(&bars));
+                        }
+                        twitch::Report::Answer(answer) => {
+                            let _ = webview.post_json(&twitch::answer_message(&answer));
+                        }
+                        twitch::Report::Account(account) => {
+                            let message = twitch::account_message(&account);
+                            let _ = webview.post_json(&message);
+                            twitch_account_message = Some(message);
+                            if status.twitch_signed_in != Some(account.signed_in) {
+                                status.twitch_signed_in = Some(account.signed_in);
+                                (config.on_status)(&status);
+                            }
+                        }
+                        twitch::Report::SignInWindow(open) => {
+                            let _ = webview.post_json(&twitch::sign_in_message(open));
+                            twitch_window_open = open;
+                            status.twitch_signing_in = twitch_window_open || twitch_confirming;
+                            (config.on_status)(&status);
+                        }
+                        twitch::Report::Confirming(confirming) => {
+                            twitch_confirming = confirming;
+                            status.twitch_signing_in = twitch_window_open || twitch_confirming;
+                            (config.on_status)(&status);
+                        }
+                        twitch::Report::State(state) => latest_state = Some(state),
+                    }
+                }
+                if let Some(state) = latest_state {
+                    let message = twitch::state_message(Some(&state));
+                    let _ = webview.post_json(&message);
+                    twitch_message = Some(message);
                 }
             }
         }
@@ -1776,6 +1809,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 let _ = player.cab(truck_speakers, head, outside, distance, equalizer, spectrum);
             }
             if let Some(player) = &music_player {
+                let _ = player.cab(truck_speakers, head, outside, distance, equalizer, spectrum);
+            }
+            if let Some(player) = &twitch {
                 let _ = player.cab(truck_speakers, head, outside, distance, equalizer, spectrum);
             }
             if let Some(browser) = &mut safari {
@@ -2225,6 +2261,25 @@ fn start_youtube<'a>(
     youtube.as_ref()
 }
 
+/// Twitch's native player and feed engine, started as it's first needed (on its own `webview2-twitch` profile).
+fn start_twitch<'a>(
+    twitch: &'a mut Option<twitch::Twitch>,
+    stage: &Stage,
+    config: &Config,
+) -> Option<&'a twitch::Twitch> {
+    if twitch.is_none() {
+        let user_data = config.data_dir.join("webview2-twitch");
+        match twitch::Twitch::start(stage, config.width, config.height, &user_data) {
+            Ok(started) => {
+                log!("[twitch] opened");
+                *twitch = Some(started)
+            }
+            Err(e) => startup::mark(&format!("host: Twitch couldn't start: {e}")),
+        }
+    }
+    twitch.as_ref()
+}
+
 /// Apple Music's web player, started as the page first shows it (on a WebView2 profile of its own), or `None`
 /// if it couldn't start.
 fn start_apple_music<'a>(
@@ -2506,6 +2561,8 @@ enum PageMessage {
     CursorArea { area: cursor::Area },
     /// A command for YouTube's player (`youtube`): what to play, where it shows, and so on.
     Youtube { command: youtube::Command },
+    /// A command for Twitch's native player and feed engine (`twitch`).
+    Twitch { command: twitch::Command },
     /// A command for Spotify's web player (`spotify`): its sign-in, a question, its controls.
     Spotify { command: spotify::Command },
     /// A command for Apple Music's web player (`appleMusic`): its sign-in, a question, its controls.

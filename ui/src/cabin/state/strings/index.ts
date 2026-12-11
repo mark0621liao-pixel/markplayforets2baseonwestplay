@@ -117,11 +117,40 @@ export interface MarkPlayStrings {
   /** Twitch App. */
   twitch: {
     home: string
+    following: string
+    live: string
+    search: string
+    searchHint: string
     back: string
-    forward: string
     reload: string
     stop: string
-    exitFullScreen: string
+    play: string
+    pause: string
+    signIn: string
+    signOut: string
+    signingIn: string
+    signInPrompt: string
+    signInHint: string
+    noFollowingLive: string
+    browseLive: string
+    noResults: string
+    searchPrompt: string
+    recentSearches: string
+    liveBadge: string
+    offlineBadge: string
+    viewers: (count: string) => string
+    nowPlaying: string
+    chat: string
+    chatConnecting: string
+    chatConnected: string
+    chatEmpty: string
+    chatLatest: string
+    quality: string
+    qualityAuto: string
+    qualitySource: string
+    volume: string
+    mute: string
+    unmute: string
     loading: string
     cantOpen: string
     tryAgain: string

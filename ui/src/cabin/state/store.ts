@@ -44,6 +44,12 @@ import {
   receivePlayback as receiveYouTubeMusicPlayback,
   receiveState as receiveYouTubeMusicState,
 } from '../apps/youtubeMusic/youtubeMusic'
+import {
+  receiveTwitchAccount,
+  receiveTwitchAnswer,
+  receiveTwitchSignIn,
+  receiveTwitchState,
+} from '../apps/twitch/twitch'
 import { useKeyboard } from '../keyboard/store'
 import { receiveMapFolder } from '../maps/mapData'
 import { receiveDetours, receiveFollowed, receiveRouteAnswer, receiveRoutes } from '../maps/routeChange'
@@ -718,6 +724,20 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
       case 'youtubeAnswer': {
         const { type: _, id, ...answer } = message
         receiveAnswer(id, answer)
+        break
+      }
+      case 'twitch':
+        receiveTwitchState(message.state)
+        break
+      case 'twitchAccount':
+        receiveTwitchAccount({ signedIn: message.signedIn, name: message.name, avatar: message.avatar })
+        break
+      case 'twitchSignIn':
+        receiveTwitchSignIn(message.open)
+        break
+      case 'twitchAnswer': {
+        const { type: _, ...answer } = message
+        receiveTwitchAnswer(answer)
         break
       }
     }

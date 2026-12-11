@@ -23,7 +23,7 @@
   //
   // YouTube Music's player data says where ads go; taken out wherever it comes from (as uBlock Origin does),
   // the player plays none.
-  const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams']
+  const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams', 'adBreakParams', 'adSafetyReason']
   const strip = (data) => {
     if (data && typeof data === 'object') {
       for (const key of AD_KEYS) delete data[key]
@@ -80,6 +80,8 @@
     body *:has(#movie_player) { transform: none !important; translate: none !important; scale: none !important;
       rotate: none !important; filter: none !important; perspective: none !important; contain: none !important;
       will-change: auto !important; container-type: normal !important; }
+    .ytp-ad-overlay-container, .ytp-ad-module, .ytp-ad-player-overlay, .ytp-ad-player-overlay-layout {
+      display: none !important; visibility: hidden !important; }
   `
   const addStyle = () => {
     const parent = document.head || document.documentElement
@@ -102,9 +104,13 @@
     [/\/videoplayback/, 'media'],
   ]
   const kindOf = (url) => REQUESTS.find(([pattern]) => pattern.test(String(url)))?.[1] ?? null
+  const AD_URL_RE = /(doubleclick\.net|googlesyndication\.com|googleadservices\.com|\/api\/stats\/ads|\/pagead\/|\/ptracking|\/get_midroll_info)/i
   const pageFetch = window.fetch.bind(window)
   window.fetch = function (input, init) {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input?.url ?? '')
+    if (AD_URL_RE.test(url)) {
+      return Promise.resolve(new Response('', { status: 204 }))
+    }
     const kind = steps.since === null ? null : kindOf(url)
     const asked = pageFetch(input, init)
     if (kind) {
@@ -1221,7 +1227,41 @@
     // Seeking moves the time: said again then (the app runs the time on by itself while it plays).
     let lastTime = 0
     let lastAt = performance.now()
+    let adMuting = false
+    let adWasMuted = false
     setInterval(() => {
+      const adShowing = p.classList?.contains('ad-showing') || p.classList?.contains('ad-interrupting')
+      const el = media()
+      if (adShowing) {
+        for (const sel of ['.ytp-skip-ad-button', '.ytp-ad-skip-button', '.ytp-ad-skip-button-modern', '.ytp-ad-skip-button-container button']) {
+          const btn = document.querySelector(sel)
+          if (btn && typeof btn.click === 'function') {
+            try { btn.click() } catch {}
+          }
+        }
+        if (el) {
+          if (!adMuting) {
+            adMuting = true
+            adWasMuted = !!el.muted
+          }
+          try {
+            el.muted = true
+            if (Number.isFinite(el.duration) && el.duration > 0 && el.currentTime < el.duration - 0.1) {
+              el.currentTime = el.duration
+            } else {
+              el.playbackRate = 16
+            }
+          } catch {}
+        }
+      } else if (adMuting) {
+        adMuting = false
+        if (el) {
+          try {
+            el.muted = adWasMuted
+            if (el.playbackRate > 4) el.playbackRate = 1
+          } catch {}
+        }
+      }
       const time = Number(p.getCurrentTime?.()) || 0
       const expected = lastTime + (playerState() === PLAYING ? (performance.now() - lastAt) / 1000 : 0)
       if (Math.abs(time - expected) > 2) tellPlayback()

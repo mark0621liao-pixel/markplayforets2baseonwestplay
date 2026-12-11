@@ -328,6 +328,14 @@ export type HostMessage =
   | { type: 'safariNoDownload'; tab: number }
   /** Whether any of Safari's pages plays sound. */
   | { type: 'safariPlaying'; playing: boolean }
+  /** Twitch's native player state (`westplay_host::twitch::State`), or `null` when closed. */
+  | { type: 'twitch'; state: TwitchState | null }
+  /** Twitch sign-in status, display name, and profile avatar. */
+  | { type: 'twitchAccount'; signedIn: boolean; name: string | null; avatar: string | null }
+  /** Whether Twitch's sign-in window is open on the PC's desktop. */
+  | { type: 'twitchSignIn'; open: boolean }
+  /** Twitch's answer to a `feed` or `search` query. */
+  | ({ type: 'twitchAnswer' } & TwitchAnswer)
 
 /** The game's weather: the one there is and the one it's turning to (the same once it has); in game minutes,
  * how long until the game changes it next; and how wet the roads are, percent. Each of the last two `null`
@@ -424,6 +432,8 @@ export type PageMessage =
   | { type: 'player'; command: PlayerCommand }
   /** What the Safari app asks of its pages (`westplay_host::safari::Command`). */
   | { type: 'safari'; command: SafariCommand }
+  /** A command for Twitch's native player (`westplay_host::twitch::Command`). */
+  | { type: 'twitch'; command: TwitchCommand }
 
 /** A Safari tab's page (`westplay_host::safari::TabState`): its address and title, whether it loads, whether it
  * can go back or forward, its icon's address, its colour at the top (a CSS colour), whether it's full screen,
@@ -1196,6 +1206,62 @@ export interface YouTubeAnswer {
   /** Playlists a search found; the playlist a playlist's page is. */
   playlists?: YouTubePlaylist[]
   playlist?: YouTubePlaylist | null
+  failed?: boolean
+}
+
+/** What the Twitch app asks of Twitch's hidden desktop player (`westplay_host::twitch::Command`). */
+export type TwitchCommand =
+  | { action: 'load'; channel: string }
+  | { action: 'stop' }
+  | { action: 'play' }
+  | { action: 'pause' }
+  | { action: 'reload' }
+  | { action: 'volume'; percent: number }
+  | { action: 'quality'; quality: TwitchQuality }
+  | { action: 'show'; x: number; y: number; width: number; height: number }
+  | { action: 'hide' }
+  | { action: 'close' }
+  | { action: 'feed'; id: number; which: 'following' | 'live' }
+  | { action: 'search'; id: number; query: string }
+  | { action: 'signIn' }
+  | { action: 'signOut' }
+  | { action: 'start' }
+
+export type TwitchQuality = 'auto' | 'chunked' | '1080p60' | '720p60' | '480p30' | '360p30'
+
+/** Playback state reported by Twitch's hidden player (`westplay_host::twitch::State`). */
+export interface TwitchState {
+  channel: string | null
+  playing: boolean
+  buffering: boolean
+  /** 0 to 1 */
+  volume: number
+  muted: boolean
+}
+
+/** Account state reported by Twitch (`twitchAccount`). */
+export interface TwitchAccount {
+  signedIn: boolean
+  name: string | null
+  avatar: string | null
+}
+
+/** One Twitch live stream or channel item (`westplay_host::twitch::Stream`). */
+export interface TwitchStream {
+  login: string
+  name: string
+  title: string
+  game: string
+  viewers: number
+  thumbnail: string | null
+  avatar: string | null
+  live: boolean
+}
+
+/** Twitch's answer to a `feed` or `search` command. */
+export interface TwitchAnswer {
+  id: number
+  streams: TwitchStream[]
   failed?: boolean
 }
 

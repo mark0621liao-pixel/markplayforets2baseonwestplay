@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { isInHost, postToHost, type SafariCommand, type SafariDialog, type SafariTabState } from '../../../shared/host'
-import { isTwitchTab, twitchClosedTab, twitchOpenedPopup } from '../twitch/twitch'
 import { addressFor, DEFAULT_ENGINE, isSearchEngine, type SearchEngine, siteOf } from './address'
 
 /**
@@ -347,10 +346,6 @@ export function visited(history: readonly Visit[], url: string, title: string, a
 /** A tab's page as the host says it now. */
 export function receiveTab(id: number, page: SafariTabState): void {
   const state = useSafari.getState()
-  if (isTwitchTab(id)) {
-    useSafari.setState({ pages: { ...state.pages, [id]: page } })
-    return
-  }
   if (!state.tabs.some((tab) => tab.id === id)) {
     // A tab the cab no longer has (closed meanwhile): its page goes.
     send({ action: 'close', tab: id })
@@ -374,10 +369,6 @@ export function receiveTab(id: number, page: SafariTabState): void {
 
 /** A page opened a new window: its own tab, after the page's, shown. */
 export function receiveOpened(id: number, opener: number): void {
-  if (isTwitchTab(opener)) {
-    twitchOpenedPopup(id)
-    return
-  }
   const { tabs } = useSafari.getState()
   if (tabs.some((tab) => tab.id === id)) return
   const at = tabs.findIndex((tab) => tab.id === opener)
@@ -388,10 +379,6 @@ export function receiveOpened(id: number, opener: number): void {
 
 /** A page closed its own window: its tab goes, back to the one it came from. */
 export function receiveClosed(id: number): void {
-  if (isTwitchTab(id)) {
-    twitchClosedTab(id)
-    return
-  }
   closeTab(id)
 }
 

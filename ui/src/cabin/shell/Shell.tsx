@@ -7,6 +7,8 @@ import { frameInsets, NO_INSETS, OEM_STRIPS } from '../state/oem'
 import { RETURN_BUTTON_SIZE, SIDEBAR_BUTTONS, returnButtonCentre } from '../state/screen'
 import { textScale } from '../state/textSize'
 import { Player } from '../apps/youtube/Player'
+import { TwitchPlayer } from '../apps/twitch/TwitchPlayer'
+import { useTwitch } from '../apps/twitch/twitch'
 import { holeMask, onlyHole, usePageHole } from '../apps/safari/hole'
 import { useYouTube } from '../apps/youtube/youtube'
 import { useYouTubeMusic } from '../apps/youtubeMusic/youtubeMusic'
@@ -89,8 +91,10 @@ export function Shell({ children, overlay, entering = false }: ShellProps) {
   const button = returnButtonCentre(profile, insets.left, layout)
   // A video full screen: the rest of the CarPlay area steps aside for it (apps/youtube/youtube.css). A video
   // in small (YouTube's Now playing): the CarPlay area is cut open where it shows.
-  const watching = useYouTube((state) => state.open)
-  const holdSidebar = useYouTube((state) => state.holdSidebar)
+  const watchingYouTube = useYouTube((state) => state.open)
+  const watchingTwitch = useTwitch((state) => state.open)
+  const watching = watchingYouTube || watchingTwitch
+  const holdSidebar = useYouTube((state) => state.holdSidebar) || useTwitch((state) => state.holdSidebar)
   // YouTube Music's music video in its Now Playing, the same way.
   const youtubeHole = useYouTube((state) => state.hole)
   const musicHole = useYouTubeMusic((state) => state.hole)
@@ -104,7 +108,10 @@ export function Shell({ children, overlay, entering = false }: ShellProps) {
   const peek = useSidebarPeek(watching, carplay)
   useEffect(() => {
     // Brought back, it goes again as soon as it's left, without the wait it has as YouTube opens.
-    if (peek) useYouTube.setState({ holdSidebar: false })
+    if (peek) {
+      useYouTube.setState({ holdSidebar: false })
+      useTwitch.setState({ holdSidebar: false })
+    }
   }, [peek])
 
   // Where the host's cursor may be seen (shell/cursorArea.ts): under the black corners, the CarPlay area as it
@@ -154,6 +161,7 @@ export function Shell({ children, overlay, entering = false }: ShellProps) {
           <Sidebar />
           {children}
           <Player />
+          <TwitchPlayer />
           <Keyboard />
           <VolumeHud />
           <div ref={corners} className="screen-corners" aria-hidden />
