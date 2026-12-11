@@ -168,7 +168,6 @@
     inset 0 -1px 0 rgb(0 0 0 / 0.6),
     0 2px 4px rgb(0 0 0 / 0.6),
     0 40px 80px rgb(0 0 0 / 0.7);
-  -webkit-box-reflect: below 16px linear-gradient(transparent 72%, rgb(255 255 255 / 0.07));
 }
 
 .ts-glass {

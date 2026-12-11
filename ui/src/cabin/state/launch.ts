@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
+import { IS_DEMO } from '../../shared/host'
 import type { AppId } from './apps'
 import type { Route } from './navigation'
 
@@ -115,12 +116,27 @@ export function whenTransitionEnds(next: () => void): void {
 }
 
 /**
+ * Whether View Transitions can safely run here.
+ * Chromium 158 (Edge WebView2 158.x) hits a compositor STATUS_BREAKPOINT crash when
+ * `document.startViewTransition()` runs inside an embedded iframe (such as the companion's
+ * live demo preview). Keep View Transitions strictly on the top-level in-cab document.
+ */
+function canViewTransition(): boolean {
+  if (typeof document.startViewTransition !== 'function' || IS_DEMO) return false
+  try {
+    return window.self === window.top
+  } catch {
+    return false
+  }
+}
+
+/**
  * Runs `update` (a navigation) as an animated transition. `update` must change the screen
  * synchronously. Without View Transitions support it just runs. Start it from `afterRunningTransition`, so
  * it begins from the current screen.
  */
 export function animateNavigation(launch: Launch | null, update: () => void): void {
-  if (typeof document.startViewTransition !== 'function') {
+  if (!canViewTransition()) {
     update()
     return
   }
@@ -173,7 +189,7 @@ function intoSidebar(root: HTMLElement): void {
  */
 export function animateAppearance(update: () => void): void {
   const root = document.documentElement
-  if (typeof document.startViewTransition !== 'function' || (running && root.dataset.transition !== 'appearance')) {
+  if (!canViewTransition() || (running && root.dataset.transition !== 'appearance')) {
     update()
     return
   }
