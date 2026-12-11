@@ -59,8 +59,6 @@ jobs:
 
       - name: Build MarkPlay Windows NSIS installer
         shell: pwsh
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: npx tauri build --config app/tauri.release.conf.json
 
       - name: Publish direct MarkPlay-Setup.exe & auto-updater feed
@@ -68,6 +66,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           $exe = Get-ChildItem -Path target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
           if (-not $exe) { throw 'No NSIS installer .exe found' }
@@ -90,10 +89,35 @@ jobs:
             gh release create latest MarkPlay-Setup.exe --title "MarkPlay $version ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha." --latest
           }
 
-          # 2. Publish signed auto-update bundle (`MarkPlay-Setup.exe` + `latest.json`) to public `markplay-releases`
-          $sigFile = Get-ChildItem -Path target/release/bundle/nsis -Filter '*.exe.sig' | Select-Object -First 1
-          if ($env:RELEASES_TOKEN -and $sigFile) {
-            $sig = (Get-Content -Raw $sigFile.FullName).Trim()
+          # 2. Sign MarkPlay-Setup.exe with Minisign & publish auto-update feed to public `markplay-releases`
+          if ($env:RELEASES_TOKEN -and $env:TAURI_SIGNING_PRIVATE_KEY) {
+            $msZip = Join-Path $env:RUNNER_TEMP 'minisign.zip'
+            $msDir = Join-Path $env:RUNNER_TEMP 'minisign'
+            Invoke-WebRequest -Uri 'https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip' -OutFile $msZip
+            Expand-Archive -Path $msZip -DestinationPath $msDir -Force
+            $minisign = Get-ChildItem -Path $msDir -Recurse -Filter 'minisign.exe' | Where-Object { $_.FullName -match 'x86_64' } | Select-Object -First 1
+            if (-not $minisign) { throw 'minisign.exe (x86_64) not found in archive' }
+
+            $keyPath = Join-Path $env:RUNNER_TEMP 'markplay.key'
+            $sigPath = Join-Path $env:RUNNER_TEMP 'MarkPlay-Setup.exe.sig'
+            try {
+              $rawKey = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:TAURI_SIGNING_PRIVATE_KEY.Trim()))
+              [IO.File]::WriteAllText($keyPath, $rawKey, [Text.UTF8Encoding]::new($false))
+              & $minisign.FullName -S -s $keyPath -m 'MarkPlay-Setup.exe' -x $sigPath
+              if ($LASTEXITCODE -ne 0) { throw "minisign signing failed with exit code $LASTEXITCODE" }
+            } finally {
+              Remove-Item -Force $keyPath -ErrorAction SilentlyContinue
+            }
+
+            # Verify signature against the exact public key embedded in app/tauri.conf.json
+            $pubLines = ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($conf.plugins.updater.pubkey.Trim())) -split "`r?`n") | Where-Object { $_.Trim() -ne '' }
+            $pubKey = $pubLines[-1].Trim()
+            & $minisign.FullName -V -P $pubKey -m 'MarkPlay-Setup.exe' -x $sigPath
+            if ($LASTEXITCODE -ne 0) { throw "minisign verification failed with exit code $LASTEXITCODE" }
+
+            $sigText = ((Get-Content -Raw $sigPath) -replace "`r`n", "`n").TrimEnd() + "`n"
+            $sig = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sigText))
+
             $pubRepo = 'mark0621liao-pixel/markplay-releases'
             $manifest = [ordered]@{
               version   = $version
@@ -125,7 +149,7 @@ jobs:
               gh release create $tag MarkPlay-Setup.exe latest.json --repo $pubRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
             }
           } else {
-            Write-Host 'Skipping public auto-update publish (RELEASES_TOKEN or .sig not present).'
+            Write-Host 'Skipping public auto-update publish (RELEASES_TOKEN or TAURI_SIGNING_PRIVATE_KEY not set).'
           }
 
       - name: Upload MarkPlay Windows Installer
