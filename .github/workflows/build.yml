@@ -61,7 +61,6 @@ jobs:
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         run: npx tauri build --config app/tauri.release.conf.json
 
       - name: Publish direct MarkPlay-Setup.exe & auto-updater feed
