@@ -216,6 +216,7 @@ fn main() {
     let open_request = Arc::new(OpenRequest::default());
     let accounts = Arc::new(AccountRequests::default());
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Updates::default())
         .manage(WestplayOpen(open_request.clone()))
         .manage(Accounts(accounts.clone()))
@@ -311,7 +312,7 @@ fn main() {
 
 /// Stops the host, so its WebView2 shuts down cleanly with the app (it quitting, or an update's installer
 /// about to replace it). Once: a stopped host has nothing left to stop.
-fn stop_host(app: &AppHandle) {
+pub(crate) fn stop_host(app: &AppHandle) {
     if let Some(host) = app.try_state::<std::sync::Mutex<Host>>() {
         let mut host = host.lock().unwrap_or_else(|e| e.into_inner());
         host.stop.store(true, Ordering::Relaxed);

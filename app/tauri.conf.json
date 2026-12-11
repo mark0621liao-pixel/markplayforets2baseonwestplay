@@ -53,5 +53,13 @@
     "resources": {
       "../ui/dist/": "ui/"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXkgNDkwRjRBMENFNkEyOTUzNwpSV1EzbGFMbURFb1BTUThwSGdDTStET1kvNFo5RnFPZ3NKaW1iTVpSRjJxMitkRnpCN3ZxY3BiTQo=",
+      "endpoints": [
+        "https://github.com/mark0621liao-pixel/markplay-releases/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

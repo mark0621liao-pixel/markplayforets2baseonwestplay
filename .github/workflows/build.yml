@@ -59,26 +59,74 @@ jobs:
 
       - name: Build MarkPlay Windows NSIS installer
         shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         run: npx tauri build --config app/tauri.release.conf.json
 
-      - name: Publish direct MarkPlay-Setup.exe to GitHub Release
+      - name: Publish direct MarkPlay-Setup.exe & auto-updater feed
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           $exe = Get-ChildItem -Path target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
           if (-not $exe) { throw 'No NSIS installer .exe found' }
           Copy-Item $exe.FullName -Destination 'MarkPlay-Setup.exe' -Force
+
+          $conf = Get-Content -Raw 'app/tauri.conf.json' | ConvertFrom-Json
+          $version = $conf.version
+          $tag = "v$version"
           $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+
+          # 1. Update rolling `latest` direct download in this private repo
           $ErrorActionPreference = 'Continue'
           gh release view latest 2>&1 | Out-Null
           $exists = ($LASTEXITCODE -eq 0)
           $ErrorActionPreference = 'Stop'
           if ($exists) {
             gh release upload latest MarkPlay-Setup.exe --clobber
-            gh release edit latest --title "MarkPlay Latest ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha."
+            gh release edit latest --title "MarkPlay $version ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha."
           } else {
-            gh release create latest MarkPlay-Setup.exe --title "MarkPlay Latest ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha." --latest
+            gh release create latest MarkPlay-Setup.exe --title "MarkPlay $version ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha." --latest
+          }
+
+          # 2. Publish signed auto-update bundle (`MarkPlay-Setup.exe` + `latest.json`) to public `markplay-releases`
+          $sigFile = Get-ChildItem -Path target/release/bundle/nsis -Filter '*.exe.sig' | Select-Object -First 1
+          if ($env:RELEASES_TOKEN -and $sigFile) {
+            $sig = (Get-Content -Raw $sigFile.FullName).Trim()
+            $pubRepo = 'mark0621liao-pixel/markplay-releases'
+            $manifest = [ordered]@{
+              version   = $version
+              notes     = "- MarkPlay $version ($shortSha)"
+              pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+              platforms = [ordered]@{
+                'windows-x86_64' = [ordered]@{
+                  signature = $sig
+                  url       = "https://github.com/$pubRepo/releases/download/$tag/MarkPlay-Setup.exe"
+                }
+              }
+            } | ConvertTo-Json -Depth 6
+            Set-Content -Path 'latest.json' -Value $manifest -Encoding utf8NoBOM
+
+            $env:GH_TOKEN = $env:RELEASES_TOKEN
+            $ErrorActionPreference = 'Continue'
+            gh api "repos/$pubRepo/commits?per_page=1" 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+              $readmeB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("# MarkPlay Releases`n`nPublic release binaries and auto-updater feed for MarkPlay.`n"))
+              gh api -X PUT "repos/$pubRepo/contents/README.md" -f message="init releases repo" -f content="$readmeB64" | Out-Null
+            }
+            gh release view $tag --repo $pubRepo 2>&1 | Out-Null
+            $pubExists = ($LASTEXITCODE -eq 0)
+            $ErrorActionPreference = 'Stop'
+            if ($pubExists) {
+              gh release upload $tag MarkPlay-Setup.exe latest.json --repo $pubRepo --clobber
+              gh release edit $tag --repo $pubRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+            } else {
+              gh release create $tag MarkPlay-Setup.exe latest.json --repo $pubRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+            }
+          } else {
+            Write-Host 'Skipping public auto-update publish (RELEASES_TOKEN or .sig not present).'
           }
 
       - name: Upload MarkPlay Windows Installer
