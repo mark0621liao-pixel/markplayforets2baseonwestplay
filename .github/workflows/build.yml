@@ -13,6 +13,8 @@ jobs:
   build-windows:
     name: Build Windows NSIS Installer
     runs-on: windows-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -58,6 +60,26 @@ jobs:
       - name: Build MarkPlay Windows NSIS installer
         shell: pwsh
         run: npx tauri build --config app/tauri.release.conf.json
+
+      - name: Publish direct MarkPlay-Setup.exe to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = Get-ChildItem -Path target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'No NSIS installer .exe found' }
+          Copy-Item $exe.FullName -Destination 'MarkPlay-Setup.exe' -Force
+          $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+          $ErrorActionPreference = 'Continue'
+          gh release view latest 2>&1 | Out-Null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = 'Stop'
+          if ($exists) {
+            gh release upload latest MarkPlay-Setup.exe --clobber
+            gh release edit latest --title "MarkPlay Latest ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha."
+          } else {
+            gh release create latest MarkPlay-Setup.exe --title "MarkPlay Latest ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha." --latest
+          }
 
       - name: Upload MarkPlay Windows Installer
         uses: actions/upload-artifact@v4
