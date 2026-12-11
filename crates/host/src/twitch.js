@@ -260,7 +260,7 @@
     }
   }
 
-  async function fetchFeed(id, which) {
+  async function fetchFeed(id, which, language) {
     try {
       if (which === 'following') {
         const token = readAuthToken()
@@ -295,9 +295,13 @@
         send({ answer: { id, streams, failed: false } })
         return
       }
+      const lang = typeof language === 'string' && /^(ZH|EN|JA|KO)$/.test(language) ? language : null
+      const options = lang
+        ? `{ sort: VIEWER_COUNT, languages: [${lang}] }`
+        : `{ sort: VIEWER_COUNT, recommendationsContext: { platform: "web" } }`
       const data = await gql(
         `query {
-          streams(first: 24, options: { sort: VIEWER_COUNT }) {
+          streams(first: 24, options: ${options}) {
             edges {
               node {
                 id
@@ -330,30 +334,72 @@
       return
     }
     try {
-      const data = await gql(
-        `query($q: String!) {
-          searchFor(userQuery: $q, platform: "web") {
-            channels {
-              items {
-                login
-                displayName
-                profileImageURL(width: 70)
-                stream {
-                  id
-                  title
-                  viewersCount
-                  previewImageURL(width: 640, height: 360)
-                  game { name }
+      // Run both searchUsers (handles Chinese/CJK display names cleanly) and searchFor (matches stream titles/games).
+      const [usersRes, searchRes] = await Promise.allSettled([
+        gql(
+          `query($q: String!) {
+            searchUsers(userQuery: $q, first: 20) {
+              edges {
+                node {
+                  login
+                  displayName
+                  profileImageURL(width: 70)
+                  stream {
+                    id
+                    title
+                    viewersCount
+                    previewImageURL(width: 640, height: 360)
+                    game { name }
+                  }
                 }
               }
             }
-          }
-        }`,
-        { q: trimmed },
-      )
-      const items = data?.searchFor?.channels?.items ?? []
-      const streams = items.map((item) => mapNode(item, item?.stream)).filter(Boolean)
-      if (streams.length === 0 && /^[a-zA-Z0-9_]{2,32}$/.test(trimmed)) {
+          }`,
+          { q: trimmed },
+        ),
+        gql(
+          `query($q: String!) {
+            searchFor(userQuery: $q, platform: "web") {
+              channels {
+                items {
+                  login
+                  displayName
+                  profileImageURL(width: 70)
+                  stream {
+                    id
+                    title
+                    viewersCount
+                    previewImageURL(width: 640, height: 360)
+                    game { name }
+                  }
+                }
+              }
+            }
+          }`,
+          { q: trimmed },
+        ),
+      ])
+
+      const byLogin = new Map()
+      const addMapped = (mapped) => {
+        if (!mapped || !mapped.login) return
+        const key = mapped.login.toLowerCase()
+        const existing = byLogin.get(key)
+        if (!existing || (mapped.live && !existing.live)) {
+          byLogin.set(key, mapped)
+        }
+      }
+
+      if (usersRes.status === 'fulfilled') {
+        const edges = usersRes.value?.searchUsers?.edges ?? []
+        for (const edge of edges) addMapped(mapNode(edge?.node, edge?.node?.stream))
+      }
+      if (searchRes.status === 'fulfilled') {
+        const items = searchRes.value?.searchFor?.channels?.items ?? []
+        for (const item of items) addMapped(mapNode(item, item?.stream))
+      }
+
+      if (byLogin.size === 0 && /^[a-zA-Z0-9_]{2,32}$/.test(trimmed)) {
         const direct = await gql(
           `query($login: String!) {
             user(login: $login) {
@@ -371,9 +417,10 @@
           }`,
           { login: trimmed.toLowerCase() },
         )
-        const mapped = mapNode(direct?.user, direct?.user?.stream)
-        if (mapped) streams.push(mapped)
+        addMapped(mapNode(direct?.user, direct?.user?.stream))
       }
+
+      const streams = [...byLogin.values()]
       // Show live streams first, sorted by viewers.
       streams.sort((a, b) => Number(b.live) - Number(a.live) || b.viewers - a.viewers)
       send({ answer: { id, streams, failed: false } })
@@ -566,7 +613,7 @@
         return
       }
       case 'feed':
-        void fetchFeed(cmd.id, cmd.which)
+        void fetchFeed(cmd.id, cmd.which, cmd.language)
         return
       case 'search':
         void fetchSearch(cmd.id, cmd.query)

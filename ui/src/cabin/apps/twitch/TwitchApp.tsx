@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { TwitchStream } from '../../../shared/host'
+import type { TwitchLanguage, TwitchStream } from '../../../shared/host'
 import { TextField } from '../../keyboard/TextField'
 import { useText } from '../../state/text'
 import {
@@ -9,11 +9,13 @@ import {
   playStream,
   reopenPlayer,
   searchChannels,
+  setLanguage,
   setTab,
   signIn,
   signOut,
   startTwitch,
   stopStream,
+  TWITCH_LANGUAGES,
   type TwitchTab,
   useTwitch,
 } from './twitch'
@@ -29,6 +31,7 @@ export function TwitchApp() {
   const w = text.markplay.twitch
 
   const tab = useTwitch((s) => s.tab)
+  const language = useTwitch((s) => s.language)
   const account = useTwitch((s) => s.account)
   const signingIn = useTwitch((s) => s.signingIn)
   const following = useTwitch((s) => s.following)
@@ -73,6 +76,14 @@ export function TwitchApp() {
     { id: 'live', label: w.live },
     { id: 'search', label: w.search },
   ]
+
+  const langLabel = (lang: TwitchLanguage): string => {
+    if (lang === 'ZH') return w.langZh
+    if (lang === 'JA') return w.langJa
+    if (lang === 'EN') return w.langEn
+    if (lang === 'KO') return w.langKo
+    return w.langAll
+  }
 
   const activeStreams: TwitchStream[] | null =
     tab === 'following' ? following : tab === 'live' ? live : searchResults
@@ -178,6 +189,22 @@ export function TwitchApp() {
       </header>
 
       <div className="tw-body" onPointerDown={() => accountMenu && setAccountMenu(false)}>
+        {tab === 'live' && (
+          <div className="tw-lang-bar" role="group" aria-label={w.live}>
+            {TWITCH_LANGUAGES.map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                aria-pressed={language === lang}
+                className={`tw-lang-chip${language === lang ? ' active' : ''}`}
+                onClick={() => setLanguage(lang)}
+              >
+                {langLabel(lang)}
+              </button>
+            ))}
+          </div>
+        )}
+
         {tab === 'search' && (
           <div className="tw-search-bar">
             <TextField

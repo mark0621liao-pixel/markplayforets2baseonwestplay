@@ -1221,13 +1221,14 @@ export type TwitchCommand =
   | { action: 'show'; x: number; y: number; width: number; height: number }
   | { action: 'hide' }
   | { action: 'close' }
-  | { action: 'feed'; id: number; which: 'following' | 'live' }
+  | { action: 'feed'; id: number; which: 'following' | 'live'; language?: TwitchLanguage }
   | { action: 'search'; id: number; query: string }
   | { action: 'signIn' }
   | { action: 'signOut' }
   | { action: 'start' }
 
 export type TwitchQuality = 'auto' | 'chunked' | '1080p60' | '720p60' | '480p30' | '360p30'
+export type TwitchLanguage = 'ZH' | 'ALL' | 'JA' | 'EN' | 'KO'
 
 /** Playback state reported by Twitch's hidden player (`westplay_host::twitch::State`). */
 export interface TwitchState {

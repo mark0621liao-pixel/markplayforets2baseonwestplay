@@ -55,7 +55,7 @@ import { receiveMapFolder } from '../maps/mapData'
 import { receiveDetours, receiveFollowed, receiveRouteAnswer, receiveRoutes } from '../maps/routeChange'
 import { type Point, restLine, type RouteNode, routeSpans } from '../maps/route'
 import { DEFAULT_WALLPAPER_ID } from '../wallpapers'
-import { isReleasedApp } from './apps'
+import { type AppId, isReleasedApp } from './apps'
 import type { AppearanceMode } from './appearance'
 import { afterRunningTransition, animateNavigation, launchFor, type LaunchOrigin } from './launch'
 import {
@@ -113,6 +113,8 @@ interface CabinState {
    * (Recommended, flat): kept with WestPlay's settings, the host sends them. */
   equalizer: Equalizer
   equalizerCustom: boolean
+  /** Custom Home screen icon order (empty: default `RELEASED_APP_IDS` order). */
+  appOrder: AppId[]
   /** The screen's brightness (Settings › Appearance): the slider's place, 0 to 1, full at 1. The host scales the
    * light of everything on the screen by it (owner 2026-11-11: "real brightness. Not just a black overlay"). */
   brightness: number
@@ -142,6 +144,8 @@ interface CabinState {
   /** The curve flat again. */
   resetEqualizer(): void
   setBrightness(level: number): void
+  setAppOrder(order: AppId[]): void
+  resetAppOrder(): void
   setOemMode(mode: OemMode): void
   /** The player's choice, in Settings: applied, and kept with WestPlay's settings. */
   chooseOemMode(mode: OemMode): void
@@ -164,6 +168,7 @@ type Persisted = Pick<
   | 'textSize'
   | 'reduceTransparency'
   | 'brightness'
+  | 'appOrder'
 >
 
 const ALL_WIDGETS: Record<DashboardWidget, boolean> = {
@@ -193,6 +198,7 @@ export const useCabin = create<CabinState>()(
       equalizer: FLAT,
       equalizerCustom: false,
       brightness: 1,
+      appOrder: [],
       power: INITIAL_POWER,
       navigate: (action) => set((state) => ({ navigation: navigate(state.navigation, action) })),
       setAppearanceMode: (appearanceMode) => set({ appearanceMode }),
@@ -233,6 +239,8 @@ export const useCabin = create<CabinState>()(
         if (isInHost()) postToHost({ type: 'equalizer', custom: useCabin.getState().equalizerCustom, ...FLAT })
       },
       setBrightness: (level) => set({ brightness: Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 1 }),
+      setAppOrder: (appOrder) => set({ appOrder: appOrder.filter(isReleasedApp) }),
+      resetAppOrder: () => set({ appOrder: [] }),
       setOemMode: (oemMode) => set({ oemMode }),
       chooseOemMode: (oemMode) => {
         set({ oemMode })
@@ -276,6 +284,7 @@ export const useCabin = create<CabinState>()(
         textSize: state.textSize,
         reduceTransparency: state.reduceTransparency,
         brightness: state.brightness,
+        appOrder: state.appOrder,
       }),
       // Stored data comes from an earlier version of WestPlay (or was edited): keep only what is valid.
       merge: (stored, current) => ({ ...current, ...sanitize(stored as Partial<Persisted> | undefined) }),
@@ -315,6 +324,9 @@ function sanitize(stored: Partial<Persisted> | undefined): Partial<Persisted> {
   if (typeof stored.reduceTransparency === 'boolean') result.reduceTransparency = stored.reduceTransparency
   if (typeof stored.brightness === 'number' && Number.isFinite(stored.brightness)) {
     result.brightness = Math.max(0, Math.min(1, stored.brightness))
+  }
+  if (Array.isArray(stored.appOrder)) {
+    result.appOrder = stored.appOrder.filter(isReleasedApp)
   }
   return result
 }

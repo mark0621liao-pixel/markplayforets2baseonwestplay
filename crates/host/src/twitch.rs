@@ -39,8 +39,13 @@ pub enum Command {
     Hide,
     /// Close the Twitch WebView entirely.
     Close,
-    /// Fetch Following or Top Live streams.
-    Feed { id: u32, which: Feed },
+    /// Fetch Following or Top Live streams (optional Twitch `Language` enum filter, e.g. `ZH`, `ALL`, `EN`, `JA`, `KO`).
+    Feed {
+        id: u32,
+        which: Feed,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<String>,
+    },
     /// Search channels/streams.
     Search { id: u32, query: String },
     /// Open Twitch's sign-in window on the desktop (or bring it forward).
@@ -79,11 +84,13 @@ pub enum Feed {
 }
 
 const QUALITIES: &[&str] = &["auto", "chunked", "1080p60", "720p60", "480p30", "360p30"];
+const LANGUAGES: &[&str] = &["ALL", "ZH", "EN", "JA", "KO"];
 
 impl Command {
     fn is_sound(&self) -> bool {
         match self {
             Command::Load { channel } => is_channel_login(channel),
+            Command::Feed { language, .. } => language.as_deref().is_none_or(|l| LANGUAGES.contains(&l)),
             Command::Search { query, .. } => query.chars().count() <= 120,
             Command::Quality { quality } => QUALITIES.contains(&quality.as_str()),
             Command::Volume { percent } => *percent <= 100,

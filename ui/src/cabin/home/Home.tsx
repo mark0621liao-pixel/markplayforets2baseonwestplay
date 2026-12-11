@@ -1,28 +1,50 @@
-import { type PointerEvent as ReactPointerEvent, useLayoutEffect, useRef, useState } from 'react'
+import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAppIcon } from '../state/hooks'
-import { type AppId, APPS, RELEASED_APP_IDS } from '../state/apps'
+import { type AppId, APPS } from '../state/apps'
 import { useLaunchStyle } from '../state/launch'
 import { go, useCabin } from '../state/store'
 import { useText } from '../state/text'
 import { textScale } from '../state/textSize'
 import { DRAG_FROM, releaseSpeed } from '../shell/dragScroll'
+import { moveApp, orderedApps } from './order'
 import { CELL, COMPACT_CELL, EDGE_GIVE, LABEL_LINES, pagesOf, pageSize, rowLayout, settlePage } from './pages'
 import './home.css'
 
+/** Hold duration (ms) on any icon to enter smartphone-style jiggle edit mode. */
+const LONG_PRESS_MS = 450
+/** Edge dwell (ms) while dragging an icon near left/right edge to turn pages. */
+const EDGE_TURN_MS = 520
+
 /**
- * CarPlay-style Home: the app grid next to the sidebar, in pages as CarPlay's: as many columns and rows as the
- * screen fits (pages.ts), the next page a drag sideways away, with a dot for each page below. The pages are one track
- * moved by transform: it follows the drag, and as it's let go it always moves on to the page it settles on
- * (`settlePage`), from wherever it was let go (owner 2026-11-11: let go 60% of the way, the pages "just snap"; scroll
- * snapping, turned on again as a drag ended, jumped to the page before the smooth scroll began).
+ * CarPlay-style Home: the app grid next to the sidebar, in pages as CarPlay's.
+ * Long-press any app icon to enter jiggle edit mode, then drag icons freely (or tap two icons
+ * to move) to arrange the Home screen just like a smartphone; order is saved automatically.
  */
 export function Home() {
+  const homeRef = useRef<HTMLElement>(null)
   const pagesElement = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ columns: 4, rows: 2, compact: false, height: 0 })
   const [page, setPage] = useState(0)
   const track = useRef<HTMLDivElement>(null)
-  // A press on the pages, and once it's moved sideways, the drag: where it began, its moves (time, x), and the screen
-  // pixels to a page pixel (the cab is drawn scaled to its screen).
+
+  const savedOrder = useCabin((state) => state.appOrder)
+  const setAppOrder = useCabin((state) => state.setAppOrder)
+  const resetAppOrder = useCabin((state) => state.resetAppOrder)
+  const appIds = useMemo(() => orderedApps(savedOrder), [savedOrder])
+
+  const [editing, setEditing] = useState(false)
+  const [picked, setPicked] = useState<AppId | null>(null)
+  const [draggingIcon, setDraggingIcon] = useState<{
+    app: AppId
+    x: number
+    y: number
+    pointerId: number
+  } | null>(null)
+
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const edgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const suppressClick = useRef(false)
+
   const press = useRef<{
     pointer: number
     x: number
@@ -31,11 +53,24 @@ export function Home() {
     samples: [number, number][]
     ratio: number
   } | null>(null)
-  // The labels grow with the player's Text Size, and the cells with them.
+
   const scale = textScale(useCabin((state) => state.textSize))
-  const names = useText().apps
-  // Each app's label's lines as drawn (a long name takes two): the rows are as tall as their names need.
+  const text = useText()
+  const names = text.apps
   const [lines, setLines] = useState<Partial<Record<AppId, number>>>({})
+
+  const clearTimers = () => {
+    if (holdTimer.current) {
+      clearTimeout(holdTimer.current)
+      holdTimer.current = null
+    }
+    if (edgeTimer.current) {
+      clearTimeout(edgeTimer.current)
+      edgeTimer.current = null
+    }
+  }
+
+  useEffect(() => () => clearTimers(), [])
 
   useLayoutEffect(() => {
     const element = pagesElement.current
@@ -57,8 +92,6 @@ export function Home() {
     return () => resized.disconnect()
   }, [scale])
 
-  // The names' lines, at the columns' width: again as the columns, the text or its size change, and once the web
-  // font is in (a fallback font's names wrap elsewhere).
   useLayoutEffect(() => {
     const element = pagesElement.current
     if (!element) return
@@ -69,10 +102,10 @@ export function Home() {
         if (!app) continue
         const style = getComputedStyle(label)
         const line = parseFloat(style.lineHeight)
-        const text = label.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
-        found[app] = line > 0 ? Math.min(LABEL_LINES, Math.max(1, Math.round(text / line))) : 1
+        const textH = label.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+        found[app] = line > 0 ? Math.min(LABEL_LINES, Math.max(1, Math.round(textH / line))) : 1
       }
-      setLines((current) => (RELEASED_APP_IDS.every((app) => current[app] === found[app]) ? current : found))
+      setLines((current) => (appIds.every((app) => current[app] === found[app]) ? current : found))
     }
     count()
     let active = true
@@ -80,7 +113,7 @@ export function Home() {
     return () => {
       active = false
     }
-  }, [size.columns, size.compact, scale, names])
+  }, [size.columns, size.compact, scale, names, appIds])
 
   const cell = size.compact ? COMPACT_CELL : CELL
   const rows = rowLayout(
@@ -89,29 +122,175 @@ export function Home() {
     size.height,
     size.columns,
     size.rows,
-    RELEASED_APP_IDS.map((app) => lines[app] ?? 1),
+    appIds.map((app) => lines[app] ?? 1),
   )
-  const pages = pagesOf(RELEASED_APP_IDS, size.columns * rows.rows)
+  const pages = pagesOf(appIds, size.columns * rows.rows)
   const last = pages.length - 1
   const shown = Math.min(page, last)
 
-  /** The track at page `at`, moved by `offset` (page pixels): animated (`animate`) or at once. */
   const place = (at: number, offset: number, animate: boolean) => {
     const element = track.current
     if (!element) return
     element.classList.toggle('dragging', !animate)
     element.style.transform = `translateX(calc(${-at * 100}% + ${offset}px))`
   }
-  // At the page shown as it changes (a dot pressed, fewer pages), moving there.
   useLayoutEffect(() => place(shown, 0, true), [shown])
 
   const turnTo = (index: number) => {
-    setPage(index)
-    place(index, 0, true)
+    const clamped = Math.max(0, Math.min(last, index))
+    setPage(clamped)
+    place(clamped, 0, true)
+  }
+
+  const exitEdit = () => {
+    clearTimers()
+    setEditing(false)
+    setPicked(null)
+    setDraggingIcon(null)
+  }
+
+  // Hit-test which app icon sits beneath client coordinates (ignoring the lifted ghost).
+  const appAtPoint = (clientX: number, clientY: number): AppId | null => {
+    const hit = document.elementFromPoint(clientX, clientY)
+    const btn = hit?.closest<HTMLElement>('.home-grid .app[data-app]')
+    return (btn?.dataset.app as AppId | undefined) ?? null
+  }
+
+  const toHomePoint = (clientX: number, clientY: number) => {
+    const el = homeRef.current
+    if (!el) return { x: clientX, y: clientY }
+    const box = el.getBoundingClientRect()
+    const ratio = el.clientWidth > 0 ? box.width / el.clientWidth : 1
+    return {
+      x: (clientX - box.left) / (ratio || 1),
+      y: (clientY - box.top) / (ratio || 1),
+    }
+  }
+
+  const startIconDrag = (app: AppId, pointerId: number, clientX: number, clientY: number) => {
+    suppressClick.current = true
+    setPicked(null)
+    const pt = toHomePoint(clientX, clientY)
+    setDraggingIcon({ app, x: pt.x, y: pt.y, pointerId })
+  }
+
+  const handleIconPointerDown = (app: AppId, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return
+    if (editing) {
+      // In edit mode: start tracking either a tap-to-swap or a drag-to-reorder.
+      event.stopPropagation()
+      const startX = event.clientX
+      const startY = event.clientY
+      const pointerId = event.pointerId
+      const target = event.currentTarget
+      let startedDrag = false
+
+      const onMove = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
+        if (!startedDrag && Math.hypot(e.clientX - startX, e.clientY - startY) >= 10) {
+          startedDrag = true
+          startIconDrag(app, pointerId, e.clientX, e.clientY)
+        }
+        if (startedDrag) {
+          const pt = toHomePoint(e.clientX, e.clientY)
+          setDraggingIcon((cur) => (cur ? { ...cur, x: pt.x, y: pt.y } : null))
+          const over = appAtPoint(e.clientX, e.clientY)
+          if (over && over !== app) {
+            const currentOrder = orderedApps(useCabin.getState().appOrder)
+            const next = moveApp(currentOrder, app, over)
+            setAppOrder(next)
+          }
+          // Auto-flip page when holding dragged icon near left/right edge.
+          const box = pagesElement.current?.getBoundingClientRect()
+          if (box && pages.length > 1) {
+            const nearLeft = e.clientX < box.left + 70 && shown > 0
+            const nearRight = e.clientX > box.right - 70 && shown < last
+            if (nearLeft || nearRight) {
+              if (!edgeTimer.current) {
+                edgeTimer.current = setTimeout(() => {
+                  edgeTimer.current = null
+                  turnTo(nearRight ? shown + 1 : shown - 1)
+                }, EDGE_TURN_MS)
+              }
+            } else if (edgeTimer.current) {
+              clearTimeout(edgeTimer.current)
+              edgeTimer.current = null
+            }
+          }
+        }
+      }
+
+      const onFinish = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onFinish)
+        window.removeEventListener('pointercancel', onFinish)
+        if (edgeTimer.current) {
+          clearTimeout(edgeTimer.current)
+          edgeTimer.current = null
+        }
+        if (startedDrag) {
+          setDraggingIcon(null)
+          setTimeout(() => {
+            suppressClick.current = false
+          }, 50)
+        } else {
+          // Tap in edit mode: pick first app, tap second app to move it there.
+          setPicked((prev) => {
+            if (!prev) return app
+            if (prev === app) return null
+            const currentOrder = orderedApps(useCabin.getState().appOrder)
+            setAppOrder(moveApp(currentOrder, prev, app))
+            return null
+          })
+        }
+      }
+
+      try {
+        target.releasePointerCapture(pointerId)
+      } catch {}
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onFinish)
+      window.addEventListener('pointercancel', onFinish)
+      return
+    }
+
+    // Not in edit mode: arm long-press timer to enter smartphone jiggle mode.
+    clearTimers()
+    const startX = event.clientX
+    const startY = event.clientY
+    const pointerId = event.pointerId
+    holdTimer.current = setTimeout(() => {
+      holdTimer.current = null
+      suppressClick.current = true
+      press.current = null
+      setEditing(true)
+      setPicked(app)
+      setTimeout(() => {
+        suppressClick.current = false
+      }, 250)
+    }, LONG_PRESS_MS)
+
+    const cancelIfMoved = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) {
+        clearTimers()
+        cleanup()
+      }
+    }
+    const cleanup = () => {
+      clearTimers()
+      window.removeEventListener('pointermove', cancelIfMoved)
+      window.removeEventListener('pointerup', cleanup)
+      window.removeEventListener('pointercancel', cleanup)
+    }
+    window.addEventListener('pointermove', cancelIfMoved)
+    window.addEventListener('pointerup', cleanup)
+    window.addEventListener('pointercancel', cleanup)
   }
 
   const down = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || draggingIcon) return
     const element = event.currentTarget
     const ratio = element.clientWidth > 0 ? element.getBoundingClientRect().width / element.clientWidth : 1
     press.current = {
@@ -126,8 +305,6 @@ export function Home() {
   const move = (event: ReactPointerEvent<HTMLDivElement>) => {
     const pressed = press.current
     if (!pressed || pressed.pointer !== event.pointerId) return
-    // The button already up: its release never came (owner 2026-11-13, in the cab: dragged to the screen's edge and
-    // let go there, the pages went on following the mouse). Let go here.
     if ((event.buttons & 1) === 0) {
       up(event)
       return
@@ -140,12 +317,12 @@ export function Home() {
         press.current = null
         return
       }
+      clearTimers()
       pressed.dragging = true
       event.currentTarget.setPointerCapture(event.pointerId)
     }
     pressed.samples.push([event.timeStamp, event.clientX / pressed.ratio])
     if (pressed.samples.length > 32) pressed.samples.shift()
-    // Past the first or the last page, it gives.
     const beyond = (shown === 0 && dx > 0) || (shown === last && dx < 0)
     place(shown, beyond ? dx * EDGE_GIVE : dx, false)
   }
@@ -153,16 +330,19 @@ export function Home() {
     const pressed = press.current
     if (!pressed || pressed.pointer !== event.pointerId) return
     press.current = null
-    if (!pressed.dragging) return
-    // What it's let go over isn't pressed: the drag was the gesture.
+    if (!pressed.dragging) {
+      // Tapping empty space in edit mode exits edit mode cleanly.
+      if (editing && !(event.target as HTMLElement | null)?.closest('.app, .home-edit-bar, .home-dots')) {
+        exitEdit()
+      }
+      return
+    }
     const swallow = (click: Event) => {
       click.stopPropagation()
       click.preventDefault()
     }
     window.addEventListener('click', swallow, { capture: true, once: true })
     setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0)
-    // Where it's let go counts: held still before it, it's no flick (the moves alone were quick). A cancel or a lost
-    // capture says nowhere: where it last moved to.
     const here = event.type === 'pointerup' || event.type === 'pointermove'
     const x = here ? event.clientX / pressed.ratio : (pressed.samples.at(-1)?.[1] ?? pressed.x / pressed.ratio)
     if (here) pressed.samples.push([event.timeStamp, x])
@@ -174,17 +354,35 @@ export function Home() {
   }
 
   return (
-    <section className="screen home" aria-label="Home">
+    <section ref={homeRef} className={`screen home${editing ? ' editing' : ''}`} aria-label="Home">
+      {editing && (
+        <div className="home-edit-bar">
+          {savedOrder.length > 0 && (
+            <button
+              type="button"
+              className="glass clear no-lens home-edit-btn secondary"
+              onClick={() => {
+                resetAppOrder()
+                setPicked(null)
+              }}
+            >
+              {text.settings.resetEqualizer.includes('重設') ? '重設順序' : 'Reset'}
+            </button>
+          )}
+          <button type="button" className="glass clear no-lens home-edit-btn done" onClick={exitEdit}>
+            {text.safari.done}
+          </button>
+        </div>
+      )}
+
       <div
         ref={pagesElement}
         className={size.compact ? 'home-pages compact' : 'home-pages'}
-        // Its own drag (the page's drag to scroll leaves it: shell/dragScroll.ts).
         data-own-drag
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
-        // The pointer taken from it without a release (its capture lost): let go where it was last.
         onLostPointerCapture={up}
       >
         <div ref={track} className="home-track">
@@ -192,22 +390,34 @@ export function Home() {
             <div
               key={index}
               className="home-grid"
-              // Every page has the page's whole grid: a page with fewer apps has them where the first has its. The rows
-              // the first page fills, not all that fit: seven apps in two rows centred, not at the top of three (owner
-              // 2026-10-24: "icons are too close to the top").
               style={{
                 gridTemplateColumns: `repeat(${size.columns}, minmax(0, 1fr))`,
                 gridTemplateRows: rows.heights.map((height) => `${height}px`).join(' '),
                 rowGap: rows.gap,
               }}
             >
-              {apps.map((id) => (
-                <HomeApp key={id} app={id} />
+              {apps.map((id, idx) => (
+                <HomeApp
+                  key={id}
+                  app={id}
+                  jiggleDelay={(idx % 4) * 55}
+                  editing={editing}
+                  picked={picked === id}
+                  ghost={draggingIcon?.app === id}
+                  onPointerDown={(e) => handleIconPointerDown(id, e)}
+                  onOpen={() => {
+                    if (editing || suppressClick.current) return
+                    go({ type: 'openApp', app: id }, 'home')
+                  }}
+                />
               ))}
             </div>
           ))}
         </div>
       </div>
+
+      {draggingIcon && <FloatingDragIcon app={draggingIcon.app} x={draggingIcon.x} y={draggingIcon.y} compact={size.compact} />}
+
       {pages.length > 1 && (
         <div className="home-dots">
           {pages.map((_, index) => (
@@ -226,15 +436,52 @@ export function Home() {
   )
 }
 
-/** An app on Home. Its icon is what the app grows out of when it opens, and shrinks back into. */
-function HomeApp({ app }: { app: AppId }) {
+function HomeApp({
+  app,
+  jiggleDelay,
+  editing,
+  picked,
+  ghost,
+  onPointerDown,
+  onOpen,
+}: {
+  app: AppId
+  jiggleDelay: number
+  editing: boolean
+  picked: boolean
+  ghost: boolean
+  onPointerDown(event: ReactPointerEvent<HTMLButtonElement>): void
+  onOpen(): void
+}) {
   const launch = useLaunchStyle(app, { kind: 'icon', origin: 'home' })
   const text = useText()
   const icon = useAppIcon(APPS[app].icon)
   return (
-    <button type="button" className="app" data-app={app} onClick={() => go({ type: 'openApp', app }, 'home')}>
-      <img src={icon} alt="" style={launch} />
+    <button
+      type="button"
+      className={`app${editing ? ' jiggle' : ''}${picked ? ' picked' : ''}${ghost ? ' ghost' : ''}`}
+      style={editing ? { animationDelay: `-${jiggleDelay}ms` } : undefined}
+      data-app={app}
+      onPointerDown={onPointerDown}
+      onClick={onOpen}
+    >
+      <img src={icon} alt="" style={launch} draggable={false} />
       <span className="label">{text.apps[app]}</span>
     </button>
+  )
+}
+
+function FloatingDragIcon({ app, x, y, compact }: { app: AppId; x: number; y: number; compact: boolean }) {
+  const text = useText()
+  const icon = useAppIcon(APPS[app].icon)
+  return (
+    <div
+      className={`home-drag-ghost${compact ? ' compact' : ''}`}
+      style={{ left: x, top: y }}
+      aria-hidden
+    >
+      <img src={icon} alt="" draggable={false} />
+      <span className="label">{text.apps[app]}</span>
+    </div>
   )
 }

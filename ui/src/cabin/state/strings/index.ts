@@ -121,6 +121,11 @@ export interface MarkPlayStrings {
     live: string
     search: string
     searchHint: string
+    langZh: string
+    langAll: string
+    langJa: string
+    langEn: string
+    langKo: string
     back: string
     reload: string
     stop: string

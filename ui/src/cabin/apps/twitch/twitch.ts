@@ -6,6 +6,7 @@ import {
   type TwitchAccount,
   type TwitchAnswer,
   type TwitchCommand,
+  type TwitchLanguage,
   type TwitchQuality,
   type TwitchState,
   type TwitchStream,
@@ -15,6 +16,7 @@ import { whenTransitionEnds } from '../../state/launch'
 export type TwitchTab = 'following' | 'live' | 'search'
 
 export const TWITCH_QUALITIES: TwitchQuality[] = ['auto', 'chunked', '1080p60', '720p60', '480p30', '360p30']
+export const TWITCH_LANGUAGES: TwitchLanguage[] = ['ZH', 'ALL', 'JA', 'EN', 'KO']
 
 interface TwitchStore {
   /** Playback state reported by `twitch.rs` (`null` when not running). */
@@ -44,6 +46,8 @@ interface TwitchStore {
   volume: number
   muted: boolean
   quality: TwitchQuality
+  /** Preferred language filter for Top Live (`ZH`, `ALL`, `JA`, `EN`, `KO`). */
+  language: TwitchLanguage
   /** Right-side live chat drawer toggle (defaults to fullscreen video without chat). */
   chatOpen: boolean
   recentSearches: string[]
@@ -104,17 +108,19 @@ export const useTwitch = create<TwitchStore>()(
       volume: 80,
       muted: false,
       quality: 'auto',
+      language: 'ZH',
       chatOpen: false,
       recentSearches: [],
     }),
     {
       name: 'markplay.twitch',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         volume: state.volume,
         muted: state.muted,
         quality: state.quality,
+        language: state.language,
         chatOpen: state.chatOpen,
         recentSearches: state.recentSearches,
       }),
@@ -147,6 +153,12 @@ export function setTab(tab: TwitchTab): void {
   else if (tab === 'live') loadFeed('live')
 }
 
+export function setLanguage(language: TwitchLanguage): void {
+  if (useTwitch.getState().language === language && useTwitch.getState().live !== null) return
+  useTwitch.setState({ language, live: null, failed: false })
+  loadFeed('live', true)
+}
+
 export function loadFeed(which: 'following' | 'live', force = false): void {
   const store = useTwitch.getState()
   if (!force) {
@@ -169,7 +181,7 @@ export function loadFeed(which: 'following' | 'live', force = false): void {
     useTwitch.setState({ loading: false, failed: true })
   }, 12_000)
   pendingQueries.set(id, { kind: which, timer })
-  command({ action: 'feed', id, which })
+  command(which === 'live' ? { action: 'feed', id, which, language: store.language } : { action: 'feed', id, which })
 }
 
 export function searchChannels(rawQuery: string): void {

@@ -6,73 +6,222 @@
   z-index: 20;
   display: grid;
   place-items: center;
-  background: #000;
+  background: radial-gradient(90% 80% at 50% 50%, #0d1018 0%, #030407 72%, #000 100%);
   color: #fff;
+  overflow: hidden;
 }
 
-/* --- Brand splash: fades in, holds, fades out (2400 ms) ------------------------------------------- */
-
+/* --- OEM Brand Splash (2400 ms) ------------------------------------------------------------------- */
 .boot-brand {
+  position: relative;
   display: grid;
   place-items: center;
+  width: 100%;
+  height: 100%;
   animation: brand 2400ms var(--motion-ease) both;
 }
 
-/* The logos and the wordmarks follow the Text Size, as the rest of the screen's text does (owner 2026-10-24). */
+.boot-ambient {
+  position: absolute;
+  width: 540px;
+  height: 540px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--boot-accent, #38bdf8) 0%, transparent 68%);
+  opacity: 0.16;
+  filter: blur(40px);
+  animation: boot-glow-breathe 2400ms ease-out both;
+}
+
 .boot-brand-logo {
+  position: relative;
+  z-index: 1;
   width: calc(560px * var(--text-scale, 1));
   max-height: calc(260px * var(--text-scale, 1));
   object-fit: contain;
-  /* Truck boot screens show the logo white on black, whatever colour the logo file uses. */
   filter: brightness(0) invert(1);
 }
 
-/* Logos whose detail is colour (*.color.svg/png) keep it. */
 .boot-brand-logo.color {
   filter: none;
 }
 
+.boot-oem-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.boot-crest-wrap {
+  width: calc(144px * var(--text-scale, 1));
+  height: calc(144px * var(--text-scale, 1));
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 24px color-mix(in srgb, var(--boot-accent, #38bdf8) 45%, transparent));
+}
+
+.boot-crest-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.boot-ring-draw {
+  stroke-dasharray: 380;
+  stroke-dashoffset: 380;
+  transform-origin: center;
+  transform: rotate(-90deg);
+  animation: boot-stroke 950ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+}
+
+.boot-path-draw {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: boot-stroke 850ms cubic-bezier(0.22, 1, 0.36, 1) 260ms forwards;
+}
+
+@keyframes boot-stroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.boot-oem-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
 .boot-brand-wordmark {
-  font-size: calc(92px * var(--text-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.18em;
+  font-size: calc(68px * var(--text-scale, 1));
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding-left: 0.22em;
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.72) 20%, #ffffff 50%, rgba(255, 255, 255, 0.72) 80%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: boot-gleam 1600ms ease-in-out 200ms both;
+}
+
+.boot-brand-model {
+  font-size: calc(22px * var(--text-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  padding-left: 0.28em;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.boot-lightbar {
+  width: calc(240px * var(--text-scale, 1));
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.boot-lightbar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--boot-accent, #38bdf8), #ffffff);
+  transform-origin: left;
+  animation: boot-bar 1800ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+@keyframes boot-bar {
+  from {
+    transform: scaleX(0);
+    opacity: 0.3;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes boot-gleam {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes boot-glow-breathe {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  35%,
+  75% {
+    opacity: 0.2;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
 }
 
 @keyframes brand {
   0% {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.95);
   }
-  30%,
+  26%,
   78% {
     opacity: 1;
     transform: scale(1);
   }
   100% {
     opacity: 0;
-    transform: scale(1);
+    transform: scale(1.02);
   }
 }
 
-/* --- WestPlay intro (2600 ms) ---------------------------------------------------------------------- */
-/*   0–500 ms    W scales in at the centre
-     500–1200    W glides left (by --mark-shift) while "WestPlay" is revealed out of it to the right
-     1200–2200   hold
-     2200–2600   the pair fades out; the CarPlay screen fades in after                                  */
+/* --- MarkPlay intro (2600 ms) ---------------------------------------------------------------------- */
+.boot-intro-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  animation: intro-out 400ms var(--motion-ease) 2200ms both;
+}
+
+.boot-intro-glow {
+  position: absolute;
+  width: 520px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.28) 0%, rgba(56, 189, 248, 0.12) 45%, transparent 72%);
+  filter: blur(36px);
+  pointer-events: none;
+  animation: boot-glow-breathe 2400ms ease-out both;
+}
 
 .boot-intro {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   column-gap: calc(30px * var(--text-scale, 1));
-  animation: intro-out 400ms var(--motion-ease) 2200ms both;
 }
 
 .boot-intro-mark {
   display: block;
-  /* In front of the wordmark, so the text appears to come out from behind the mark. */
   position: relative;
   z-index: 1;
-  animation: mark-glide 700ms var(--motion-ease) 500ms both;
+  animation: mark-glide 700ms var(--motion-ease) 480ms both;
 }
 
 .boot-intro-mark img {
@@ -80,21 +229,50 @@
   width: calc(132px * var(--text-scale, 1));
   height: calc(132px * var(--text-scale, 1));
   border-radius: calc(30px * var(--text-scale, 1));
-  animation: mark-in 500ms var(--motion-ease) both;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 36px rgba(99, 102, 241, 0.35);
+  animation: mark-in 480ms var(--motion-ease) both;
 }
 
 .boot-intro-wordmark {
   font-size: calc(84px * var(--text-scale, 1));
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  /* Sits behind the mark's starting position and wipes in from its left edge. */
-  animation: wordmark-reveal 700ms var(--motion-ease) 500ms both;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(110deg, #e2e8f0 15%, #ffffff 48%, #a5b4fc 85%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    wordmark-reveal 700ms var(--motion-ease) 480ms both,
+    boot-gleam 1400ms ease-in-out 700ms both;
+}
+
+.boot-intro-sub {
+  position: relative;
+  z-index: 1;
+  font-size: calc(18px * var(--text-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.38em;
+  padding-left: 0.38em;
+  color: rgba(255, 255, 255, 0.52);
+  animation: sub-fade 600ms var(--motion-ease) 950ms both;
+}
+
+@keyframes sub-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes mark-in {
   from {
     opacity: 0;
-    transform: scale(0.82);
+    transform: scale(0.8);
   }
 }
 
