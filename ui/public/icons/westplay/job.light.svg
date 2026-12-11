@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="face" x1="0" y1="48" x2="0" y2="975" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb84d"/>
+      <stop offset="1" stop-color="#e86a17"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="48" x2="0" y2="975" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe2b3" stop-opacity="0.9"/>
+      <stop offset="0.5" stop-color="#ffb84d" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#8a3806" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="0" y1="220" x2="0" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#fff1df"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+  <rect x="48" y="48" width="928" height="928" rx="212" fill="url(#face)"/>
+  <rect x="54" y="54" width="916" height="916" rx="206" fill="none" stroke="url(#rim)" stroke-width="12"/>
+  <g opacity="0.28" filter="url(#shadow)" transform="translate(0 18)" fill="#000">
+    <rect x="256" y="254" width="512" height="552" rx="68"/>
+    <rect x="376" y="198" width="272" height="104" rx="44"/>
+  </g>
+  <!-- Clipboard body -->
+  <rect x="256" y="254" width="512" height="552" rx="68" fill="url(#glyph)"/>
+  <!-- Clip header -->
+  <rect x="376" y="198" width="272" height="108" rx="44" fill="#fff"/>
+  <rect x="424" y="232" width="176" height="40" rx="20" fill="#e86a17"/>
+  <!-- Route / cargo lines -->
+  <circle cx="360" cy="414" r="30" fill="#e86a17"/>
+  <rect x="424" y="394" width="256" height="40" rx="20" fill="#e86a17"/>
+  <circle cx="360" cy="534" r="30" fill="#f08328"/>
+  <rect x="424" y="514" width="220" height="40" rx="20" fill="#f08328"/>
+  <circle cx="360" cy="654" r="30" fill="#f59b42"/>
+  <rect x="424" y="634" width="176" height="40" rx="20" fill="#f59b42"/>
+</svg>

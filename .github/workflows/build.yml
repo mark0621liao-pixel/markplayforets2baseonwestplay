@@ -1,0 +1,68 @@
+name: Build MarkPlay (Windows)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build Windows NSIS Installer
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo & Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Node dependencies
+        shell: pwsh
+        run: |
+          npm ci --ignore-scripts
+          npm --prefix ui ci
+
+      - name: Run UI unit tests
+        shell: pwsh
+        run: npm --prefix ui test
+
+      - name: Type-check and build UI (release)
+        shell: pwsh
+        run: npm --prefix ui run build:release
+
+      - name: Run Rust workspace unit tests
+        shell: pwsh
+        run: cargo test --workspace --lib --bins --tests
+
+      - name: Build Rust helper binaries & SCS plugin (release)
+        shell: pwsh
+        run: cargo build --release -p westplay-plugin -p westplay-probe -p westplay-maps
+
+      - name: Build MarkPlay Windows NSIS installer
+        shell: pwsh
+        run: npx tauri build --config app/tauri.release.conf.json
+
+      - name: Upload MarkPlay Windows Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarkPlay-Windows-Installer
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 30

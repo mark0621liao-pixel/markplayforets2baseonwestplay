@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MarkPlay",
+  "version": "2.4.1",
+  "identifier": "app.markplay",
+  "build": {
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../ui/dist",
+    "beforeDevCommand": {
+      "script": "npm run dev",
+      "cwd": "../ui",
+      "wait": false
+    },
+    "beforeBuildCommand": {
+      "script": "npm run build:release",
+      "cwd": "../ui"
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "MarkPlay",
+        "width": 900,
+        "height": 600,
+        "resizable": false,
+        "maximizable": false,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "publisher": "MarkPlay",
+    "copyright": "Copyright © 2026 MarkPlay (Based on WestPlay v2.4.1). Licensed under the GPL-3.0-or-later.",
+    "category": "Game",
+    "shortDescription": "CarPlay infotainment system for Euro Truck Simulator 2 and American Truck Simulator",
+    "longDescription": "MarkPlay (based on WestPlay v2.4.1) puts a CarPlay-style screen in your truck in Euro Truck Simulator 2 and American Truck Simulator: live map, job and vehicle computer, music, podcasts, YouTube, and Twitch.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../ui/dist/": "ui/"
+    }
+  }
+}
