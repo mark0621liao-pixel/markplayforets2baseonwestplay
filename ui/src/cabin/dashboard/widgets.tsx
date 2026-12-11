@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { type Backdrop, type Look, useWordsOver, wordsClass } from '../apps/music/contrast'
 import { Crossfade } from '../apps/music/Crossfade'
 import { VideoWidget } from '../apps/youtube/VideoWidget'
@@ -221,18 +222,63 @@ function MusicWidget({
  */
 export function DestinationWidget() {
   const view = useDestinationView()
+  const job = useLive((state) => state.job)
+  const telemetry = useLive((state) => state.telemetry)
   const shown = useCabin((state) => state.dashboardWidgets.destination) && view !== EMPTY
+
+  // Track initial distance for free-roam GPS routes (no active job) so the truck marker advances cleanly too.
+  const routeKey = view !== EMPTY ? `${view.kicker}|${view.title}|${view.subtitle ?? ''}` : ''
+  const navMeters = Math.max(0, telemetry?.navigationDistance ?? 0)
+  const routeOrigin = useRef<{ key: string; totalMeters: number }>({ key: '', totalMeters: 0 })
+  if (routeKey !== routeOrigin.current.key) {
+    routeOrigin.current = { key: routeKey, totalMeters: navMeters }
+  } else if (navMeters > routeOrigin.current.totalMeters) {
+    routeOrigin.current.totalMeters = navMeters
+  }
+
+  const hasJobTotal = Boolean(job && job.active && job.plannedDistanceKm > 0)
+  const totalMeters = hasJobTotal && job ? job.plannedDistanceKm * 1000 : routeOrigin.current.totalMeters
+  const hasTrack = view !== EMPTY && (totalMeters > 0 || navMeters > 0)
+  const progress =
+    hasTrack && totalMeters > 0
+      ? hasJobTotal && job && !job.cargoLoaded
+        ? 4
+        : Math.max(4, Math.min(96, Math.round(((totalMeters - navMeters) / totalMeters) * 100)))
+      : 4
+
   return (
     <div className={`widget-slot${shown ? ' open' : ''}`}>
       {shown && (
         <button
           type="button"
           className="widget glass lg-system job clickable-widget"
-          onClick={() => go({ type: 'openApp', app: 'job' })}
+          onClick={() => go({ type: 'openApp', app: job?.active ? 'job' : 'maps' })}
         >
-          <div className="kicker">{view.kicker}</div>
-          <div className="destination">{view.title}</div>
-          {view.subtitle && <div className="place">{view.subtitle}</div>}
+          <div className="dw-top">
+            <span className="kicker">{view.kicker}</span>
+            {hasTrack && <span className="dw-pct">{progress}%</span>}
+          </div>
+          <div className="dw-place-line">
+            <span className="destination">{view.title}</span>
+            {view.subtitle && <span className="dw-sub">{view.subtitle}</span>}
+          </div>
+          {hasTrack && (
+            <div className="dw-track" aria-hidden>
+              <span className="dw-dot start" />
+              <div className="dw-bar">
+                <div className="dw-fill" style={{ width: `${progress}%` }} />
+              </div>
+              <span className="dw-truck" style={{ left: `${progress}%` }}>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 7h12v9H2z" />
+                  <path d="M14 10h4.5L21 13v3h-7v-6z" />
+                  <circle cx="6.5" cy="17.5" r="2" />
+                  <circle cx="17.5" cy="17.5" r="2" />
+                </svg>
+              </span>
+              <span className="dw-dot end" />
+            </div>
+          )}
           <div className={`deadline${view.late ? ' late' : ''}`}>{view.detail}</div>
         </button>
       )}

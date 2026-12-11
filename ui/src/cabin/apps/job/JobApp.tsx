@@ -10,6 +10,7 @@ import {
   formatVolume,
   wearTone,
 } from '../vehicle/units'
+import { hasValidDeadline } from './jobRun'
 import { type CompletedDelivery, useJobTracker } from './jobTracker'
 import './job.css'
 
@@ -79,7 +80,8 @@ export function JobApp() {
       : 4
 
   const gameTime = telemetry?.gameTime ?? 0
-  const dueInMinutes = job.deliveryTime > 0 && telemetry ? job.deliveryTime - gameTime : null
+  const validDeadline = telemetry !== null && hasValidDeadline(job.deliveryTime, gameTime)
+  const dueInMinutes = validDeadline ? job.deliveryTime - gameTime : null
   const etaMinutes = telemetry && telemetry.navigationTime > 0 ? telemetry.navigationTime / 60 : null
   const elapsedMinutes =
     activeRun && telemetry && gameTime >= activeRun.startedAtGameTime

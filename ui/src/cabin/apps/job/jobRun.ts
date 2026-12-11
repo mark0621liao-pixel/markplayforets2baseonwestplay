@@ -42,6 +42,16 @@ export interface CompletedDelivery {
   completedAt: number
 }
 
+/** True when `deliveryTime` is a real in-game minute timestamp (filters out WoT / SDK `u32::MAX` sentinels). */
+export function hasValidDeadline(deliveryTime: number, gameTime: number): boolean {
+  return (
+    Number.isFinite(deliveryTime) &&
+    deliveryTime > 0 &&
+    deliveryTime < 1_000_000_000 &&
+    Math.abs(deliveryTime - gameTime) < 1_000_000
+  )
+}
+
 export function jobKeyOf(job: JobInfo): string {
   return `${job.sourceCity}|${job.destinationCity}|${job.cargo}|${job.deliveryTime}|${job.income}`
 }
@@ -114,11 +124,12 @@ export function stepJobRun(
     const deltaOdo = endOdo > prev.startOdometerKm ? endOdo - prev.startOdometerKm : 0
     const drivenKm = Math.round(deltaOdo > 1 ? deltaOdo : prev.plannedDistanceKm)
     const durationMin = Math.max(1, Math.round(Math.max(0, endGameTime - prev.startedAtGameTime)))
+    const validDeadline = hasValidDeadline(prev.deliveryTime, endGameTime)
     const deadlineTotalMin =
-      prev.deliveryTime > prev.startedAtGameTime
+      validDeadline && prev.deliveryTime > prev.startedAtGameTime
         ? Math.max(1, Math.round(prev.deliveryTime - prev.startedAtGameTime))
         : durationMin
-    const marginMin = prev.deliveryTime > 0 ? Math.round(prev.deliveryTime - endGameTime) : 0
+    const marginMin = validDeadline ? Math.round(prev.deliveryTime - endGameTime) : 0
     const fuelUsedLitres = Math.max(0, Math.round(prev.startFuelLitres + prev.fuelAddedLitres - endFuel))
 
     return {

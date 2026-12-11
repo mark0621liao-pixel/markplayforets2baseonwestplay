@@ -80,13 +80,14 @@ export function destinationView(
         : mph
           ? `${Math.round((job.plannedDistanceKm * 1000) / 1609.344)} mi`
           : `${job.plannedDistanceKm} km`
-    const late = job.deliveryTime > 0 && now > job.deliveryTime
-    const deadline =
-      job.deliveryTime > 0
-        ? late
-          ? text.late
-          : text.arriveBy(formatDeadline(job.deliveryTime + (cab - now), cab, text.days, clock))
-        : null
+    const validDeadline =
+      job.deliveryTime > 0 && job.deliveryTime < 1_000_000_000 && Math.abs(job.deliveryTime - now) < 1_000_000
+    const late = validDeadline && now > job.deliveryTime
+    const deadline = validDeadline
+      ? late
+        ? text.late
+        : text.arriveBy(formatDeadline(job.deliveryTime + (cab - now), cab, text.days, clock))
+      : null
     return {
       kicker: text.delivery,
       title: job.destinationCompany || job.destinationCity,
