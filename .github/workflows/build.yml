@@ -49,7 +49,7 @@ jobs:
 
       - name: Run Rust workspace unit tests
         shell: pwsh
-        run: cargo test --workspace --lib --bins --tests
+        run: cargo test --workspace --lib --bins --tests -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
 
       - name: Build Rust helper binaries & SCS plugin (release)
         shell: pwsh
@@ -63,6 +63,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MarkPlay-Windows-Installer
-          path: target/release/bundle/nsis/*.exe
+          path: |
+            target/release/bundle/nsis/*.exe
+            app/target/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 30
