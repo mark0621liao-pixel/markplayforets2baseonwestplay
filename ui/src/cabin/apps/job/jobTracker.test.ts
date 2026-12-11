@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { JobInfo, Telemetry } from '../../../shared/host'
-import { stepJobRun } from './jobTracker'
+import { stepJobRun } from './jobRun'
 
 const baseJob: JobInfo = {
   active: true,
