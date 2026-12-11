@@ -25,7 +25,12 @@
         "height": 600,
         "resizable": false,
         "maximizable": false,
-        "visible": false
+        "visible": false,
+        "transparent": true,
+        "theme": "Dark",
+        "windowEffects": {
+          "effects": ["acrylic", "mica"]
+        }
       }
     ],
     "security": {
