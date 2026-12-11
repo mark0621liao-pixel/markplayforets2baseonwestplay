@@ -251,6 +251,8 @@
         headers: {
           authorization: auth.headers.authorization,
           accept: 'application/json',
+          ...(auth.headers['client-token'] ? { 'client-token': auth.headers['client-token'] } : {}),
+          ...(auth.headers['app-platform'] ? { 'app-platform': auth.headers['app-platform'] } : {}),
           ...(auth.headers['accept-language'] ? { 'accept-language': auth.headers['accept-language'] } : {}),
         },
       })
@@ -314,11 +316,23 @@
   }
 
   const episode = (data, parent) => {
+    if (!data) return null
     const uri = data?.uri ?? (data?.id ? `spotify:episode:${data.id}` : null)
-    if (!uri?.startsWith('spotify:episode:')) return null
+    if (!uri || (!uri.startsWith('spotify:episode:') && !uri.startsWith('spotify:chapter:'))) return null
     const show = unwrap(data.podcastV2) ?? unwrap(data.audiobookV2) ?? data.show ?? data.audiobook ?? parent ?? {}
-    const coverSources = data.coverArt?.sources ?? data.images ?? show.coverArt?.sources ?? show.images ?? []
-    const coverColors = data.coverArt?.extractedColors ?? show.coverArt?.extractedColors
+    const coverSources =
+      data.coverArt?.sources ??
+      data.coverArtV2?.sources ??
+      data.images ??
+      show.coverArt?.sources ??
+      show.coverArtV2?.sources ??
+      show.images ??
+      []
+    const coverColors =
+      data.coverArt?.extractedColors ??
+      data.coverArtV2?.extractedColors ??
+      show.coverArt?.extractedColors ??
+      show.coverArtV2?.extractedColors
     const showUri = show.uri ?? (show.id ? `spotify:show:${show.id}` : '')
     const showName = show.name ?? ''
     const publisher =
@@ -329,28 +343,38 @@
     const durationMs = Number(
       data.duration?.totalMilliseconds ?? data.duration_ms ?? data.trackDuration?.totalMilliseconds ?? 0,
     )
+    const duration = Number.isFinite(durationMs) && durationMs > 0 ? durationMs / 1000 : 0
     const resumeMs = Number(
       data.playedState?.playPositionMilliseconds ?? data.resume_point?.resume_position_ms ?? 0,
     )
+    const resumeAt = Number.isFinite(resumeMs) && resumeMs > 0 ? resumeMs / 1000 : 0
     const played = Boolean(
       data.playedState?.state === 'PLAYED' || data.resume_point?.fully_played === true,
     )
     const releaseDate = String(data.releaseDate?.isoString ?? data.release_date ?? '').slice(0, 10) || undefined
     return {
       uri,
-      name: data.name ?? '',
-      artists: artistName ? [{ uri: showUri || uri, name: artistName }] : [],
-      album: { uri: showUri, name: showName },
+      name: String(data.name ?? ''),
+      artists: artistName ? [{ uri: showUri || uri, name: String(artistName) }] : [],
+      album: { uri: String(showUri), name: String(showName) },
       image: image(coverSources),
       color: colour(coverColors),
-      duration: durationMs / 1000,
+      duration,
       explicit: data.contentRating?.label === 'EXPLICIT' || Boolean(data.explicit),
       ...(typeof data.saved === 'boolean' ? { saved: data.saved } : {}),
       episode: true,
       ...(played ? { played: true } : {}),
-      ...(resumeMs > 0 ? { resumeAt: resumeMs / 1000 } : {}),
+      ...(resumeAt > 0 ? { resumeAt } : {}),
       ...(releaseDate ? { releaseDate } : {}),
     }
+  }
+
+  const episodeNode = (entry) => {
+    const entity = entry?.entity ?? entry?.episode ?? entry
+    const inner = unwrap(entity)
+    if (!inner || typeof inner !== 'object') return null
+    if (!inner.uri && entity?._uri) return { ...inner, uri: entity._uri }
+    return inner
   }
 
   const track = (data, album) => {
@@ -792,58 +816,142 @@
     if (uri.startsWith('spotify:show:')) {
       const id = uri.split(':')[2]
       const limit = 50
-      const [show, eps] = await Promise.all([
-        webApi(`shows/${id}?market=from_token`),
-        webApi(`shows/${id}/episodes?market=from_token&offset=${offset}&limit=${limit}`),
-      ])
-      const showItem = {
-        uri,
-        kind: 'show',
-        name: show?.name ?? '',
-        by: show?.publisher ?? '',
-        description: words(show?.html_description ?? show?.description),
-        songs: Number(show?.total_episodes ?? eps?.total ?? 0),
-        image: image(show?.images),
-        color: '#056952',
-      }
-      const rawItems = eps?.items ?? []
-      const tracks = rawItems.map((entry) => episode(entry, show)).filter(Boolean)
-      return {
-        item: showItem,
-        description: showItem.description,
-        owner: showItem.by,
-        year: null,
-        tracks,
-        more: after(offset, rawItems.length, Number(eps?.total), limit),
+      try {
+        const [metaRes, epsRes] = await Promise.all([
+          query('queryShowMetadataV2', {
+            uri,
+            includeContentCapabilityTrait: false,
+            includeEpisodeContentRatingsV2: false,
+          }),
+          query('queryPodcastEpisodes', {
+            uri,
+            offset,
+            limit,
+            includeEpisodeContentRatingsV2: false,
+          }),
+        ])
+        const show = metaRes?.podcastUnionV2
+        const page = epsRes?.podcastUnionV2?.episodesV2
+        if (!show || !page) throw new Error('no podcast page')
+        const rawItems = page.items ?? []
+        const total = Number(page.totalCount ?? show.episodesV2?.totalCount ?? rawItems.length)
+        const showItem = {
+          uri,
+          kind: 'show',
+          name: String(show.name ?? ''),
+          by: String(show.publisher?.name ?? ''),
+          description: words(show.htmlDescription ?? show.description),
+          songs: Number.isFinite(total) ? total : rawItems.length,
+          image: image(show.coverArt?.sources ?? show.coverArtV2?.sources),
+          color: colour(show.coverArt?.extractedColors ?? show.coverArtV2?.extractedColors),
+          ...(typeof show.saved === 'boolean' ? { saved: show.saved } : {}),
+        }
+        const tracks = rawItems.map((entry) => episode(episodeNode(entry), show)).filter(Boolean)
+        return {
+          item: showItem,
+          description: showItem.description,
+          owner: showItem.by,
+          year: null,
+          tracks,
+          more: after(offset, rawItems.length, total, limit),
+        }
+      } catch {
+        const [show, eps] = await Promise.all([
+          webApi(`shows/${id}?market=from_token`),
+          webApi(`shows/${id}/episodes?market=from_token&offset=${offset}&limit=${limit}`),
+        ])
+        const rawItems = eps?.items ?? []
+        const total = Number(show?.total_episodes ?? eps?.total ?? rawItems.length)
+        const showItem = {
+          uri,
+          kind: 'show',
+          name: String(show?.name ?? ''),
+          by: String(show?.publisher ?? ''),
+          description: words(show?.html_description ?? show?.description),
+          songs: Number.isFinite(total) ? total : rawItems.length,
+          image: image(show?.images),
+          color: '#056952',
+        }
+        const tracks = rawItems.map((entry) => episode(entry, show)).filter(Boolean)
+        return {
+          item: showItem,
+          description: showItem.description,
+          owner: showItem.by,
+          year: null,
+          tracks,
+          more: after(offset, rawItems.length, Number(eps?.total), limit),
+        }
       }
     }
     if (uri.startsWith('spotify:audiobook:')) {
       const id = uri.split(':')[2]
       const limit = 50
-      const [book, chapters] = await Promise.all([
-        webApi(`audiobooks/${id}?market=from_token`),
-        webApi(`audiobooks/${id}/chapters?market=from_token&offset=${offset}&limit=${limit}`),
-      ])
-      const authors = (book?.authors ?? []).map((a) => a?.name).filter(Boolean).join(', ')
-      const bookItem = {
-        uri,
-        kind: 'show',
-        name: book?.name ?? '',
-        by: authors || book?.publisher || '',
-        description: words(book?.html_description ?? book?.description),
-        songs: Number(book?.total_chapters ?? chapters?.total ?? 0),
-        image: image(book?.images),
-        color: '#2e4a62',
-      }
-      const rawItems = chapters?.items ?? []
-      const tracks = rawItems.map((entry) => episode(entry, book)).filter(Boolean)
-      return {
-        item: bookItem,
-        description: bookItem.description,
-        owner: bookItem.by,
-        year: null,
-        tracks,
-        more: after(offset, rawItems.length, Number(chapters?.total), limit),
+      try {
+        const [metaRes, chRes] = await Promise.all([
+          query('queryShowMetadataV2', {
+            uri,
+            includeContentCapabilityTrait: false,
+            includeEpisodeContentRatingsV2: false,
+          }),
+          query('queryBookChapters', {
+            uri,
+            offset,
+            limit,
+          }),
+        ])
+        const book = metaRes?.podcastUnionV2
+        const page = chRes?.podcastUnionV2?.chaptersV2
+        if (!book || !page) throw new Error('no audiobook page')
+        const rawItems = page.items ?? []
+        const authors = (book.authors ?? []).map((a) => a?.name).filter(Boolean).join(', ')
+        const total = Number(page.totalCount ?? rawItems.length)
+        const bookItem = {
+          uri,
+          kind: 'show',
+          name: String(book.name ?? ''),
+          by: String(authors || book.publisher?.name || ''),
+          description: words(book.htmlDescription ?? book.description),
+          songs: Number.isFinite(total) ? total : rawItems.length,
+          image: image(book.coverArt?.sources ?? book.coverArtV2?.sources),
+          color: colour(book.coverArt?.extractedColors ?? book.coverArtV2?.extractedColors),
+          ...(typeof book.saved === 'boolean' ? { saved: book.saved } : {}),
+        }
+        const tracks = rawItems.map((entry) => episode(episodeNode(entry), book)).filter(Boolean)
+        return {
+          item: bookItem,
+          description: bookItem.description,
+          owner: bookItem.by,
+          year: null,
+          tracks,
+          more: after(offset, rawItems.length, total, limit),
+        }
+      } catch {
+        const [book, chapters] = await Promise.all([
+          webApi(`audiobooks/${id}?market=from_token`),
+          webApi(`audiobooks/${id}/chapters?market=from_token&offset=${offset}&limit=${limit}`),
+        ])
+        const authors = (book?.authors ?? []).map((a) => a?.name).filter(Boolean).join(', ')
+        const rawItems = chapters?.items ?? []
+        const total = Number(book?.total_chapters ?? chapters?.total ?? rawItems.length)
+        const bookItem = {
+          uri,
+          kind: 'show',
+          name: String(book?.name ?? ''),
+          by: String(authors || book?.publisher || ''),
+          description: words(book?.html_description ?? book?.description),
+          songs: Number.isFinite(total) ? total : rawItems.length,
+          image: image(book?.images),
+          color: '#2e4a62',
+        }
+        const tracks = rawItems.map((entry) => episode(entry, book)).filter(Boolean)
+        return {
+          item: bookItem,
+          description: bookItem.description,
+          owner: bookItem.by,
+          year: null,
+          tracks,
+          more: after(offset, rawItems.length, Number(chapters?.total), limit),
+        }
       }
     }
     throw new Error('not a page the app shows')
@@ -1238,7 +1346,8 @@
     for (const epUri of episodeUris.slice(0, 5)) {
       const id = epUri.split(':')[2]
       if (!id) continue
-      const found = await webApi(`episodes/${id}?market=from_token`).catch(() => null)
+      const pf = await query('getEpisodeOrChapter', { uri: epUri }).catch(() => null)
+      const found = pf?.episodeUnionV2 ?? (await webApi(`episodes/${id}?market=from_token`).catch(() => null))
       const ep = found ? episode(found) : null
       if (ep) songs.set(epUri, ep)
     }

@@ -71,6 +71,7 @@ import type { OemMode } from './oem'
 import { INITIAL_POWER, power, type PowerEvent, type PowerState } from './power'
 import { isScreenLayoutId, type ScreenLayoutId } from './screen'
 import { DEFAULT_TEXT_SIZE, STEPS_ADDED_BELOW, toTextSize } from './textSize'
+import { type CurrencySetting, isCurrencySetting } from '../apps/vehicle/units'
 
 /** The Dashboard's widgets the player can turn off (turn-by-turn always shows while there's a route). */
 export type DashboardWidget = 'nowPlaying' | 'destination' | 'vehicle' | 'weather'
@@ -115,6 +116,8 @@ interface CabinState {
   equalizerCustom: boolean
   /** Custom Home screen icon order (empty: default `RELEASED_APP_IDS` order). */
   appOrder: AppId[]
+  /** Displayed job currency (`auto` follows game profile `g_currency`, or manual EUR/JPY/TWD/USD/...). */
+  currency: CurrencySetting
   /** The screen's brightness (Settings › Appearance): the slider's place, 0 to 1, full at 1. The host scales the
    * light of everything on the screen by it (owner 2026-11-11: "real brightness. Not just a black overlay"). */
   brightness: number
@@ -146,6 +149,7 @@ interface CabinState {
   setBrightness(level: number): void
   setAppOrder(order: AppId[]): void
   resetAppOrder(): void
+  setCurrency(currency: CurrencySetting): void
   setOemMode(mode: OemMode): void
   /** The player's choice, in Settings: applied, and kept with WestPlay's settings. */
   chooseOemMode(mode: OemMode): void
@@ -169,6 +173,7 @@ type Persisted = Pick<
   | 'reduceTransparency'
   | 'brightness'
   | 'appOrder'
+  | 'currency'
 >
 
 const ALL_WIDGETS: Record<DashboardWidget, boolean> = {
@@ -199,6 +204,7 @@ export const useCabin = create<CabinState>()(
       equalizerCustom: false,
       brightness: 1,
       appOrder: [],
+      currency: 'auto',
       power: INITIAL_POWER,
       navigate: (action) => set((state) => ({ navigation: navigate(state.navigation, action) })),
       setAppearanceMode: (appearanceMode) => set({ appearanceMode }),
@@ -241,6 +247,7 @@ export const useCabin = create<CabinState>()(
       setBrightness: (level) => set({ brightness: Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 1 }),
       setAppOrder: (appOrder) => set({ appOrder: appOrder.filter(isReleasedApp) }),
       resetAppOrder: () => set({ appOrder: [] }),
+      setCurrency: (currency) => set({ currency }),
       setOemMode: (oemMode) => set({ oemMode }),
       chooseOemMode: (oemMode) => {
         set({ oemMode })
@@ -285,6 +292,7 @@ export const useCabin = create<CabinState>()(
         reduceTransparency: state.reduceTransparency,
         brightness: state.brightness,
         appOrder: state.appOrder,
+        currency: state.currency,
       }),
       // Stored data comes from an earlier version of WestPlay (or was edited): keep only what is valid.
       merge: (stored, current) => ({ ...current, ...sanitize(stored as Partial<Persisted> | undefined) }),
@@ -328,6 +336,9 @@ function sanitize(stored: Partial<Persisted> | undefined): Partial<Persisted> {
   if (Array.isArray(stored.appOrder)) {
     result.appOrder = stored.appOrder.filter(isReleasedApp)
   }
+  if (isCurrencySetting(stored.currency)) {
+    result.currency = stored.currency
+  }
   return result
 }
 
@@ -362,6 +373,8 @@ export interface LiveState {
   /** The player's profile is in miles and mph (its `g_mph`, Options › Regional settings): every speed and
    * distance shown in them; else kilometres and km/h. */
   mph: boolean
+  /** The player's profile currency index from `g_currency` (`null` when not written). */
+  gameCurrency: number | null
   /** How far the clock where the truck is runs from the game's time, minutes: its country's time zone with
    * the profile's time zones on, else 0 (state/timeZone.ts). Every clock shown adds it (`cabClock`). */
   clockShift: number
@@ -426,6 +439,7 @@ export const useLive = create<LiveState>()(() => ({
   chosenLanguage: null,
   timeZones: false,
   mph: false,
+  gameCurrency: null,
   clockShift: 0,
   route: null,
   routeNext: 0,
@@ -547,7 +561,10 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         useLive.setState({ timeZones: message.on })
         break
       case 'units':
-        if (message.mph !== null) useLive.setState({ mph: message.mph })
+        useLive.setState((state) => ({
+          mph: message.mph !== null ? message.mph : state.mph,
+          gameCurrency: typeof message.currency === 'number' ? message.currency : state.gameCurrency,
+        }))
         break
       case 'route':
         useLive.setState({

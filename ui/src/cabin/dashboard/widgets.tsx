@@ -249,10 +249,17 @@ export function DestinationWidget() {
   return (
     <div className={`widget-slot${shown ? ' open' : ''}`}>
       {shown && (
-        <button
-          type="button"
+        <article
+          role="button"
+          tabIndex={0}
           className="widget glass lg-system job clickable-widget"
           onClick={() => go({ type: 'openApp', app: job?.active ? 'job' : 'maps' })}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              go({ type: 'openApp', app: job?.active ? 'job' : 'maps' })
+            }
+          }}
         >
           <div className="dw-top">
             <span className="kicker">{view.kicker}</span>
@@ -269,7 +276,7 @@ export function DestinationWidget() {
                 <div className="dw-fill" style={{ width: `${progress}%` }} />
               </div>
               <span className="dw-truck" style={{ left: `${progress}%` }}>
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M2 7h12v9H2z" />
                   <path d="M14 10h4.5L21 13v3h-7v-6z" />
                   <circle cx="6.5" cy="17.5" r="2" />
@@ -280,7 +287,7 @@ export function DestinationWidget() {
             </div>
           )}
           <div className={`deadline${view.late ? ' late' : ''}`}>{view.detail}</div>
-        </button>
+        </article>
       )}
     </div>
   )
@@ -328,10 +335,17 @@ export function VehicleWidget() {
 
   return (
     <div className="widget-slot open">
-      <button
-        type="button"
+      <article
+        role="button"
+        tabIndex={0}
         className="widget glass lg-system vehicle-widget clickable-widget"
         onClick={() => go({ type: 'openApp', app: 'vehicle' })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            go({ type: 'openApp', app: 'vehicle' })
+          }
+        }}
       >
         <div className="vw-head">
           <span className="vw-kicker">{w.widgetTitle}</span>
@@ -354,7 +368,7 @@ export function VehicleWidget() {
             <div className={`vw-fuel-fill${fuelLow ? ' low' : ''}`} style={{ width: `${fuelPct}%` }} />
           </div>
         )}
-      </button>
+      </article>
     </div>
   )
 }

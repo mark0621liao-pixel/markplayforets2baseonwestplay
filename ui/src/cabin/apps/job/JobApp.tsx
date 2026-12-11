@@ -1,9 +1,10 @@
 import { formatTripDistance } from '../../../shared/format'
 import { useAppIcon } from '../../state/hooks'
-import { useLive } from '../../state/store'
+import { useCabin, useLive } from '../../state/store'
 import { useText } from '../../state/text'
 import {
   clampPercent,
+  type CurrencySetting,
   formatDistanceKm,
   formatIncome,
   formatMass,
@@ -39,6 +40,8 @@ export function JobApp() {
   const job = useLive((state) => state.job)
   const telemetry = useLive((state) => state.telemetry)
   const mph = useLive((state) => state.mph)
+  const gameCurrency = useLive((state) => state.gameCurrency)
+  const currency = useCabin((state) => state.currency)
   const isAts = useLive((state) => state.truckersmpGame === 'ats')
   const icon = useAppIcon('job')
 
@@ -52,6 +55,8 @@ export function JobApp() {
         <DeliverySummary
           delivery={lastDelivery}
           mph={mph}
+          currency={currency}
+          gameCurrency={gameCurrency}
           isZh={isZh}
           onDismiss={dismissLastDelivery}
         />
@@ -253,7 +258,9 @@ export function JobApp() {
               </div>
               <div className="job-reward-box">
                 <span className="job-kicker">{w.income}</span>
-                <span className="job-reward">{formatIncome(job.income, mph, isAts, text.locale)}</span>
+                <span className="job-reward">
+                  {formatIncome(job.income, mph, isAts, text.locale, currency, gameCurrency)}
+                </span>
               </div>
             </div>
 
@@ -295,11 +302,15 @@ export function JobApp() {
 function DeliverySummary({
   delivery,
   mph,
+  currency,
+  gameCurrency,
   isZh,
   onDismiss,
 }: {
   delivery: CompletedDelivery
   mph: boolean
+  currency: CurrencySetting
+  gameCurrency: number | null
   isZh: boolean
   onDismiss(): void
 }) {
@@ -330,7 +341,7 @@ function DeliverySummary({
             </span>
             <div className="job-sum-reward-text">
               <div className="job-sum-money">
-                +{formatIncome(delivery.income, mph, delivery.isAts, text.locale)}
+                +{formatIncome(delivery.income, mph, delivery.isAts, text.locale, currency, gameCurrency)}
               </div>
               <div className="job-sum-cargo">
                 {delivery.cargo}

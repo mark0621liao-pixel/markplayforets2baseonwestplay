@@ -58,8 +58,8 @@ function OpenTwitchPlayer() {
   const [chatWidth, setChatWidth] = useState(320)
   const touched = useRef(0)
 
-  const channel = current?.login ?? null
-  const mine = state !== null && channel !== null && state.channel === channel
+  const channel = current?.login?.toLowerCase() ?? null
+  const mine = state !== null && channel !== null && state.channel?.toLowerCase() === channel
   const [startedChannel, setStartedChannel] = useState<string | null>(null)
   if (mine && state.playing && startedChannel !== channel) {
     setStartedChannel(channel)

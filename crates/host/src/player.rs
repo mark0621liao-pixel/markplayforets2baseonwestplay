@@ -40,6 +40,8 @@ pub struct Player {
     /// The profile's units (Options › Regional settings): miles and mph (`true`), or kilometres and km/h;
     /// `None` when its options don't say.
     pub mph: Option<bool>,
+    /// The profile's displayed currency index (`uset g_currency "<n>"`); `None` when not written.
+    pub currency: Option<u32>,
 }
 
 /// The speakers of the parts of the truck the SDK names (`None`: not found in the save, or no part with any).
@@ -131,6 +133,7 @@ impl PlayerWatch {
                                 language: documents.as_deref().and_then(game_language),
                                 time_zones: config.as_deref().is_some_and(time_zones),
                                 mph: config.as_deref().and_then(mph),
+                                currency: config.as_deref().and_then(currency),
                             };
                             if sender.send(player).is_err() {
                                 return;
@@ -240,9 +243,26 @@ fn time_zones(config: &str) -> bool {
     })
 }
 
+/// The profile's displayed currency index (`uset g_currency "0"` for EUR, `"3"` for GBP, etc.).
+fn currency(config: &str) -> Option<u32> {
+    config.lines().find_map(|line| {
+        let mut words = line.split_whitespace();
+        (words.next() == Some("uset") && words.next() == Some("g_currency"))
+            .then(|| words.next().and_then(|value| value.trim_matches('"').parse::<u32>().ok()))
+            .flatten()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn reads_the_profiles_currency_index() {
+        assert_eq!(super::currency("uset g_currency \"3\"\n"), Some(3));
+        assert_eq!(super::currency("uset g_currency \"0\"\r\n"), Some(0));
+        assert_eq!(super::currency("uset g_mph \"1\"\n"), None);
+    }
 
     #[test]
     fn reads_whether_the_profile_is_in_miles() {

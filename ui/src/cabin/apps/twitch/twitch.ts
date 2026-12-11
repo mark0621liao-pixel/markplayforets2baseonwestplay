@@ -149,8 +149,12 @@ export function startTwitch(): void {
 
 export function setTab(tab: TwitchTab): void {
   useTwitch.setState({ tab, failed: false })
-  if (tab === 'following') loadFeed('following')
-  else if (tab === 'live') loadFeed('live')
+  if (tab === 'following') {
+    const cur = useTwitch.getState().following
+    loadFeed('following', !cur || cur.length === 0)
+  } else if (tab === 'live') {
+    loadFeed('live')
+  }
 }
 
 export function setLanguage(language: TwitchLanguage): void {
@@ -290,7 +294,7 @@ export function togglePlayPause(): void {
   const state = useTwitch.getState().state
   const isPlaying = state ? state.playing || state.buffering : true
   command({ action: isPlaying ? 'pause' : 'play' })
-  if (!isInHost() && state) {
+  if (state) {
     useTwitch.setState({ state: { ...state, playing: !isPlaying, buffering: false } })
   }
 }

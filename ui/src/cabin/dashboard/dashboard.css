@@ -230,9 +230,12 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: 5px;
+  gap: 3px;
+  padding: 12px 24px;
   text-align: left;
   width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .job .dw-top {
@@ -240,10 +243,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 
 .job .dw-pct {
-  font-size: calc(16px * var(--text-scale, 1));
+  flex: none;
+  font-size: calc(15px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
@@ -264,7 +269,7 @@
 }
 
 .job .dw-sub {
-  font-size: calc(18px * var(--text-scale, 1));
+  font-size: calc(16px * var(--text-scale, 1));
   font-weight: 500;
   color: var(--text-dim);
   overflow: hidden;
@@ -274,10 +279,10 @@
 
 .job .dw-track {
   position: relative;
-  height: 30px;
+  height: 24px;
   display: flex;
   align-items: center;
-  margin: 2px 4px;
+  margin: 1px 4px;
 }
 
 .job .dw-bar {
@@ -296,8 +301,8 @@
 }
 
 .job .dw-dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   flex: none;
 }
@@ -307,7 +312,7 @@
 }
 
 .job .dw-dot.end {
-  border: 2.5px solid var(--text);
+  border: 2px solid var(--text);
   background: transparent;
 }
 
@@ -315,15 +320,15 @@
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: #f8fafc;
   color: #0f172a;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 16%, transparent), 0 3px 10px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 16%, transparent), 0 2px 8px rgba(0, 0, 0, 0.32);
   transition: left 350ms var(--motion-ease);
 }
 
@@ -340,9 +345,12 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
+  padding: 12px 24px;
   text-align: left;
   width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .vehicle-widget .vw-head {
@@ -350,20 +358,27 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 
 .vehicle-widget .vw-kicker {
-  font-size: calc(17px * var(--text-scale, 1));
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(15px * var(--text-scale, 1));
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-dim);
 }
 
 .vehicle-widget .vw-badge {
+  flex: none;
+  white-space: nowrap;
   padding: 2px 10px;
   border-radius: 999px;
-  font-size: calc(15px * var(--text-scale, 1));
+  font-size: calc(14px * var(--text-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -388,12 +403,14 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 
 .vehicle-widget .vw-range {
-  font-size: calc(28px * var(--text-scale, 1));
+  font-size: calc(25px * var(--text-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .vehicle-widget .vw-range.warn {
@@ -401,14 +418,17 @@
 }
 
 .vehicle-widget .vw-econ {
-  font-size: calc(18px * var(--text-scale, 1));
+  font-size: calc(16px * var(--text-scale, 1));
   font-weight: 600;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .vehicle-widget .vw-fuel-bar {
-  height: 7px;
+  height: 6px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--text) 16%, transparent);
   overflow: hidden;
@@ -425,27 +445,35 @@
 }
 
 .job .kicker {
-  font-size: calc(18px * var(--text-scale, 1));
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(15px * var(--text-scale, 1));
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-dim);
 }
 
 .job .destination {
-  font-size: calc(28px * var(--text-scale, 1));
+  font-size: calc(24px * var(--text-scale, 1));
   font-weight: 650;
+  line-height: 1.15;
 }
 
 .job .place {
-  font-size: calc(22px * var(--text-scale, 1));
+  font-size: calc(20px * var(--text-scale, 1));
   font-weight: 600;
 }
 
 .job .deadline {
-  font-size: calc(22px * var(--text-scale, 1));
+  font-size: calc(18px * var(--text-scale, 1));
   font-weight: 500;
   color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Past the delivery deadline. */
@@ -499,8 +527,13 @@
 /* A narrow or short column (a small screen's, its UI scaled up): the widgets compact, so all three fit. */
 @container widgets (max-width: 300px) or (max-height: 520px) {
   .widget {
-    padding: 10px 14px;
+    padding: 10px 18px;
     gap: 10px;
+  }
+
+  .job,
+  .vehicle-widget {
+    padding: 10px 18px;
   }
 
   .now-playing {

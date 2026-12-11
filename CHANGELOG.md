@@ -3,6 +3,12 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.2 (2026-12-12)
+- Twitch: fixed play/pause locking against player auto-resume, fixed Outbox command queue & truck spatial cab sound (`cab_sound.js`), improved Following feed discovery (captures first-party GQL headers/SideNav), and hid all webpage promo/recap overlays.
+- Spotify: switched Podcast shows, Audiobooks, and episode metadata to official Pathfinder GraphQL (`queryShowMetadataV2`, `queryPodcastEpisodes`, `queryBookChapters`, `getEpisodeOrChapter`) with `client-token` Web API fallback.
+- Dashboard: fixed Destination & Vehicle widget glass padding so text never clips at rounded corners.
+- Job Computer: added automatic game profile currency (`g_currency`) support plus manual Currency selector in Settings (EUR, JPY, TWD, USD, GBP, CNY, KRW, and more).
+
 ## 2.4.1 (2026-11-17)
 - Liquid Glass, as on iOS 26: the sidebar, the Dashboard's widgets, Apple Music's bar, buttons, mini player and
   menus, the map's buttons and search, the keyboard and the volume pill are glass again, made the way Apple's is.

@@ -78,8 +78,137 @@ export function formatMass(kg: number, mph: boolean, locale: string, decimal: st
   return `${Math.round(kg).toLocaleString(locale)} kg`
 }
 
-export function formatIncome(amount: number, mph: boolean, isAts: boolean, locale: string): string {
+export type CurrencyCode =
+  | 'EUR'
+  | 'JPY'
+  | 'TWD'
+  | 'USD'
+  | 'GBP'
+  | 'CNY'
+  | 'KRW'
+  | 'CHF'
+  | 'PLN'
+  | 'CZK'
+  | 'HUF'
+  | 'DKK'
+  | 'SEK'
+  | 'NOK'
+  | 'RUB'
+  | 'BGN'
+  | 'RON'
+  | 'TRY'
+
+export type CurrencySetting = 'auto' | CurrencyCode
+
+interface CurrencyInfo {
+  symbol: string
+  suffix?: boolean
+  /** Approximate units per 1 EUR (ETS2 internal base currency). */
+  perEur: number
+  zh: string
+  en: string
+}
+
+const CURRENCY_INFO: Record<CurrencyCode, CurrencyInfo> = {
+  EUR: { symbol: '€', perEur: 1, zh: '歐元 (EUR)', en: 'Euro (EUR)' },
+  JPY: { symbol: '¥', perEur: 160, zh: '日圓 (JPY)', en: 'Japanese Yen (JPY)' },
+  TWD: { symbol: 'NT$', perEur: 35, zh: '新台幣 (TWD)', en: 'New Taiwan Dollar (TWD)' },
+  USD: { symbol: '$', perEur: 1.1, zh: '美元 (USD)', en: 'US Dollar (USD)' },
+  GBP: { symbol: '£', perEur: 0.85, zh: '英鎊 (GBP)', en: 'British Pound (GBP)' },
+  CNY: { symbol: '¥', perEur: 7.8, zh: '人民幣 (CNY)', en: 'Chinese Yuan (CNY)' },
+  KRW: { symbol: '₩', perEur: 1450, zh: '韓元 (KRW)', en: 'South Korean Won (KRW)' },
+  CHF: { symbol: 'CHF ', perEur: 1.0, zh: '瑞士法郎 (CHF)', en: 'Swiss Franc (CHF)' },
+  PLN: { symbol: ' zł', suffix: true, perEur: 4.3, zh: '波蘭茲羅提 (PLN)', en: 'Polish Złoty (PLN)' },
+  CZK: { symbol: ' Kč', suffix: true, perEur: 25, zh: '捷克克朗 (CZK)', en: 'Czech Koruna (CZK)' },
+  HUF: { symbol: ' Ft', suffix: true, perEur: 390, zh: '匈牙利福林 (HUF)', en: 'Hungarian Forint (HUF)' },
+  DKK: { symbol: ' kr', suffix: true, perEur: 7.5, zh: '丹麥克朗 (DKK)', en: 'Danish Krone (DKK)' },
+  SEK: { symbol: ' kr', suffix: true, perEur: 11.4, zh: '瑞典克朗 (SEK)', en: 'Swedish Krona (SEK)' },
+  NOK: { symbol: ' kr', suffix: true, perEur: 11.6, zh: '挪威克朗 (NOK)', en: 'Norwegian Krone (NOK)' },
+  RUB: { symbol: '₽', perEur: 100, zh: '俄羅斯盧布 (RUB)', en: 'Russian Ruble (RUB)' },
+  BGN: { symbol: ' лв', suffix: true, perEur: 1.96, zh: '保加利亞列弗 (BGN)', en: 'Bulgarian Lev (BGN)' },
+  RON: { symbol: ' lei', suffix: true, perEur: 5.0, zh: '羅馬尼亞列伊 (RON)', en: 'Romanian Leu (RON)' },
+  TRY: { symbol: '₺', perEur: 36, zh: '土耳其里拉 (TRY)', en: 'Turkish Lira (TRY)' },
+}
+
+/** Vanilla ETS2 `g_currency` index order in `def/economy_data.sii`. */
+const ETS2_GAME_CURRENCIES: readonly CurrencyCode[] = [
+  'EUR',
+  'CHF',
+  'CZK',
+  'GBP',
+  'PLN',
+  'HUF',
+  'DKK',
+  'SEK',
+  'NOK',
+  'RUB',
+  'BGN',
+  'RON',
+  'TRY',
+]
+
+/** Choices shown in Settings › Currency. */
+export const CURRENCY_SETTINGS: readonly CurrencySetting[] = [
+  'auto',
+  'EUR',
+  'JPY',
+  'TWD',
+  'USD',
+  'GBP',
+  'CNY',
+  'KRW',
+  'CHF',
+  'PLN',
+  'CZK',
+  'SEK',
+  'NOK',
+  'DKK',
+  'HUF',
+  'TRY',
+]
+
+export function isCurrencySetting(value: unknown): value is CurrencySetting {
+  return value === 'auto' || (typeof value === 'string' && value in CURRENCY_INFO)
+}
+
+export function currencyOptionLabel(setting: CurrencySetting, isZh: boolean): string {
+  if (setting === 'auto') return isZh ? '自動（跟隨遊戲設定）' : 'Automatic (Game)'
+  const info = CURRENCY_INFO[setting]
+  return `${info.symbol.trim()}  ${isZh ? info.zh : info.en}`
+}
+
+export function currencyShortLabel(setting: CurrencySetting, isZh: boolean): string {
+  if (setting === 'auto') return isZh ? '自動' : 'Auto'
+  return `${CURRENCY_INFO[setting].symbol.trim()} ${setting}`
+}
+
+export function resolveCurrency(
+  setting: CurrencySetting,
+  mph: boolean,
+  isAts: boolean,
+  gameCurrencyIndex: number | null,
+): CurrencyCode {
+  if (setting !== 'auto') return setting
+  if (isAts) return 'USD'
+  if (typeof gameCurrencyIndex === 'number' && gameCurrencyIndex >= 0 && gameCurrencyIndex < ETS2_GAME_CURRENCIES.length) {
+    return ETS2_GAME_CURRENCIES[gameCurrencyIndex]
+  }
+  return mph ? 'GBP' : 'EUR'
+}
+
+export function formatIncome(
+  amount: number,
+  mph: boolean,
+  isAts: boolean,
+  locale: string,
+  currencySetting: CurrencySetting = 'auto',
+  gameCurrencyIndex: number | null = null,
+): string {
   if (!Number.isFinite(amount) || amount <= 0) return '—'
-  const symbol = isAts || mph ? '$' : '€'
-  return `${symbol}${Math.round(amount).toLocaleString(locale)}`
+  const code = resolveCurrency(currencySetting, mph, isAts, gameCurrencyIndex)
+  const info = CURRENCY_INFO[code]
+  const basePerEur = isAts ? CURRENCY_INFO.USD.perEur : 1
+  const converted = Math.round(amount * (info.perEur / basePerEur))
+  const formatted = converted.toLocaleString(locale)
+  return info.suffix ? `${formatted}${info.symbol}` : `${info.symbol}${formatted}`
 }

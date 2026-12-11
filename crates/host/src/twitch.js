@@ -10,20 +10,79 @@
   const AD_HOST_RE =
     /(?:^|\.)(?:amazon-adsystem\.com|doubleclick\.net|googlesyndication\.com|imrworldwide\.com|scorecardresearch\.com|ads\.twitch\.tv|spade\.twitch\.tv|countess\.twitch\.tv)$/i
 
-  // 1. Block ad-tracking / display-ad network beacons on the main thread.
+  // Captured first-party Twitch GQL headers & SideNav followed live users from Twitch's own web requests.
+  const gqlSession = { auth: null, clientId: null, integrity: null, deviceId: null }
+  const capturedFollowing = new Map()
+
+  const captureHeaders = (headers) => {
+    try {
+      const h = new Headers(headers || undefined)
+      const auth = h.get('authorization')
+      const cid = h.get('client-id')
+      const integrity = h.get('client-integrity')
+      const deviceId = h.get('x-device-id')
+      if (auth && /^OAuth\s+/i.test(auth)) gqlSession.auth = auth
+      if (cid) gqlSession.clientId = cid
+      if (integrity) gqlSession.integrity = integrity
+      if (deviceId) gqlSession.deviceId = deviceId
+    } catch {
+      // Ignore header parse issues.
+    }
+  }
+
+  const harvestFollowedFromGql = (payload) => {
+    const list = Array.isArray(payload) ? payload : [payload]
+    for (const entry of list) {
+      const user = entry?.data?.currentUser
+      if (!user) continue
+      const liveEdges = user?.followedLiveUsers?.edges
+      if (Array.isArray(liveEdges)) {
+        for (const edge of liveEdges) {
+          const mapped = mapNode(edge?.node, edge?.node?.stream)
+          if (mapped) capturedFollowing.set(mapped.login.toLowerCase(), mapped)
+        }
+      }
+      const followEdges = user?.follows?.edges
+      if (Array.isArray(followEdges)) {
+        for (const edge of followEdges) {
+          const mapped = mapNode(edge?.node, edge?.node?.stream)
+          if (mapped) {
+            const key = mapped.login.toLowerCase()
+            const prev = capturedFollowing.get(key)
+            if (!prev || (mapped.live && !prev.live)) capturedFollowing.set(key, mapped)
+          }
+        }
+      }
+    }
+  }
+
+  // 1. Block ad-tracking / display-ad network beacons on the main thread, and capture Twitch's own GQL auth/follows.
+  const origFetch = window.fetch.bind(window)
   try {
-    const origFetch = window.fetch.bind(window)
     window.fetch = function (input, init) {
+      let urlStr = ''
       try {
-        const url = typeof input === 'string' ? input : input?.url
-        if (typeof url === 'string') {
-          const host = new URL(url, location.href).hostname
+        urlStr = typeof input === 'string' ? input : input?.url || ''
+        if (urlStr) {
+          const host = new URL(urlStr, location.href).hostname
           if (AD_HOST_RE.test(host)) return Promise.resolve(new Response('', { status: 204 }))
+          if (host === 'gql.twitch.tv') {
+            captureHeaders(init?.headers || (input instanceof Request ? input.headers : undefined))
+          }
         }
       } catch {
         // Fall through to real fetch.
       }
-      return origFetch(input, init)
+      const resPromise = origFetch(input, init)
+      if (urlStr.includes('gql.twitch.tv')) {
+        resPromise
+          .then((res) => (res && res.ok ? res.clone().json() : null))
+          .then((json) => {
+            if (json) harvestFollowedFromGql(json)
+          })
+          .catch(() => {})
+      }
+      return resPromise
     }
   } catch {
     // Ignore if fetch is read-only.
@@ -199,23 +258,31 @@
 
   const readAuthToken = () => {
     const match = document.cookie.match(/(?:^|;\s*)auth-token=([^;]+)/)
-    return match ? decodeURIComponent(match[1]) : null
+    if (match) return decodeURIComponent(match[1])
+    if (gqlSession.auth) return gqlSession.auth.replace(/^OAuth\s+/i, '').trim()
+    return null
   }
 
   async function gql(query, variables) {
     const token = readAuthToken()
     const headers = {
-      'Client-Id': CLIENT_ID,
+      'Client-Id': gqlSession.clientId || CLIENT_ID,
       'Content-Type': 'application/json',
     }
-    if (token) headers.Authorization = `OAuth ${token}`
-    const response = await fetch(GQL, {
+    if (gqlSession.auth) headers.Authorization = gqlSession.auth
+    else if (token) headers.Authorization = `OAuth ${token}`
+    if (gqlSession.integrity) headers['Client-Integrity'] = gqlSession.integrity
+    if (gqlSession.deviceId) headers['X-Device-Id'] = gqlSession.deviceId
+    const response = await origFetch(GQL, {
       method: 'POST',
       headers,
       body: JSON.stringify(variables ? { query, variables } : { query }),
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const json = await response.json()
+    if (!json?.data && json?.errors?.length) {
+      throw new Error(String(json.errors[0]?.message || 'GQL error'))
+    }
     return json?.data ?? null
   }
 
@@ -264,34 +331,103 @@
     try {
       if (which === 'following') {
         const token = readAuthToken()
-        if (!token) {
+        if (!token && capturedFollowing.size === 0) {
           send({ answer: { id, streams: [], failed: false } })
           return
         }
-        const data = await gql(
-          `query {
-            currentUser {
-              followedLiveUsers(first: 30) {
-                edges {
-                  node {
-                    login
-                    displayName
-                    profileImageURL(width: 70)
-                    stream {
-                      id
-                      title
-                      viewersCount
-                      previewImageURL(width: 640, height: 360)
-                      game { name }
+        const byLogin = new Map()
+        const addStream = (mapped) => {
+          if (!mapped || !mapped.login) return
+          const key = mapped.login.toLowerCase()
+          const existing = byLogin.get(key)
+          if (!existing || (mapped.live && !existing.live) || (mapped.live && !existing.thumbnail && mapped.thumbnail)) {
+            byLogin.set(key, mapped)
+          }
+        }
+        for (const cached of capturedFollowing.values()) addStream(cached)
+
+        const [liveRes, followsRes] = await Promise.allSettled([
+          gql(
+            `query {
+              currentUser {
+                followedLiveUsers(first: 30) {
+                  edges {
+                    node {
+                      login
+                      displayName
+                      profileImageURL(width: 70)
+                      stream {
+                        id
+                        title
+                        viewersCount
+                        previewImageURL(width: 640, height: 360)
+                        game { name }
+                      }
                     }
                   }
                 }
               }
-            }
-          }`,
-        )
-        const edges = data?.currentUser?.followedLiveUsers?.edges ?? []
-        const streams = edges.map((edge) => mapNode(edge?.node, edge?.node?.stream)).filter(Boolean)
+            }`,
+          ),
+          gql(
+            `query {
+              currentUser {
+                follows(first: 40) {
+                  edges {
+                    node {
+                      login
+                      displayName
+                      profileImageURL(width: 70)
+                      stream {
+                        id
+                        title
+                        viewersCount
+                        previewImageURL(width: 640, height: 360)
+                        game { name }
+                      }
+                    }
+                  }
+                }
+              }
+            }`,
+          ),
+        ])
+
+        if (liveRes.status === 'fulfilled') {
+          const edges = liveRes.value?.currentUser?.followedLiveUsers?.edges ?? []
+          for (const edge of edges) addStream(mapNode(edge?.node, edge?.node?.stream))
+        }
+        if (followsRes.status === 'fulfilled') {
+          const edges = followsRes.value?.currentUser?.follows?.edges ?? []
+          for (const edge of edges) addStream(mapNode(edge?.node, edge?.node?.stream))
+        }
+
+        // Last-resort fallback: read followed channels already rendered in Twitch's own desktop SideNav.
+        if (byLogin.size === 0) {
+          for (const card of document.querySelectorAll('[data-a-target="side-nav-card"], .side-nav-card')) {
+            const link = card.matches('a[href]') ? card : card.querySelector('a[href]')
+            const href = link?.getAttribute('href') || ''
+            const login = href.replace(/^\/+|\/+$/g, '').split('/')[0]?.toLowerCase() || ''
+            if (!login || NON_CHANNEL.has(login) || !/^[a-z0-9_]{2,32}$/.test(login)) continue
+            const name = card.querySelector('[data-a-target="side-nav-title"]')?.textContent?.trim() || login
+            const game = card.querySelector('[data-a-target="side-nav-game-title"]')?.textContent?.trim() || ''
+            const avatar = card.querySelector('img')?.getAttribute('src') || null
+            const live = Boolean(card.querySelector('[data-a-target="side-nav-live-status"], .side-nav-card__live-status'))
+            addStream({
+              login,
+              name,
+              title: '',
+              game,
+              viewers: 0,
+              thumbnail: live ? `https://static-cdn.jtvnw.net/previews-ttv/live_user_${login}-640x360.jpg` : null,
+              avatar,
+              live,
+            })
+          }
+        }
+
+        const streams = [...byLogin.values()]
+        streams.sort((a, b) => Number(b.live) - Number(a.live) || b.viewers - a.viewers)
         send({ answer: { id, streams, failed: false } })
         return
       }
@@ -429,7 +565,7 @@
     }
   }
 
-  // Clean fullscreen video isolation on channel pages.
+  // Clean fullscreen video isolation on channel pages: hides ALL Twitch chrome, recap/promo banners, and overlays.
   const STYLE_ID = 'markplay-twitch-style'
   function ensurePlayerCss() {
     if (!pageChannel() || document.getElementById(STYLE_ID)) return
@@ -442,7 +578,11 @@
         margin: 0 !important;
         padding: 0 !important;
       }
+      body * {
+        visibility: hidden !important;
+      }
       video {
+        visibility: visible !important;
         position: fixed !important;
         inset: 0 !important;
         width: 100vw !important;
@@ -453,30 +593,62 @@
         background: #000 !important;
         z-index: 2147483647 !important;
       }
-      .top-nav, .side-nav, .right-column, .channel-info-content,
-      .stream-display-ad__container, .video-player__overlay,
-      [data-a-target="video-ad-label"],
-      [data-test-selector="ad-banner-default-text"],
-      [data-a-target="player-overlay-click-handler"],
-      [data-a-target="consent-banner"] {
-        visibility: hidden !important;
-        pointer-events: none !important;
-      }
     `
     ;(document.head || document.documentElement).appendChild(style)
   }
 
+  const knownMedia = new Set()
+  const trackMedia = (el) => {
+    if (el instanceof HTMLMediaElement) knownMedia.add(el)
+  }
+  try {
+    const origMediaPlay = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function (...args) {
+      trackMedia(this)
+      return origMediaPlay.apply(this, args)
+    }
+    window.addEventListener('playing', (event) => trackMedia(event.target), true)
+  } catch {
+    // Ignore if prototype is read-only.
+  }
+
   const activeVideo = () => {
     const videos = [...document.querySelectorAll('video')]
-    if (videos.length === 0) return null
-    return videos.find((v) => v.readyState >= 2 && v.videoWidth > 0) || videos[0]
+    for (const v of videos) trackMedia(v)
+    const playingTracked = [...knownMedia].find((el) => !el.paused && !el.ended && el.readyState >= 2)
+    if (playingTracked) return playingTracked
+    if (videos.length > 0) {
+      return videos.find((v) => v.readyState >= 2 && v.videoWidth > 0) || videos[0]
+    }
+    return [...knownMedia].at(-1) || null
   }
 
   const cab =
     typeof window.westplayCabSound === 'function' ? window.westplayCabSound(() => activeVideo(), send) : null
+  if (cab) setInterval(() => cab.tick(), 250)
   let userPaused = false
   let wantedVolume = 1
   let lastReported = ''
+  const guardedVideos = new WeakSet()
+
+  function guardVideo(video) {
+    if (!video || guardedVideos.has(video)) return
+    guardedVideos.add(video)
+    video.addEventListener('play', () => {
+      if (userPaused) {
+        video.pause()
+        video.muted = true
+      }
+    })
+  }
+
+  function syncTwitchPlayButton(paused) {
+    const btn = document.querySelector('[data-a-target="player-play-pause-button"]')
+    if (!(btn instanceof HTMLElement)) return
+    const state = btn.getAttribute('data-a-player-state')
+    if (paused && state === 'playing') btn.click()
+    else if (!paused && state === 'paused') btn.click()
+  }
 
   function dismissGates() {
     if (!pageChannel()) return
@@ -514,19 +686,25 @@
       document.querySelector('[data-a-target="video-ad-label"], [data-a-target="video-ad-countdown"]'),
     )
     if (video) {
+      guardVideo(video)
       if (Math.abs(video.volume - wantedVolume) > 0.01) video.volume = wantedVolume
-      if (adShowing) {
+      if (userPaused) {
+        for (const el of document.querySelectorAll('video')) {
+          if (!el.paused) el.pause()
+          if (!el.muted) el.muted = true
+        }
+      } else if (adShowing) {
         if (!video.muted) video.muted = true
-      } else if (!userPaused) {
-        if (video.muted) video.muted = false
+      } else {
+        if (video.muted && wantedVolume > 0) video.muted = false
         if (video.paused && video.readyState >= 2) {
           video.play().catch(() => {})
         }
       }
       cab?.tick()
     }
-    const playing = Boolean(video && !video.paused && !video.ended && video.readyState >= 3)
-    const buffering = Boolean(!video || (!userPaused && video.readyState < 3))
+    const playing = Boolean(!userPaused && video && !video.paused && !video.ended && video.readyState >= 3)
+    const buffering = Boolean(!userPaused && (!video || video.readyState < 3))
     const payload = {
       channel,
       playing,
@@ -549,11 +727,15 @@
         if (!/^[a-z0-9_]{2,32}$/.test(channel)) return
         userPaused = false
         if (pageChannel() === channel) {
+          // No navigation occurred: unlock host Outbox immediately.
+          send({ ready: true })
+          syncTwitchPlayButton(false)
           const video = activeVideo()
           if (video) {
-            video.muted = false
+            video.muted = wantedVolume <= 0
             video.play().catch(() => {})
           }
+          tickPlayer()
         } else {
           location.assign(`https://www.twitch.tv/${encodeURIComponent(channel)}`)
         }
@@ -561,26 +743,39 @@
       }
       case 'stop': {
         userPaused = true
+        syncTwitchPlayButton(true)
         for (const el of document.querySelectorAll('video')) {
           el.pause()
           el.muted = true
         }
-        if (pageChannel()) location.assign('https://www.twitch.tv/directory')
+        if (pageChannel()) {
+          location.assign('https://www.twitch.tv/directory')
+        } else {
+          // Already on idle page: unlock host Outbox immediately.
+          send({ ready: true })
+          tickPlayer()
+        }
         return
       }
       case 'play': {
         userPaused = false
+        syncTwitchPlayButton(false)
         const video = activeVideo()
         if (video) {
-          video.muted = false
+          video.muted = wantedVolume <= 0
           video.play().catch(() => {})
         }
+        tickPlayer()
         return
       }
       case 'pause': {
         userPaused = true
-        const video = activeVideo()
-        if (video) video.pause()
+        syncTwitchPlayButton(true)
+        for (const el of document.querySelectorAll('video')) {
+          el.pause()
+          el.muted = true
+        }
+        tickPlayer()
         return
       }
       case 'volume': {

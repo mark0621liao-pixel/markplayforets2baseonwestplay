@@ -12,6 +12,7 @@ export type SettingsPage =
   | 'sound'
   | 'equalizer'
   | 'dateTime'
+  | 'currency'
   | 'safari'
   | 'searchEngine'
   | 'clearHistory'

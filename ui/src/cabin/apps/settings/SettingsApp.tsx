@@ -19,6 +19,7 @@ import {
 } from '../safari/safari'
 import { timeframeName } from '../safari/SafariApp'
 import { DASHBOARD_WIDGETS, type DashboardWidget, useCabin, useLive } from '../../state/store'
+import { CURRENCY_SETTINGS, currencyOptionLabel, currencyShortLabel } from '../vehicle/units'
 import { useText } from '../../state/text'
 import { TEXT_SIZES } from '../../state/textSize'
 import {
@@ -79,6 +80,8 @@ function PageContent({ page }: { page: SettingsPage }) {
       return <TextSizePage />
     case 'dateTime':
       return <DateTimePage />
+    case 'currency':
+      return <CurrencyPage />
     case 'safari':
       return <SafariPage />
     case 'searchEngine':
@@ -101,6 +104,8 @@ function ListPage() {
   const open = useSettings((state) => state.open)
   const safariIcon = useAppIcon('safari')
   const mode = useCabin((state) => state.appearanceMode)
+  const currency = useCabin((state) => state.currency)
+  const isZh = text.locale.toLowerCase().startsWith('zh')
   const wanted = useWantedAppearance()
   return (
     <Page title={text.apps.settings} list>
@@ -147,6 +152,13 @@ function ListPage() {
           icon={<ClockGlyph />}
           label={text.settings.dateTime}
           onOpen={() => open('dateTime')}
+        />
+        <NavRow
+          tile="var(--apple-green)"
+          icon={<CurrencyGlyph />}
+          label={isZh ? '幣別' : 'Currency'}
+          value={currencyShortLabel(currency, isZh)}
+          onOpen={() => open('currency')}
         />
       </Group>
       <Group>
@@ -788,6 +800,43 @@ function Waveform() {
         )
       })}
     </g>
+  )
+}
+
+/** Job reward currency: Automatic (follows game profile `g_currency`) or manual selection (EUR, JPY, TWD, USD...). */
+function CurrencyPage() {
+  const text = useText()
+  const isZh = text.locale.toLowerCase().startsWith('zh')
+  const currency = useCabin((state) => state.currency)
+  const setCurrency = useCabin((state) => state.setCurrency)
+  return (
+    <Page title={isZh ? '幣別' : 'Currency'}>
+      <Group
+        footer={
+          isZh
+            ? '「自動」會嘗試跟隨遊戲設定檔幣別；若遊玩 Project Japan 等模組地圖，可直接在此切換成日圓 (JPY) 或新台幣 (TWD)。'
+            : 'Automatic follows your game profile currency; switch manually for map mods like Project Japan.'
+        }
+      >
+        {CURRENCY_SETTINGS.map((option) => (
+          <CheckRow
+            key={option}
+            label={currencyOptionLabel(option, isZh)}
+            on={currency === option}
+            onPick={() => setCurrency(option)}
+          />
+        ))}
+      </Group>
+    </Page>
+  )
+}
+
+function CurrencyGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6.5v11M15 9.2c-.6-.9-1.7-1.4-3-1.4-1.7 0-3 .9-3 2.1 0 1.4 1.3 1.9 3 2.2 1.7.3 3 .8 3 2.2 0 1.3-1.3 2.2-3 2.2-1.4 0-2.5-.5-3.1-1.5" />
+    </svg>
   )
 }
 

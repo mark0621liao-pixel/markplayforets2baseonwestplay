@@ -2645,12 +2645,16 @@ fn parse_page_message(message: &str) -> Option<PageMessage> {
 /// units are miles and mph; `null`: its options don't say).
 fn player_messages_for(player: &Player) -> Vec<String> {
     let garages = &player.garages;
+    let units = match player.currency {
+        Some(currency) => serde_json::json!({ "type": "units", "mph": player.mph, "currency": currency }),
+        None => serde_json::json!({ "type": "units", "mph": player.mph }),
+    };
     vec![
         serde_json::json!({ "type": "garages", "owned": garages.owned, "headquarters": garages.headquarters })
             .to_string(),
         serde_json::json!({ "type": "mapBlock", "hvt": player.hvt_map, "language": player.language }).to_string(),
         serde_json::json!({ "type": "timeZones", "on": player.time_zones }).to_string(),
-        serde_json::json!({ "type": "units", "mph": player.mph }).to_string(),
+        units.to_string(),
     ]
 }
 
@@ -3111,6 +3115,7 @@ mod tests {
             language: Some("tr_tr".into()),
             time_zones: true,
             mph: Some(true),
+            currency: None,
         };
         assert_eq!(
             super::player_messages_for(&player),

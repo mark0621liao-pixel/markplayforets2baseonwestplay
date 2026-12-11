@@ -202,18 +202,39 @@ impl Outbox {
     fn send(&mut self, command: &Command) -> Option<String> {
         let json = serde_json::to_string(command).ok()?;
         match command {
-            Command::Volume { .. } => self.volume = Some(json.clone()),
-            Command::Speakers { .. } => self.speakers = Some(json.clone()),
-            Command::Head { .. } => self.head = Some(json.clone()),
-            Command::Outside { .. } => self.outside = Some(json.clone()),
-            Command::Equalizer { .. } => self.equalizer = Some(json.clone()),
-            Command::Spectrum { .. } => self.spectrum = Some(json.clone()),
+            Command::Volume { .. } => {
+                self.volume = Some(json.clone());
+                return self.ready.then_some(json);
+            }
+            Command::Speakers { .. } => {
+                self.speakers = Some(json.clone());
+                return self.ready.then_some(json);
+            }
+            Command::Head { .. } => {
+                self.head = Some(json.clone());
+                return self.ready.then_some(json);
+            }
+            Command::Outside { .. } => {
+                self.outside = Some(json.clone());
+                return self.ready.then_some(json);
+            }
+            Command::Equalizer { .. } => {
+                self.equalizer = Some(json.clone());
+                return self.ready.then_some(json);
+            }
+            Command::Spectrum { .. } => {
+                self.spectrum = Some(json.clone());
+                return self.ready.then_some(json);
+            }
             Command::Load { .. } | Command::Stop => {
                 // Navigation resets the page until it posts `{"ready":true}` again.
                 if self.ready {
                     self.ready = false;
                     return Some(json);
                 }
+                self.pending.retain(|m| !m.contains(r#""action":"load""#) && !m.contains(r#""action":"stop""#));
+                self.pending.push(json);
+                return None;
             }
             _ => {}
         }
@@ -228,12 +249,18 @@ impl Outbox {
     fn ready(&mut self) -> Vec<String> {
         self.ready = true;
         let mut out = Vec::new();
+        // Head before speakers: cab_sound.js computes seat gain from head as speakers are placed.
         for remembered in [&self.volume, &self.head, &self.speakers, &self.outside, &self.equalizer, &self.spectrum] {
             if let Some(msg) = remembered {
                 out.push(msg.clone());
             }
         }
-        out.append(&mut self.pending);
+        for queued in self.pending.drain(..) {
+            if queued.contains(r#""action":"load""#) || queued.contains(r#""action":"stop""#) {
+                self.ready = false;
+            }
+            out.push(queued);
+        }
         out
     }
 }
@@ -280,7 +307,10 @@ impl Twitch {
             }
             Command::Hide => self.view.show(false),
             Command::Close | Command::Start => Ok(()),
-            Command::Reload => self.view.reload(),
+            Command::Reload => {
+                self.outbox.borrow_mut().ready = false;
+                self.view.reload()
+            }
             Command::SignIn => {
                 let mut sign_in = self.sign_in.borrow_mut();
                 if let Some((window, _)) = sign_in.as_ref() {
