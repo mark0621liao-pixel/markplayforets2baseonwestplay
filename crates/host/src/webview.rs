@@ -744,60 +744,12 @@ impl OffscreenWebView {
 
     /// The cookies this WebView's profile sends to `uri`, read (waiting for WebView2's answer).
     pub fn cookies(&self, uri: &str) -> Result<Vec<Cookie>, Error> {
-        use webview2_com::GetCookiesCompletedHandler;
-        use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_COOKIE_SAME_SITE_KIND, ICoreWebView2_2};
-        // SAFETY: the WebView's own cookie manager, alive while it is.
-        let manager = unsafe { self.webview.cast::<ICoreWebView2_2>()?.CookieManager()? };
-        let uri = HSTRING::from(uri);
-        let read: Rc<RefCell<Vec<Cookie>>> = Rc::default();
-        let into = read.clone();
-        GetCookiesCompletedHandler::wait_for_async_operation(
-            // SAFETY: `uri` lives through the call; the handler is kept alive until WebView2 calls it.
-            Box::new(move |handler| unsafe {
-                manager.GetCookies(&uri, &handler).map_err(webview2_com::Error::WindowsError)
-            }),
-            Box::new(move |error, list| {
-                error?;
-                let Some(list) = list else { return Ok(()) };
-                let text = |read: &dyn Fn(&mut PWSTR) -> windows::core::Result<()>| {
-                    let mut value = PWSTR::null();
-                    if read(&mut value).is_err() || value.is_null() {
-                        return String::new();
-                    }
-                    CoTaskMemPWSTR::from(value).to_string()
-                };
-                let flag = |read: &dyn Fn(&mut windows::core::BOOL) -> windows::core::Result<()>| {
-                    let mut value = windows::core::BOOL::default();
-                    read(&mut value).is_ok() && value.as_bool()
-                };
-                // SAFETY: the list WebView2 handed over, read within its count; each cookie's strings CoTaskMem
-                // (freed by `CoTaskMemPWSTR`), its other values plain.
-                unsafe {
-                    let mut count = 0;
-                    list.Count(&mut count)?;
-                    for at in 0..count {
-                        let cookie = list.GetValueAtIndex(at)?;
-                        let mut expires = 0.0;
-                        let _ = cookie.Expires(&mut expires);
-                        let mut same_site = COREWEBVIEW2_COOKIE_SAME_SITE_KIND::default();
-                        let _ = cookie.SameSite(&mut same_site);
-                        into.borrow_mut().push(Cookie {
-                            name: text(&|value| cookie.Name(value)),
-                            value: text(&|value| cookie.Value(value)),
-                            domain: text(&|value| cookie.Domain(value)),
-                            path: text(&|value| cookie.Path(value)),
-                            expires,
-                            http_only: flag(&|value| cookie.IsHttpOnly(value)),
-                            secure: flag(&|value| cookie.IsSecure(value)),
-                            session: flag(&|value| cookie.IsSession(value)),
-                            same_site: same_site.0,
-                        });
-                    }
-                }
-                Ok(())
-            }),
-        )?;
-        Ok(read.take())
+        cookies_of(&self.webview, uri)
+    }
+
+    /// Deletes the cookies this WebView's profile sends to `uri`.
+    pub fn delete_cookies_for(&self, uri: &str) -> Result<(), Error> {
+        delete_cookies_of(&self.webview, uri)
     }
 
     /// Adds `cookies` to this WebView's profile (or updates them: the same name, domain and path).
@@ -1047,6 +999,95 @@ fn create_composition_controller(
         }),
     )?;
     Ok(rx.recv()??)
+}
+
+/// The cookies `webview`'s profile sends to `uri`, read (waiting for WebView2's answer).
+pub(crate) fn cookies_of(webview: &ICoreWebView2, uri: &str) -> Result<Vec<Cookie>, Error> {
+    use webview2_com::GetCookiesCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_COOKIE_SAME_SITE_KIND, ICoreWebView2_2};
+    // SAFETY: the WebView's own cookie manager, alive while it is.
+    let manager = unsafe { webview.cast::<ICoreWebView2_2>()?.CookieManager()? };
+    let uri = HSTRING::from(uri);
+    let read: Rc<RefCell<Vec<Cookie>>> = Rc::default();
+    let into = read.clone();
+    GetCookiesCompletedHandler::wait_for_async_operation(
+        // SAFETY: `uri` lives through the call; the handler is kept alive until WebView2 calls it.
+        Box::new(move |handler| unsafe {
+            manager.GetCookies(&uri, &handler).map_err(webview2_com::Error::WindowsError)
+        }),
+        Box::new(move |error, list| {
+            error?;
+            let Some(list) = list else { return Ok(()) };
+            let text = |read: &dyn Fn(&mut PWSTR) -> windows::core::Result<()>| {
+                let mut value = PWSTR::null();
+                if read(&mut value).is_err() || value.is_null() {
+                    return String::new();
+                }
+                CoTaskMemPWSTR::from(value).to_string()
+            };
+            let flag = |read: &dyn Fn(&mut windows::core::BOOL) -> windows::core::Result<()>| {
+                let mut value = windows::core::BOOL::default();
+                read(&mut value).is_ok() && value.as_bool()
+            };
+            // SAFETY: the list WebView2 handed over, read within its count; each cookie's strings CoTaskMem
+            // (freed by `CoTaskMemPWSTR`), its other values plain.
+            unsafe {
+                let mut count = 0;
+                list.Count(&mut count)?;
+                for at in 0..count {
+                    let cookie = list.GetValueAtIndex(at)?;
+                    let mut expires = 0.0;
+                    let _ = cookie.Expires(&mut expires);
+                    let mut same_site = COREWEBVIEW2_COOKIE_SAME_SITE_KIND::default();
+                    let _ = cookie.SameSite(&mut same_site);
+                    into.borrow_mut().push(Cookie {
+                        name: text(&|value| cookie.Name(value)),
+                        value: text(&|value| cookie.Value(value)),
+                        domain: text(&|value| cookie.Domain(value)),
+                        path: text(&|value| cookie.Path(value)),
+                        expires,
+                        http_only: flag(&|value| cookie.IsHttpOnly(value)),
+                        secure: flag(&|value| cookie.IsSecure(value)),
+                        session: flag(&|value| cookie.IsSession(value)),
+                        same_site: same_site.0,
+                    });
+                }
+            }
+            Ok(())
+        }),
+    )?;
+    Ok(read.take())
+}
+
+/// Deletes every cookie `webview`'s profile sends to `uri` (without touching other sites' cookies).
+pub(crate) fn delete_cookies_of(webview: &ICoreWebView2, uri: &str) -> Result<(), Error> {
+    use webview2_com::GetCookiesCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_2;
+    // SAFETY: the WebView's own cookie manager, alive while it is.
+    let manager = unsafe { webview.cast::<ICoreWebView2_2>()?.CookieManager()? };
+    let deleter = manager.clone();
+    let uri = HSTRING::from(uri);
+    GetCookiesCompletedHandler::wait_for_async_operation(
+        // SAFETY: `uri` lives through the call; the handler is kept alive until WebView2 calls it.
+        Box::new(move |handler| unsafe {
+            manager.GetCookies(&uri, &handler).map_err(webview2_com::Error::WindowsError)
+        }),
+        Box::new(move |error, list| {
+            error?;
+            let Some(list) = list else { return Ok(()) };
+            // SAFETY: the list WebView2 handed over, iterated within its count; each cookie deleted via its manager.
+            unsafe {
+                let mut count = 0;
+                list.Count(&mut count)?;
+                for at in 0..count {
+                    let cookie = list.GetValueAtIndex(at)?;
+                    let _ = deleter.DeleteCookie(&cookie);
+                }
+            }
+            Ok(())
+        }),
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

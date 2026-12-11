@@ -166,6 +166,12 @@ export type HostMessage =
       buildings?: boolean
       /** Whether its roads rise to their real heights. */
       roads?: boolean
+      /** Whether the Dashboard map expands over widgets while driving. */
+      autoExpand?: boolean
+      /** Whether the navigation map automatically zooms out with speed. */
+      speedZoom?: boolean
+      /** Whether TruckersMP multiplayer player names show on the map. */
+      playerNames?: boolean
       /** The player's own tone curve (Settings › Equalizer), and whether it plays (Custom) or not (Recommended). */
       equalizer?: Equalizer
       equalizerCustom?: boolean
@@ -374,6 +380,8 @@ export type PageMessage =
   | { type: 'westplay'; open: boolean }
   /** The wallpaper chosen in Settings (wallpapers.ts), kept with WestPlay's settings (the companion's too). */
   | { type: 'wallpaper'; id: string }
+  /** Map driving options toggled in Settings › Dashboard, synced back to the companion's settings. */
+  | { type: 'mapOptions'; autoExpand?: boolean; speedZoom?: boolean; playerNames?: boolean }
   /** The Vehicle Bar (the truck's strip) kept or not, chosen in Settings › Appearance, kept the same way. */
   | { type: 'truckStrip'; strip: 'auto' | 'off' }
   /** The players' tone, set in Settings › Equalizer: the player's curve, and whether it plays (Custom) or the

@@ -123,6 +123,9 @@ pub struct Status {
     /// window open.
     pub apple_music_signed_in: Option<bool>,
     pub apple_music_signing_in: bool,
+    /// The same of Twitch: signed in or not (`None`: not known yet), and its desktop sign-in window open.
+    pub twitch_signed_in: Option<bool>,
+    pub twitch_signing_in: bool,
     /// The map of the profile played: ready, being built, waiting for the game to close...
     pub map: maps::MapStatus,
     /// The map the cab shows: its folder in WestPlay's maps, and when it was built (the companion's
@@ -141,6 +144,7 @@ pub struct AccountRequests {
     pub youtube: AccountRequest,
     pub spotify: AccountRequest,
     pub apple_music: AccountRequest,
+    pub twitch: AccountRequest,
 }
 
 /// One service's request, the latest not carried out yet.
@@ -456,6 +460,8 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     let mut safari: Option<safari::Safari> = None;
     let mut safari_tabs: std::collections::BTreeMap<u32, String> = std::collections::BTreeMap::new();
     let mut safari_playing = false;
+    let mut twitch_sign_in: Option<signin::SignInWindow> = None;
+    let mut twitch_sign_in_checked = Instant::now();
     // The settings generation last applied (`None`: apply them once at startup).
     let mut applied_settings = None;
     // Each keybind's presses and holds the page was told of (`PluginBlock::keybind_presses`, `keybind_holds`).
@@ -561,6 +567,60 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 AccountAction::SignOut => apple_music::Command::SignOut,
                 AccountAction::Check => apple_music::Command::Start,
             });
+        }
+        if let Some(action) = config.accounts.twitch.take()
+            && let Some(browser) = start_safari(&mut safari, &config, &webview)
+        {
+            match action {
+                AccountAction::SignIn => {
+                    if let Some(window) = &twitch_sign_in {
+                        window.bring_forward();
+                    } else {
+                        match signin::SignInWindow::open(browser.environment(), &signin::TWITCH) {
+                            Ok(window) => {
+                                twitch_sign_in = Some(window);
+                                twitch_sign_in_checked = Instant::now();
+                                status.twitch_signing_in = true;
+                                (config.on_status)(&status);
+                            }
+                            Err(e) => log!("[twitch] couldn't open sign-in window: {e}"),
+                        }
+                    }
+                }
+                AccountAction::SignOut => {
+                    twitch_sign_in = None;
+                    browser.twitch_sign_out(&stage);
+                    status.twitch_signed_in = Some(false);
+                    status.twitch_signing_in = false;
+                    (config.on_status)(&status);
+                }
+                AccountAction::Check => {
+                    let signed_in = browser.twitch_signed_in(&stage);
+                    if status.twitch_signed_in != Some(signed_in) {
+                        status.twitch_signed_in = Some(signed_in);
+                        (config.on_status)(&status);
+                    }
+                }
+            }
+        }
+        let twitch_done = twitch_sign_in.as_ref().and_then(|window| match window.progress() {
+            signin::Progress::Closed => Some(false),
+            signin::Progress::SignedIn if twitch_sign_in_checked.elapsed() >= Duration::from_millis(400) => {
+                twitch_sign_in_checked = Instant::now();
+                window.has_cookie("https://www.twitch.tv/", "auth-token").then_some(true)
+            }
+            signin::Progress::Signing | signin::Progress::SignedIn => None,
+        });
+        if let Some(confirmed) = twitch_done {
+            twitch_sign_in = None;
+            let signed_in =
+                confirmed || safari.as_ref().is_some_and(|browser| browser.twitch_signed_in(&stage));
+            if let Some(browser) = &safari {
+                browser.reload_twitch();
+            }
+            status.twitch_signing_in = false;
+            status.twitch_signed_in = Some(signed_in);
+            (config.on_status)(&status);
         }
 
         // Checked often so the game is picked up right away when it starts or switches GPU.
@@ -971,6 +1031,20 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     let mut settings = config.settings.get();
                     if settings.look.wallpaper.as_deref() != Some(id.as_str()) && id.len() <= 300 {
                         settings.look.wallpaper = Some(id);
+                        config.settings.set(settings.clone());
+                        (config.on_settings)(&settings);
+                    }
+                }
+                Some(PageMessage::MapOptions { auto_expand, speed_zoom, player_names }) => {
+                    let mut settings = config.settings.get();
+                    let next = settings::MapSettings {
+                        auto_expand: auto_expand.unwrap_or(settings.map.auto_expand),
+                        speed_zoom: speed_zoom.unwrap_or(settings.map.speed_zoom),
+                        player_names: player_names.unwrap_or(settings.map.player_names),
+                        ..settings.map
+                    };
+                    if settings.map != next {
+                        settings.map = next;
                         config.settings.set(settings.clone());
                         (config.on_settings)(&settings);
                     }
@@ -1539,7 +1613,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 }
                 let _ = webview.post_json(&message);
             }
-            if browser.failed() || players_closing {
+            if browser.failed() || (players_closing && twitch_sign_in.is_none()) {
                 if players_closing {
                     log!("[safari] closed with the game");
                 } else {
@@ -2326,6 +2400,9 @@ fn settings_message(settings: &settings::Settings) -> String {
         "equalizerCustom": settings.sound.custom,
         "buildings": settings.map.buildings,
         "roads": settings.map.roads,
+        "autoExpand": settings.map.auto_expand,
+        "speedZoom": settings.map.speed_zoom,
+        "playerNames": settings.map.player_names,
         "language": settings.language.as_ref().map(|code| code.as_str()),
     })
     .to_string()
@@ -2397,6 +2474,16 @@ enum PageMessage {
     Westplay { open: bool },
     /// The wallpaper chosen in the cab's Settings (an id: `wallpapers.ts`), to keep with the settings.
     Wallpaper { id: String },
+    /// Map driving options toggled in the cab's Settings (Dashboard), synced back to the companion.
+    #[serde(rename_all = "camelCase")]
+    MapOptions {
+        #[serde(default)]
+        auto_expand: Option<bool>,
+        #[serde(default)]
+        speed_zoom: Option<bool>,
+        #[serde(default)]
+        player_names: Option<bool>,
+    },
     /// The truck's information bar beside WestPlay, kept or not, chosen in the cab's Settings (Appearance).
     TruckStrip { strip: settings::TruckStrip },
     /// The players' tone, set in the cab's Settings (Equalizer): the player's curve (bass, mid and treble, dB
@@ -2873,6 +2960,9 @@ mod tests {
         let json = serde_json::to_value(&status).unwrap();
         let apple_music = (json["appleMusicSignedIn"].as_bool(), json["appleMusicSigningIn"].as_bool());
         assert_eq!(apple_music, (Some(true), Some(true)));
+        let status = super::Status { twitch_signed_in: Some(true), twitch_signing_in: false, ..Default::default() };
+        let json = serde_json::to_value(&status).unwrap();
+        assert_eq!((json["twitchSignedIn"].as_bool(), json["twitchSigningIn"].as_bool()), (Some(true), Some(false)));
     }
 
     #[test]
@@ -2900,6 +2990,9 @@ mod tests {
                 "equalizerCustom": false,
                 "buildings": true,
                 "roads": true,
+                "autoExpand": true,
+                "speedZoom": true,
+                "playerNames": true,
                 "language": null,
             })
         );

@@ -93,10 +93,19 @@ pub const SPOTIFY_SIGN_UP: Site = Site {
 /// Apple Music's sign-in: the dialog of its own web player, opened at once (`apple_music_sign_in.js`).
 pub const APPLE_MUSIC: Site = Site {
     sign_in: "https://music.apple.com/",
-    title: "Sign in to Apple Music - WestPlay",
+    title: "Sign in to Apple Music - MarkPlay",
     home: "https://music.apple.com/",
     not_yet: None,
     page_says: Some(include_str!("apple_music_sign_in.js")),
+};
+
+/// Twitch's sign-in, coming back to Twitch once signed in (shares Safari's WebView2 profile with the Twitch app).
+pub const TWITCH: Site = Site {
+    sign_in: "https://www.twitch.tv/login",
+    title: "Sign in to Twitch - MarkPlay",
+    home: "https://www.twitch.tv/",
+    not_yet: Some("login"),
+    page_says: None,
 };
 const CLASS: windows::core::PCWSTR = w!("WestPlaySignIn");
 const SIZE: (i32, i32) = (520, 760);
@@ -362,6 +371,12 @@ impl SignInWindow {
         }
         progress_at(self.site, &self.loaded.borrow())
     }
+
+    /// Whether the sign-in window's profile currently holds a non-empty cookie `name` for `uri`.
+    pub fn has_cookie(&self, uri: &str, name: &str) -> bool {
+        webview::cookies_of(&self.webview, uri)
+            .is_ok_and(|cookies| cookies.iter().any(|cookie| cookie.name == name && !cookie.value.is_empty()))
+    }
 }
 
 /// Where a sign-in is at, by the address of the last page its window finished loading: a page of the
@@ -556,6 +571,16 @@ mod tests {
         // Signing up: Spotify's own pages until the new account comes back to the web player.
         assert_eq!(progress_at(&SPOTIFY_SIGN_UP, SPOTIFY_SIGN_UP.sign_in), Progress::Signing);
         assert_eq!(progress_at(&SPOTIFY_SIGN_UP, "https://open.spotify.com/"), Progress::SignedIn);
+    }
+
+    /// Twitch's sign-in stays on `/login` or `passport.twitch.tv` until returning to `www.twitch.tv`.
+    #[test]
+    fn is_signed_in_to_twitch_once_back_on_twitch() {
+        assert_eq!(progress_at(&TWITCH, TWITCH.sign_in), Progress::Signing);
+        assert_eq!(progress_at(&TWITCH, "https://www.twitch.tv/login?no-reload=true"), Progress::Signing);
+        assert_eq!(progress_at(&TWITCH, "https://passport.twitch.tv/sessions/new"), Progress::Signing);
+        assert_eq!(progress_at(&TWITCH, "https://www.twitch.tv/"), Progress::SignedIn);
+        assert_eq!(progress_at(&TWITCH, "https://www.twitch.tv/directory"), Progress::SignedIn);
     }
 
     /// Apple Music's sign-in stays on its web player: signed in only once its page says so.

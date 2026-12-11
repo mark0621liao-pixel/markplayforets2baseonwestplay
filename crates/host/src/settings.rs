@@ -66,8 +66,8 @@ impl<'de> Deserialize<'de> for LanguageCode {
     }
 }
 
-/// The cab's map (the companion's Map page): whether its buildings rise from it, and its bridges and ramps; and
-/// how the maps are prepared.
+/// The cab's map (the companion's Map page): whether its buildings rise from it, and its bridges and ramps;
+/// how the maps are prepared; and MarkPlay's driving auto-expand / speed-zoom / multiplayer name options.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MapSettings {
@@ -77,11 +77,17 @@ pub struct MapSettings {
     /// four fifths of the PC's memory (`westplay_mapdata::threads::FULL_SHARE`), for PCs with plenty of both
     /// (owner 2026-11-06). Off: half the processor, the memory kept low.
     pub fast: bool,
+    /// Expand the Dashboard map over the widget column while driving (off: widgets stay visible).
+    pub auto_expand: bool,
+    /// Automatically zoom out the navigation map as truck speed increases (off: fixed manual zoom).
+    pub speed_zoom: bool,
+    /// Show TruckersMP multiplayer player names beside other truck markers on the map.
+    pub player_names: bool,
 }
 
 impl Default for MapSettings {
     fn default() -> Self {
-        Self { buildings: true, roads: true, fast: false }
+        Self { buildings: true, roads: true, fast: false, auto_expand: true, speed_zoom: true, player_names: true }
     }
 }
 

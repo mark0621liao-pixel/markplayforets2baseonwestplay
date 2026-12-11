@@ -11,6 +11,8 @@ import {
   appleMusicSignOut,
   spotifySignIn,
   spotifySignOut,
+  twitchSignIn,
+  twitchSignOut,
   youtubeSignIn,
   youtubeSignOut,
 } from '../useHostStatus'
@@ -57,9 +59,32 @@ const SERVICES: Record<
     signingIn: (status) => status?.appleMusicSigningIn ?? false,
     words: (words) => words.appleMusic,
   },
+  twitch: {
+    name: 'Twitch',
+    app: 'twitch',
+    glow: GLOW.twitch,
+    signIn: twitchSignIn,
+    signOut: twitchSignOut,
+    signingIn: (status) => status?.twitchSigningIn ?? false,
+    words: (words) =>
+      words.locale.startsWith('zh-TW') || words.locale.startsWith('zh-Hant')
+        ? {
+            finishInWindow: '請在 Twitch 視窗中完成登入',
+            signingIn: { title: '正在登入 Twitch', text: '請在 Twitch 視窗中繼續' },
+          }
+        : words.locale.startsWith('zh')
+          ? {
+              finishInWindow: '请在 Twitch 窗口中完成登录',
+              signingIn: { title: '正在登录 Twitch', text: '请在 Twitch 窗口中继续' },
+            }
+          : {
+              finishInWindow: 'Finish signing in in the Twitch window',
+              signingIn: { title: 'Signing in to Twitch', text: 'Continue in the Twitch window' },
+            },
+  },
 }
 
-const ORDER: Service[] = ['youtube', 'spotify', 'appleMusic']
+const ORDER: Service[] = ['youtube', 'spotify', 'appleMusic', 'twitch']
 
 /**
  * The services WestPlay plays from, each signed in (in its own window, on the desktop) or not. WestPlay only

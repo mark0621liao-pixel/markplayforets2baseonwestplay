@@ -38,12 +38,15 @@ export interface Settings {
     custom: boolean
     coach: CoachSpeakers
   }
-  /** The cab's map: whether its buildings rise from it, and its bridges and ramps; and whether the maps are
-   * prepared faster (every processor thread, up to 80% of the memory). */
+  /** The cab's map: 3D buildings/roads, faster map preparation, and MarkPlay's driving auto-expand / speed-zoom /
+   * TruckersMP player name options. */
   map: {
     buildings: boolean
     roads: boolean
     fast: boolean
+    autoExpand: boolean
+    speedZoom: boolean
+    playerNames: boolean
   }
   /** The language WestPlay speaks in the cab and here: one of the game's (`de_de`), or `null`: the game's. */
   language: string | null

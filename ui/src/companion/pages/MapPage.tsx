@@ -22,11 +22,44 @@ function livePlaying(profile: ProfileCheck, live: ProfileMap): ProfileCheck {
   return { ...profile, map: live.map, mapMods: live.mapMods ?? [], unreadable: live.unreadable ?? 0 }
 }
 
+/** MarkPlay's driving map option labels in Traditional Chinese, Simplified Chinese, and English. */
+function mapDriveWords(locale: string) {
+  if (locale.startsWith('zh-TW') || locale.startsWith('zh-Hant')) {
+    return {
+      autoExpand: '行駛時自動展開地圖',
+      autoExpandDetail: '開車超過 30 km/h 且未操作 30 秒後，自動隱藏右側卡片並放大儀表板地圖。',
+      speedZoom: '依車速自動縮放地圖',
+      speedZoomDetail: '高速行駛時自動拉遠視角；關閉後維持手動設定的固定縮放倍率。',
+      playerNames: '顯示聯運成員名稱',
+      playerNamesDetail: '在 TruckersMP 連線時於地圖上的其他卡車旁顯示玩家名稱。',
+    }
+  }
+  if (locale.startsWith('zh')) {
+    return {
+      autoExpand: '行驶时自动展开地图',
+      autoExpandDetail: '开车超过 30 km/h 且未操作 30 秒后，自动隐藏右侧卡片并放大仪表板地图。',
+      speedZoom: '依车速自动缩放地图',
+      speedZoomDetail: '高速行驶时自动拉远视角；关闭后保持手动设置的固定缩放倍率。',
+      playerNames: '显示联运成员名称',
+      playerNamesDetail: '在 TruckersMP 联机时于地图上的其他卡车旁显示玩家名称。',
+    }
+  }
+  return {
+    autoExpand: 'Auto-expand map while driving',
+    autoExpandDetail: 'Hide the widget column and expand the Dashboard map after 30 s above 30 km/h.',
+    speedZoom: 'Speed-based auto-zoom',
+    speedZoomDetail: 'Automatically zoom out at highway speeds; turn off to keep a fixed manual zoom.',
+    playerNames: 'Show TruckersMP player names',
+    playerNamesDetail: 'Display nearby multiplayer driver names next to trucks on the map.',
+  }
+}
+
 export function MapPage(props: PageProps) {
   const { status, cw, checks, setup, mapProgress } = props
   const { settings, update } = props.settings
   const { words, code } = useContext(WordsContext)
   const w = words.map
+  const mw = mapDriveWords(words.locale)
   const map = status?.map ?? { state: 'unknown' as const }
   // The map being made now, and the bar: every map being made in this round, each an equal share (worked out
   // once, the sidebar showing the same: mapProgress.ts). Finished only once none is being made or waits.
@@ -195,6 +228,39 @@ export function MapPage(props: PageProps) {
                 on={settings.map.fast}
                 label={cw.map.fast}
                 change={(fast) => update({ ...settings, map: { ...settings.map, fast } })}
+              />
+            }
+          />
+          <Row
+            title={mw.autoExpand}
+            detail={mw.autoExpandDetail}
+            accessory={
+              <Switch
+                on={settings.map.autoExpand}
+                label={mw.autoExpand}
+                change={(autoExpand) => update({ ...settings, map: { ...settings.map, autoExpand } })}
+              />
+            }
+          />
+          <Row
+            title={mw.speedZoom}
+            detail={mw.speedZoomDetail}
+            accessory={
+              <Switch
+                on={settings.map.speedZoom}
+                label={mw.speedZoom}
+                change={(speedZoom) => update({ ...settings, map: { ...settings.map, speedZoom } })}
+              />
+            }
+          />
+          <Row
+            title={mw.playerNames}
+            detail={mw.playerNamesDetail}
+            accessory={
+              <Switch
+                on={settings.map.playerNames}
+                label={mw.playerNames}
+                change={(playerNames) => update({ ...settings, map: { ...settings.map, playerNames } })}
               />
             }
           />

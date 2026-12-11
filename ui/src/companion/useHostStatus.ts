@@ -38,6 +38,9 @@ export interface HostStatus {
   /** The same of Apple Music: signed in or not (`null`: not known yet), and Apple's sign-in window open. */
   appleMusicSignedIn: boolean | null
   appleMusicSigningIn: boolean
+  /** The same of Twitch: signed in or not (`null`: not known yet), and Twitch's desktop sign-in window open. */
+  twitchSignedIn: boolean | null
+  twitchSigningIn: boolean
   /** The map of the profile played (mirrors `westplay_host::maps::MapStatus`). */
   map: MapStatus
   /** The map the cab shows: its folder in WestPlay's maps, and when it was built (seconds since 1970;
@@ -150,6 +153,21 @@ export function appleMusicSignIn(): Promise<void> {
 /** Signs Apple Music out. */
 export function appleMusicSignOut(): Promise<void> {
   return call('apple_music_sign_out')
+}
+
+/** Opens Twitch's sign-in in a window on the desktop (shares cookies with the in-cab Twitch app). */
+export function twitchSignIn(): Promise<void> {
+  return call('twitch_sign_in')
+}
+
+/** Signs Twitch out. */
+export function twitchSignOut(): Promise<void> {
+  return call('twitch_sign_out')
+}
+
+/** Checks whether Twitch has an active session on Safari's WebView2 profile. */
+export function twitchCheck(): Promise<void> {
+  return call('twitch_check')
 }
 
 /** Opens the support page (Kreosus) in the player's browser. */

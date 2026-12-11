@@ -198,9 +198,18 @@ export const useCabin = create<CabinState>()(
       setDashboardWidget: (widget, shown) =>
         set((state) => ({ dashboardWidgets: { ...state.dashboardWidgets, [widget]: shown } })),
       setAlbumArt: (albumArt) => set({ albumArt }),
-      setMapGrows: (mapGrows) => set({ mapGrows }),
-      setMapSpeedZoom: (mapSpeedZoom) => set({ mapSpeedZoom }),
-      setMapPlayerNames: (mapPlayerNames) => set({ mapPlayerNames }),
+      setMapGrows: (mapGrows) => {
+        set({ mapGrows })
+        if (isInHost()) postToHost({ type: 'mapOptions', autoExpand: mapGrows })
+      },
+      setMapSpeedZoom: (mapSpeedZoom) => {
+        set({ mapSpeedZoom })
+        if (isInHost()) postToHost({ type: 'mapOptions', speedZoom: mapSpeedZoom })
+      },
+      setMapPlayerNames: (mapPlayerNames) => {
+        set({ mapPlayerNames })
+        if (isInHost()) postToHost({ type: 'mapOptions', playerNames: mapPlayerNames })
+      },
       setHours24: (hours24) => set({ hours24 }),
       setTextSize: (step) => set({ textSize: toTextSize(step) }),
       setReduceTransparency: (reduceTransparency) => set({ reduceTransparency }),
@@ -577,6 +586,9 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
           equalizerCustom: message.equalizerCustom === true,
           mapBuildings: message.buildings !== false,
           mapRoads: message.roads !== false,
+          ...(typeof message.autoExpand === 'boolean' ? { mapGrows: message.autoExpand } : {}),
+          ...(typeof message.speedZoom === 'boolean' ? { mapSpeedZoom: message.speedZoom } : {}),
+          ...(typeof message.playerNames === 'boolean' ? { mapPlayerNames: message.playerNames } : {}),
         })
         useLive.setState({ chosenLanguage: typeof message.language === 'string' ? message.language : null })
         setIcons({
