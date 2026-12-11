@@ -9,6 +9,7 @@ import { pauseYouTubeMusicWithGame, youtubeMusicPlayer } from './apps/youtubeMus
 import { pausePlayerWithGame, playerAppPlayer } from './apps/player/pauseWithGame'
 import { pauseSafariWithGame, safariPlayer } from './apps/safari/pauseWithGame'
 import { pauseTwitchWithGame, twitchPlayer } from './apps/twitch/pauseWithGame'
+import { startJobTracker } from './apps/job/jobTracker'
 import { AppScreen } from './apps/AppScreen'
 import { BootScreen } from './boot/BootScreen'
 import { Dashboard } from './dashboard/Dashboard'
@@ -58,6 +59,7 @@ export function CabinApp() {
   useEffect(() => pausePlayerWithGame(), [])
   useEffect(() => pauseSafariWithGame(), [])
   useEffect(() => pauseTwitchWithGame(), [])
+  useEffect(() => startJobTracker(), [])
   // One of them at a time: the newest to start plays on, the others pause (apps/oneAtATime.ts).
   useEffect(() => oneAtATime(PLAYERS), [])
   // The player's keybinds pressed in the game: the music's volume, or play/pause (apps/keybinds.ts).

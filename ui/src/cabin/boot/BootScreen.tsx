@@ -7,8 +7,8 @@ import './boot.css'
 
 /**
  * Full-screen boot visuals for the power phases before `on` (see state/power.ts):
- * - `splash`: OEM cockpit startup crest with brand-matched lighting & metallic gleam (or custom logo if present).
- * - `connecting`: MarkPlay emblem glide & metallic light-sweep intro.
+ * - `splash`: sleek ice-blue & white illuminated brand startup (or custom logo if present).
+ * - `connecting`: MarkPlay emblem glide & ice-blue/white metallic light-sweep intro.
  * - `off`: black (the game hides the screen anyway while the electrics are off).
  */
 export function BootScreen({ phase }: { phase: Exclude<PowerPhase, 'on'> }) {
@@ -34,21 +34,6 @@ function logoSources(brandId: string, brand: string): LogoSource[] {
   ])
 }
 
-/** Brand-matched ambient glow palette for the OEM startup crest. */
-function brandAccent(brandId: string): string {
-  const id = brandId.toLowerCase()
-  if (id.includes('scania')) return '#dc2626'
-  if (id.includes('volvo')) return '#2563eb'
-  if (id.includes('mercedes')) return '#38bdf8'
-  if (id.includes('daf')) return '#0ea5e9'
-  if (id.includes('man')) return '#e11d48'
-  if (id.includes('renault')) return '#f59e0b'
-  if (id.includes('iveco')) return '#3b82f6'
-  if (id.includes('kenworth') || id.includes('peterbilt')) return '#ef4444'
-  if (id.includes('mack') || id.includes('western')) return '#eab308'
-  return '#60a5fa'
-}
-
 function BrandSplash() {
   const truck = useLive((state) => state.truck)
   const [attempt, setAttempt] = useState(0)
@@ -58,11 +43,11 @@ function BrandSplash() {
   if (!truck) return null
 
   const sources = logoSources(truck.brandId, truck.brand)
-  const accent = brandAccent(truck.brandId)
 
   return (
-    <div className="boot-brand" style={{ '--boot-accent': accent } as CSSProperties}>
+    <div className="boot-brand">
       <div className="boot-ambient" />
+      <div className="boot-horizon-line" />
       {attempt < sources.length ? (
         <img
           key={sources[attempt].src}
@@ -73,53 +58,10 @@ function BrandSplash() {
         />
       ) : (
         <div className="boot-oem-stage">
-          <div className="boot-crest-wrap">
-            <svg viewBox="0 0 140 140" className="boot-crest-svg" aria-hidden>
-              <defs>
-                <linearGradient id="boot-ring-grad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-                  <stop offset="50%" stopColor={accent} stopOpacity="0.9" />
-                  <stop offset="100%" stopColor="#ffffff" stopOpacity="0.3" />
-                </linearGradient>
-              </defs>
-              {/* Outer precision cockpit ring */}
-              <circle cx="70" cy="70" r="60" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="2.5" />
-              <circle
-                cx="70"
-                cy="70"
-                r="60"
-                fill="none"
-                stroke="url(#boot-ring-grad)"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                className="boot-ring-draw"
-              />
-              {/* Inner stylized geometric road & cab shield */}
-              <path
-                d="M 42 84 L 58 46 L 82 46 L 98 84"
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="boot-path-draw"
-              />
-              <path
-                d="M 52 72 H 88 M 62 58 H 78 M 36 96 Q 70 84 104 96"
-                fill="none"
-                stroke={accent}
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                className="boot-path-draw"
-              />
-            </svg>
-          </div>
-
           <div className="boot-oem-text">
             <span className="boot-brand-wordmark">{truck.brand}</span>
             {truck.name && <span className="boot-brand-model">{truck.name}</span>}
           </div>
-
           <div className="boot-lightbar">
             <span className="boot-lightbar-fill" />
           </div>

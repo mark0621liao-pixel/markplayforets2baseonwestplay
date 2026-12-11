@@ -45,6 +45,28 @@ export interface MarkPlayStrings {
     timeRemaining: string
     deadline: string
     lateBy: (time: string) => string
+    setOffAgo: (time: string) => string
+    dueIn: (time: string) => string
+    onTimeSpare: (time: string) => string
+    projectedLate: (time: string) => string
+    leftDist: (dist: string) => string
+    fuelSection: string
+    reachesDestination: string
+    needsRefuel: string
+    toDestination: string
+    leftOnArrival: string
+    shortBy: (dist: string) => string
+    deliveryComplete: string
+    timeSection: string
+    damageSection: string
+    theRunSection: string
+    earlyBy: (time: string) => string
+    deliveredAt: string
+    deadlineLabel: string
+    drivenLabel: string
+    onTheJobLabel: string
+    fuelUsedLabel: string
+    dismissSummary: string
     trailerStatus: string
     trailerConnected: string
     trailerDetached: string
