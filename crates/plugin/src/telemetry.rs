@@ -464,7 +464,7 @@ unsafe fn on_job(configuration: &ConfigurationEvent) {
                 b"delivery.time" => job.delivery_time = value.u32(),
                 b"planned_distance.km" => job.planned_distance_km = value.u32(),
                 b"income" => job.income = value.u64(),
-                b"job.market" => job.market = text(),
+                b"job.market" => job.market = FixedStr::new(&value.string().unwrap_or_default()),
                 _ => {}
             }
         }
