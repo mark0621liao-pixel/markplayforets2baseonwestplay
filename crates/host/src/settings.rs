@@ -538,7 +538,14 @@ mod tests {
                 custom: true,
                 coach: CoachSpeakers::Passengers,
             },
-            map: MapSettings { buildings: false, roads: false, fast: true },
+            map: MapSettings {
+                buildings: false,
+                roads: false,
+                fast: true,
+                auto_expand: false,
+                speed_zoom: false,
+                player_names: false,
+            },
             language: LanguageCode::new("pt_br"),
         };
         let json = to_json(&settings);
