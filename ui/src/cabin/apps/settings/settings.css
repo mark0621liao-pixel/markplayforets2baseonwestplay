@@ -364,6 +364,7 @@
 }
 
 .wallpaper-choice img,
+.wallpaper-choice video,
 .wallpaper-thumbnail-empty {
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -379,6 +380,7 @@
 }
 
 .wallpaper-choice[aria-pressed='true'] img,
+.wallpaper-choice[aria-pressed='true'] video,
 .wallpaper-choice[aria-pressed='true'] .wallpaper-thumbnail-empty {
   outline-color: var(--apple-blue);
 }

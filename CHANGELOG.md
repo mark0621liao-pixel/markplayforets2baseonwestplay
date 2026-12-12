@@ -3,29 +3,108 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.7 (2026-12-12)
+### [zh-TW] 繁體中文
+- **動態桌布**：支援匯入 MP4／WebM 影片與動態 GIF／WebP 桌布（開啟全螢幕 App 或遊戲暫停時自動暫停播放省資源），並於伴生與車機設定補上 16:9 建議比例提示。
+- **主畫面移除與還原 App**：長按圖示進入抖動編輯模式後，可點左上角「−」隱藏不需要的 App，也能隨時透過右上角「+ 已隱藏」一鍵加回。
+- **程式減肥**：啟用 Thin LTO 與符號精簡、移除未使用依賴與冗餘圖檔，縮小安裝檔與執行檔體積。
+- **更新日誌自動本地化與跨版本彙整**：更新視窗會依介面語言自動顯示對應語系，跨版本升級（如 2.4.3 → 2.4.7）會逐版標註並完整列出中間所有更新內容。
+
+### [zh-CN] 简体中文
+- **动态壁纸**：支持 MP4／WebM 视频与动态 GIF／WebP 壁纸（全屏覆盖或暂停时自动休眠省资源），并在设置页补上 16:9 推荐比例提示。
+- **主屏隐藏与恢复应用**：长按进入抖动编辑模式后，可点左上角「−」隐藏不需要的应用，并随时通过「+ 已隐藏」一键加回。
+- **程序瘦身**：启用 Thin LTO 与符号裁剪，移除未使用依赖与冗余图档，缩小安装包体积。
+- **更新日志自动本地化与跨版本汇总**：更新弹窗按当前语言自动匹配，跨版本升级时逐版标注并列出全部中间版本改动。
+
+### [ja] 日本語
+- **ライブ壁紙対応**：MP4／WebM 動画と GIF／WebP アニメ壁紙に対応（全画面時・一時停止時は自動一時停止）、16:9 推奨比率ガイドを追加。
+- **ホーム画面のアプリ非表示・復元**：長押し編集モードで「−」から不要なアプリを非表示にし、いつでも再表示可能。
+- **アプリ軽量化**：Thin LTO・シンボル削除・不要依存の整理によりサイズを削減。
+- **更新履歴の多言語化＆バージョン跨ぎ集約**：表示言語に合わせて自動表示し、複数バージョンを跨ぐ更新時は各バージョンごとの変更点をすべて表示。
+
+### [en] English
+- **Live Wallpapers**: added MP4 / WebM video and animated GIF / WebP wallpaper support (auto-pauses when covered or paused) with a 16:9 recommended aspect-ratio hint.
+- **Hide & Restore Home Apps**: tap the "−" badge in jiggle edit mode to hide apps from Home, and restore them anytime from the edit bar.
+- **Smaller Footprint**: enabled Thin LTO, stripped release symbols, and removed unused dependencies and duplicate assets.
+- **Localized & Multi-Version Update Notes**: automatically displays update notes in your UI language and lists every intermediate version clearly when upgrading across multiple releases.
+
 ## 2.4.6 (2026-12-12)
-- Spatial Cab Audio: added a symmetric 2-way generic front soundstage (`speakers::generic_for_head`, door woofers <= 2 kHz + A-pillar tweeters >= 2 kHz) for unlisted and third-party mod trucks (such as Mitsubishi Fuso, Hino, Isuzu, UD, and ATS trucks), supporting both LHD and RHD cabs automatically.
-- Memory Optimization: idle background WebView2 players (YouTube, Twitch, Spotify, Apple Music, YouTube Music, Local Player, Safari) now auto-close after 3 minutes of inactivity to reclaim RAM while keeping sign-in cookies intact for lazy reopen.
-- Performance (60 FPS Cap): strictly capped MapLibre map rendering at <= 60 FPS on high-refresh monitors (120 / 144 / 165 / 240 Hz) to match the host's 60 FPS capture ceiling and cut GPU overhead.
-- Documentation: added 13-language GitHub README switcher buttons (`docs/readme/`) and integrated CHANGELOG release notes into GitHub Releases.
+### [zh-TW] 繁體中文
+- **通用車內 3D 空間音場**：為所有未收錄的第三方模組卡車（如 Fuso、Hino、Isuzu、UD）與 ATS 卡車自動建立左右駕對稱 2 音路 HRTF 空間音效。
+- **背景閒置自動釋放 RAM**：隱藏且暫停超過 3 分鐘的背景串流 WebView2 自動關閉釋放記憶體，保留登入狀態隨點即開。
+- **最高 60 FPS 鎖幀**：地圖渲染與擷取全面鎖定 ≤ 60 FPS，減輕高更新率螢幕 GPU 負擔。
+- **GitHub 13 語系文件**：新增 13 種語言一鍵切換與自動 Release 更新日誌。
+
+### [zh-CN] 简体中文
+- **通用车内 3D 空间音效**：为所有未收录的第三方模组卡车（如 Fuso、Hino）及 ATS 卡车自动建立左右舵对称 2 分频 HRTF 声场。
+- **后台闲置自动释放内存**：隐藏且暂停超过 3 分钟的后台流媒体 WebView2 自动关闭释放 RAM 并保留登录状态。
+- **最高 60 FPS 锁帧**：地图渲染与采集严格限制 ≤ 60 FPS，减轻高刷屏 GPU 负载。
+
+### [ja] 日本語
+- **汎用 3D 車内空間オーディオ**：ふそう（Fuso）等の MOD トラック・ATS 全車種で左右ハンドル対称 2 ウェイ HRTF 音響に自動対応。
+- **アイドル WebView2 自動メモリ解放**：3 分間非アクティブなバックグラウンド WebView2 を自動終了し RAM を節約。
+- **最大 60 FPS ロック**：高リフレッシュレート画面でもマップ描画を 60 FPS 以下に固定して GPU 負荷を軽減。
+
+### [en] English
+- **Generic Spatial Cab Audio**: symmetric 2-way LHD/RHD HRTF front stage (`<= 2 kHz` doors + `>= 2 kHz` A-pillars) for unlisted/mod trucks (Fuso, Hino, Isuzu, UD, ATS).
+- **Idle WebView2 RAM Reclaim**: automatically closes hidden & paused background streaming WebViews after 3 minutes while preserving sign-in cookies.
+- **Strict 60 FPS Cap**: caps MapLibre rendering at `<= 60 FPS` on high-refresh monitors (120/144/165/240 Hz).
 
 ## 2.4.5 (2026-12-12)
-- Job Computer Currency Auto-Detection: read the active currency code, exact exchange rate, and prefix/suffix symbols directly from `def/economy_data.sii` across base game `def.scs` and active mods (such as Project Japan JPY), and watch both `config.cfg` and `config_local.cfg` (including Steam Cloud `steam_profiles`) so Automatic currency matches the game automatically.
+### [zh-TW] 繁體中文
+- **遊戲與模組幣別自動偵測**：直接從 `def.scs` 與啟用模組（如 Project Japan 日圓）讀取 `def/economy_data.sii` 真實幣別、符號與匯率，並同步監聽 `config.cfg`／`config_local.cfg`（含 Steam Cloud）。
+
+### [zh-CN] 简体中文
+- **游戏与模组币种自动识别**：直接解析 `def/economy_data.sii` 与 `config_local.cfg` 获取真实货币符号与汇率（兼容 Project Japan 等地图模组）。
+
+### [ja] 日本語
+- **ゲーム・MOD 通貨の自動検出**：`def/economy_data.sii` および `config_local.cfg` から Project Japan の日本円など実際の通貨記号とレートを自動取得。
+
+### [en] English
+- **Automatic Game & Mod Currency Detection**: reads active currency code, exchange rate, and symbols directly from `def/economy_data.sii` (base game + active mods like Project Japan) and watches both `config.cfg` and `config_local.cfg`.
 
 ## 2.4.4 (2026-12-12)
-- Auto-Updater Migration: migrated the signed release & auto-updater feed directly to the main public MarkPlay repository (`mark0621liao-pixel/markplayforets2baseonwestplay`), with an optional legacy mirror during transition so existing installations update seamlessly without reinstalling.
-- Public Release Cleanup: removed local developer paths from project documentation & Git history, updated GPL-3.0-or-later and WestPlay v2.4.1 attribution, and added direct installer download links in README.
+### [zh-TW] 繁體中文
+- **自動更新整合回主倉庫**：將簽章更新與 Release 合併回公開主倉庫，簡化發佈流程並補齊開源授權與本機路徑清理。
+
+### [zh-CN] 简体中文
+- **自动更新合并回主仓库**：将签名发布与自动更新统一至公开主仓库，并完成开源授权标注整理。
+
+### [ja] 日本語
+- **自動アップデートをメインリポジトリへ統合**：署名付きリリース配信をメイン公開リポジトリに統一。
+
+### [en] English
+- **Unified Public Auto-Updater**: migrated signed releases and auto-update feed directly to the main public repository and completed public release cleanup.
 
 ## 2.4.3 (2026-12-12)
-- Companion Window: removed the native Windows title bar for a seamless unified frosted-glass frame with draggable top bar and minimalist Minimize / Close buttons only.
-- Twitch: align the video WebView2 directly to `.tw-stage`'s measured bounds so opening the live chat drawer never leaves a gap or overlap on scaled truck screens.
-- Job Computer: guard persisted Delivery Summary cards against WoT External Contract `u32::MAX` sentinel deadlines (displays clean Completed / External status instead of 71,581,430 hours).
+### [zh-TW] 繁體中文
+- **無邊框一體化毛玻璃伴生視窗**：移除原生 Windows 標題列，改為極簡縮小／關閉按鈕與拖曳頂欄。
+- **Twitch 聊天室對齊與 WoT 合約總結修正**：消除開啟聊天室時的縫隙位移，並修正 WoT 外部合約異常截止時間。
+
+### [zh-CN] 简体中文
+- **无边框一体化毛玻璃窗口**：移除原生标题栏，保留极简最小化／关闭按钮与可拖动顶栏。
+- **Twitch 聊天室对齐与 WoT 总结修复**：消除画面缝隙并修复外部合约异常剩余时间。
+
+### [ja] 日本語
+- **フレームレスすりガラスウィンドウ**：標準タイトルバーを撤去し一体型デザインに刷新。
+- **Twitch チャット整列＆WoT 配送サマリー修正**：チャット表示時のズレと外部契約の残り時間表示を修正。
+
+### [en] English
+- **Frameless Glass Companion Window**: removed the native Windows title bar for a seamless unified frosted-glass frame with minimalist Minimize / Close controls.
+- **Twitch Stage Alignment & WoT Delivery Guard**: aligned Twitch WebView2 cleanly with the chat drawer and guarded WoT External Contract `u32::MAX` deadlines.
 
 ## 2.4.2 (2026-12-12)
-- Twitch: fixed play/pause locking against player auto-resume, fixed Outbox command queue & truck spatial cab sound (`cab_sound.js`), improved Following feed discovery (captures first-party GQL headers/SideNav), and hid all webpage promo/recap overlays.
-- Spotify: switched Podcast shows, Audiobooks, and episode metadata to official Pathfinder GraphQL (`queryShowMetadataV2`, `queryPodcastEpisodes`, `queryBookChapters`, `getEpisodeOrChapter`) with `client-token` Web API fallback.
-- Dashboard: fixed Destination & Vehicle widget glass padding so text never clips at rounded corners.
-- Job Computer: added automatic game profile currency (`g_currency`) support plus manual Currency selector in Settings (EUR, JPY, TWD, USD, GBP, CNY, KRW, and more).
+### [zh-TW] 繁體中文
+- **Twitch 與 Spotify 強化**：修復 Twitch 暫停、追蹤列表、3D 空間音效與底部橫幅；改用 Pathfinder GraphQL 修復 Spotify Podcast／有聲書；修正首頁小卡邊距並新增工作幣別設定。
+
+### [zh-CN] 简体中文
+- **Twitch 与 Spotify 增强**：修复 Twitch 暂停／关注列表／空间音效与底部横幅；修复 Spotify 播客与有声书播放；修正首页卡片边距并新增币种设置。
+
+### [ja] 日本語
+- **Twitch ＆ Spotify 改善**：Twitch の一時停止・フォロー・空間音響を修正、Spotify ポッドキャスト／オーディオブック再生を修復、通貨設定を追加。
+
+### [en] English
+- **Twitch & Spotify Fixes**: fixed Twitch pause/following/spatial audio/promo banners, restored Spotify Podcasts & Audiobooks via Pathfinder GraphQL, fixed dashboard widget padding, and added Job currency settings.
 
 ## 2.4.1 (2026-11-17)
 - Liquid Glass, as on iOS 26: the sidebar, the Dashboard's widgets, Apple Music's bar, buttons, mini player and

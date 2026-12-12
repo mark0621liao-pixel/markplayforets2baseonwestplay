@@ -24,6 +24,20 @@ export function orderedApps(saved: readonly AppId[] | undefined): AppId[] {
   return result
 }
 
+/** Apps that cannot be removed from the Home screen so the user can always reach Settings. */
+export function canHideApp(app: AppId): boolean {
+  return app !== 'settings'
+}
+
+/** Visible Home grid apps in user order, omitting any apps the user chose to hide. */
+export function visibleApps(
+  saved: readonly AppId[] | undefined,
+  hidden: readonly AppId[] | undefined,
+): AppId[] {
+  const hiddenSet = new Set<AppId>((hidden ?? []).filter(canHideApp))
+  return orderedApps(saved).filter((id) => !hiddenSet.has(id))
+}
+
 /** Moves `from` app to `to` app's slot, shifting intermediate icons like iOS Home Screen. */
 export function moveApp(order: readonly AppId[], from: AppId, to: AppId): AppId[] {
   if (from === to) return [...order]

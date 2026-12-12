@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RELEASED_APP_IDS } from '../state/apps'
-import { moveApp, orderedApps } from './order'
+import { canHideApp, moveApp, orderedApps, visibleApps } from './order'
 
 describe('Home app icon ordering', () => {
   it('preserves saved order and appends any missing released apps', () => {
@@ -15,5 +15,14 @@ describe('Home app icon ordering', () => {
     const base = ['maps', 'job', 'vehicle', 'twitch'] as const
     expect(moveApp(base, 'twitch', 'maps')).toEqual(['twitch', 'maps', 'job', 'vehicle'])
     expect(moveApp(base, 'maps', 'vehicle')).toEqual(['job', 'vehicle', 'maps', 'twitch'])
+  })
+
+  it('hides chosen apps from Home while always protecting Settings', () => {
+    expect(canHideApp('settings')).toBe(false)
+    expect(canHideApp('safari')).toBe(true)
+    const shown = visibleApps(undefined, ['safari', 'youtube', 'settings'])
+    expect(shown).not.toContain('safari')
+    expect(shown).not.toContain('youtube')
+    expect(shown).toContain('settings')
   })
 })

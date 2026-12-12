@@ -4,6 +4,8 @@ import {
   customWallpaper,
   DEFAULT_WALLPAPER_ID,
   findWallpaper,
+  isAnimatedImageWallpaper,
+  isVideoWallpaper,
   pickVariant,
   type Wallpaper,
 } from './wallpapers'
@@ -56,5 +58,14 @@ describe('the player’s wallpapers', () => {
     const src = 'https://westplay.customize/wallpapers/Night.png'
     expect(pickVariant(custom, 'light')).toEqual({ appearance: 'light', src })
     expect(pickVariant(custom, 'dark')).toEqual({ appearance: 'dark', src })
+  })
+
+  it('recognizes video and animated image wallpapers so they stay live', () => {
+    expect(isVideoWallpaper('https://westplay.customize/wallpapers/rain.mp4')).toBe(true)
+    expect(isVideoWallpaper('https://westplay.customize/wallpapers/night.WEBM?v=1')).toBe(true)
+    expect(isVideoWallpaper('https://westplay.customize/wallpapers/silk.jpg')).toBe(false)
+    expect(isAnimatedImageWallpaper('https://westplay.customize/wallpapers/neon.gif')).toBe(true)
+    expect(isAnimatedImageWallpaper('https://westplay.customize/wallpapers/loop.webp')).toBe(true)
+    expect(isAnimatedImageWallpaper('https://westplay.customize/wallpapers/silk.png')).toBe(false)
   })
 })

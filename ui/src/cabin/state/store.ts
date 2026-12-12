@@ -117,6 +117,8 @@ interface CabinState {
   equalizerCustom: boolean
   /** Custom Home screen icon order (empty: default `RELEASED_APP_IDS` order). */
   appOrder: AppId[]
+  /** Apps hidden from the Home screen (`settings` can never be hidden). */
+  hiddenApps: AppId[]
   /** Displayed job currency (`auto` follows game profile `g_currency`, or manual EUR/JPY/TWD/USD/...). */
   currency: CurrencySetting
   /** The screen's brightness (Settings › Appearance): the slider's place, 0 to 1, full at 1. The host scales the
@@ -150,6 +152,9 @@ interface CabinState {
   setBrightness(level: number): void
   setAppOrder(order: AppId[]): void
   resetAppOrder(): void
+  hideApp(app: AppId): void
+  showApp(app: AppId): void
+  resetHiddenApps(): void
   setCurrency(currency: CurrencySetting): void
   setOemMode(mode: OemMode): void
   /** The player's choice, in Settings: applied, and kept with WestPlay's settings. */
@@ -174,6 +179,7 @@ type Persisted = Pick<
   | 'reduceTransparency'
   | 'brightness'
   | 'appOrder'
+  | 'hiddenApps'
   | 'currency'
 >
 
@@ -205,6 +211,7 @@ export const useCabin = create<CabinState>()(
       equalizerCustom: false,
       brightness: 1,
       appOrder: [],
+      hiddenApps: [],
       currency: 'auto',
       power: INITIAL_POWER,
       navigate: (action) => set((state) => ({ navigation: navigate(state.navigation, action) })),
@@ -248,6 +255,13 @@ export const useCabin = create<CabinState>()(
       setBrightness: (level) => set({ brightness: Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 1 }),
       setAppOrder: (appOrder) => set({ appOrder: appOrder.filter(isReleasedApp) }),
       resetAppOrder: () => set({ appOrder: [] }),
+      hideApp: (app) =>
+        set((state) => {
+          if (app === 'settings' || !isReleasedApp(app) || state.hiddenApps.includes(app)) return state
+          return { hiddenApps: [...state.hiddenApps, app] }
+        }),
+      showApp: (app) => set((state) => ({ hiddenApps: state.hiddenApps.filter((id) => id !== app) })),
+      resetHiddenApps: () => set({ hiddenApps: [] }),
       setCurrency: (currency) => set({ currency }),
       setOemMode: (oemMode) => set({ oemMode }),
       chooseOemMode: (oemMode) => {
@@ -293,6 +307,7 @@ export const useCabin = create<CabinState>()(
         reduceTransparency: state.reduceTransparency,
         brightness: state.brightness,
         appOrder: state.appOrder,
+        hiddenApps: state.hiddenApps,
         currency: state.currency,
       }),
       // Stored data comes from an earlier version of WestPlay (or was edited): keep only what is valid.
@@ -336,6 +351,9 @@ function sanitize(stored: Partial<Persisted> | undefined): Partial<Persisted> {
   }
   if (Array.isArray(stored.appOrder)) {
     result.appOrder = stored.appOrder.filter(isReleasedApp)
+  }
+  if (Array.isArray(stored.hiddenApps)) {
+    result.hiddenApps = stored.hiddenApps.filter((id): id is AppId => isReleasedApp(id) && id !== 'settings')
   }
   if (isCurrencySetting(stored.currency)) {
     result.currency = stored.currency

@@ -3,7 +3,8 @@ import { Button, Note, Tick } from '../room/parts'
 import { banner, explain, useGameRunning, useWords } from '../room/room'
 import { useScreen } from '../room/screen'
 import { type InstallReport, installIntoGame, type SetupState } from '../setup'
-import { installUpdate, noteLines, type Offer, onUpdateProgress, type Progress } from '../update'
+import { appVersion } from '../bridge'
+import { installUpdate, noteSections, type Offer, onUpdateProgress, type Progress, versionHeading } from '../update'
 import type { CompanionWords } from './words'
 
 /**
@@ -20,7 +21,11 @@ export function UpdateSheet({ cw, offer, close }: { cw: CompanionWords; offer: O
   const [working, setWorking] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const lines = noteLines(offer.notes)
+  const [currentVersion, setCurrentVersion] = useState('')
+  useEffect(() => {
+    void appVersion().then(setCurrentVersion, () => {})
+  }, [])
+  const sections = noteSections(offer.notes, words.locale, currentVersion || undefined)
   const downloaded = progress?.total ? progress.done >= progress.total : false
 
   useEffect(() => (working ? onUpdateProgress(setProgress) : undefined), [working])
@@ -65,14 +70,21 @@ export function UpdateSheet({ cw, offer, close }: { cw: CompanionWords; offer: O
             </li>
           </ol>
         ) : (
-          lines.length > 0 && (
+          sections.length > 0 && (
             <div className="cp-sheet-notes">
               <b>{w.whatsNew}</b>
-              <ul>
-                {lines.map((line, at) => (
-                  <li key={at}>{line}</li>
-                ))}
-              </ul>
+              {sections.map((section, idx) => (
+                <div key={section.version ?? idx} className="cp-sheet-version-block">
+                  {section.version && (
+                    <div className="cp-sheet-version-label">{versionHeading(section.version, words.locale)}</div>
+                  )}
+                  <ul>
+                    {section.items.map((line, at) => (
+                      <li key={at}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           )
         )}

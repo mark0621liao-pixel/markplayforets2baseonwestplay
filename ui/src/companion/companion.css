@@ -659,6 +659,26 @@ button {
   margin-top: 2px;
 }
 
+.cp-sheet-notes {
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.cp-sheet-version-block + .cp-sheet-version-block {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cp-sheet-version-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(125, 211, 252, 0.95);
+  margin: 4px 0 4px;
+  letter-spacing: 0.02em;
+}
+
 /* ---------- Customize ---------- */
 
 /* Wallpapers, two to a row, at the screen's own shape; the chosen one ringed in blue, as iOS does. */
@@ -689,7 +709,8 @@ button {
   cursor: pointer;
 }
 
-.cz-wallpaper img {
+.cz-wallpaper img,
+.cz-wallpaper video {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
@@ -699,7 +720,8 @@ button {
   transition: box-shadow 200ms ease;
 }
 
-.cz-wallpaper[data-chosen] img {
+.cz-wallpaper[data-chosen] img,
+.cz-wallpaper[data-chosen] video {
   box-shadow:
     0 0 0 2px rgb(28 28 31),
     0 0 0 4px var(--blue);

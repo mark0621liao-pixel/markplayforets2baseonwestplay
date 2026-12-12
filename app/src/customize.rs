@@ -26,8 +26,8 @@ impl Customize {
     }
 }
 
-/// The image kinds a wallpaper can be, for the picker.
-const WALLPAPER_TYPES: [&str; 7] = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "svg"];
+/// The image or video kinds a wallpaper can be, for the picker.
+const WALLPAPER_TYPES: [&str; 9] = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "svg", "mp4", "webm"];
 
 /// The player's wallpapers and icon sets.
 #[tauri::command]

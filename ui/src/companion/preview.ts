@@ -91,7 +91,7 @@ let settings: Settings = {
 // The player's own, made up from WestPlay's files (the preview's address: `FILES_BASE` is `/` here).
 const custom: Customizations = query.has('custom')
   ? {
-      wallpapers: [{ id: 'custom:Logo', name: 'Logo', dark: 'westplay.png', light: 'westplay.png' }],
+      wallpapers: [{ id: 'custom:Logo', name: 'Logo', dark: 'markplay.png', light: 'markplay.png' }],
       iconSets: [
         {
           name: 'Sample icons',
@@ -427,7 +427,7 @@ export function answer(command: string, args?: Record<string, unknown>): Promise
       // The picker closes, then the files take a while.
       setTimeout(() => emit('customize-adding', null), 400)
       const name = `Sample ${custom.wallpapers.length + 1}`
-      custom.wallpapers.push({ id: `custom:${name}`, name, dark: 'westplay.png', light: 'westplay.png' })
+      custom.wallpapers.push({ id: `custom:${name}`, name, dark: 'markplay.png', light: 'markplay.png' })
       return later<Added>({ added: [name], problems: [{ file: 'notes.txt', reason: 'notAnImage' }] }, 2400)
     }
     case 'add_icon_set': {

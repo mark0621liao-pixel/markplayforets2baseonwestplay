@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BUILT_IN_WALLPAPERS, customWallpaper, type Wallpaper } from '../../cabin/wallpapers'
+import { BUILT_IN_WALLPAPERS, customWallpaper, isVideoWallpaper, type Wallpaper } from '../../cabin/wallpapers'
 import type { IconSet, IconStyle } from '../../shared/customize'
 import { type AppIconRole, appIcon } from '../../shared/icons'
 import {
@@ -138,7 +138,12 @@ export function Customize({ cw, settings, custom, refreshCustom }: PageProps) {
         />
       </Group>
       {report?.section === 'wallpapers' && <AddReport report={report.added} cw={cw} />}
-      <p className="cz-note ob-in">{w.wallpapersNote}</p>
+      <p className="cz-note ob-in">
+        {w.wallpapersNote}{' '}
+        {words.locale.toLowerCase().startsWith('zh')
+          ? '建議比例 16:9（如 1920×1080 或 1280×720），支援 JPG / PNG / GIF / WebP 圖片與 MP4 / WebM 動態影片桌布（上限 50 MB）。'
+          : 'Recommended aspect ratio: 16:9 (e.g. 1920×1080 or 1280×720). Supports images (JPG / PNG / GIF / WebP) and live MP4 / WebM video wallpapers (up to 50 MB).'}
+      </p>
       <Group title={w.icons} place={5}>
         <IconSetRow
           name={w.westplay}
@@ -216,7 +221,11 @@ function WallpaperTile({
   return (
     <div className="cz-wallpaper" data-chosen={chosen || undefined}>
       <button type="button" className="cz-wallpaper-choose" aria-pressed={chosen} onClick={choose}>
-        <img src={src} alt="" loading="lazy" />
+        {src && isVideoWallpaper(src) ? (
+          <video src={src} muted loop autoPlay playsInline preload="metadata" disablePictureInPicture />
+        ) : (
+          <img src={src} alt="" loading="lazy" />
+        )}
         <span className="cz-wallpaper-name">{wallpaper.name}</span>
         {pair && <span className="cz-wallpaper-pair">{cw.customize.pair}</span>}
       </button>

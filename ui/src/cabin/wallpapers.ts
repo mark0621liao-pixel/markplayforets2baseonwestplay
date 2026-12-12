@@ -61,13 +61,25 @@ export function allWallpaperSources(wallpapers: Wallpaper[]): string[] {
   return wallpapers.flatMap((wallpaper) => Object.values(wallpaper.variants))
 }
 
+/** Whether a wallpaper URL points to a looping video file (MP4 / WebM). */
+export function isVideoWallpaper(src: string): boolean {
+  return /\.(mp4|webm)(?:$|[?#])/i.test(src)
+}
+
+/** Whether a wallpaper URL may be animated (GIF / WebP) and should skip static canvas flattening. */
+export function isAnimatedImageWallpaper(src: string): boolean {
+  return /\.(gif|webp)(?:$|[?#])/i.test(src)
+}
+
 /**
- * Draws a wallpaper once into a bitmap of exactly `width` x `height` (cover-cropped, high-quality
- * downscale) and returns an object URL for it. Screens then only ever show these prepared bitmaps:
- * huge photos and filter-heavy SVGs would otherwise make crossfades (and the glass blur on top of them)
- * stutter, because the GPU would scale or re-render the full source every frame.
+ * Draws a static wallpaper once into a bitmap of exactly `width` x `height` (cover-cropped, high-quality
+ * downscale) and returns an object URL for it. Videos and potentially animated images (GIF / WebP) are
+ * returned as-is so their animation plays smoothly instead of freezing on frame 1.
  */
 export async function prepareWallpaper(src: string, width: number, height: number): Promise<string> {
+  if (isVideoWallpaper(src) || isAnimatedImageWallpaper(src)) {
+    return src
+  }
   const image = new Image()
   image.src = src
   await image.decode()

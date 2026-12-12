@@ -3,7 +3,7 @@ import { NoteGlyph, PauseGlyph, PlayGlyph } from '../music/glyphs'
 import { useNowPlayingTrack } from '../../dashboard/useNowPlaying'
 import { smoothThrough } from './curve'
 import { useWallpapers } from '../../state/looks'
-import { pickVariant, prepareWallpaper } from '../../wallpapers'
+import { isVideoWallpaper, pickVariant, prepareWallpaper } from '../../wallpapers'
 import { type Appearance, resolveAppearance } from '../../state/appearance'
 import { useAppIcon, useLook, useScreenProfile } from '../../state/hooks'
 import { engineName, SEARCH_ENGINES } from '../safari/address'
@@ -472,9 +472,16 @@ function WallpaperPage() {
   const setWallpaper = useCabin((state) => state.setWallpaper)
   const wallpapers = useWallpapers()
   const { appearance } = useLook()
+  const isZh = text.locale.toLowerCase().startsWith('zh')
   return (
     <Page title={text.settings.wallpaper}>
-      <Group>
+      <Group
+        footer={
+          isZh
+            ? '建議比例 16:9（如 1920×1080 或 1280×720），支援靜態圖片與 MP4／WebM／GIF 動態桌布（全螢幕或暫停時會自動暫停以節省效能）。'
+            : 'Recommended aspect ratio: 16:9 (e.g. 1920×1080 or 1280×720). Supports images and MP4 / WebM / GIF live wallpapers (auto-pauses when covered or paused).'
+        }
+      >
         <div className="wallpaper-choices">
           {wallpapers.map((wallpaper) => (
             <button
@@ -498,8 +505,10 @@ function WallpaperPage() {
 const thumbnails = new Map<string, Promise<string>>()
 
 function WallpaperThumbnail({ src }: { src: string }) {
+  const video = isVideoWallpaper(src)
   const [thumbnail, setThumbnail] = useState<string | null>(null)
   useEffect(() => {
+    if (video) return
     let current = true
     let made = thumbnails.get(src)
     if (!made) {
@@ -510,7 +519,10 @@ function WallpaperThumbnail({ src }: { src: string }) {
     return () => {
       current = false
     }
-  }, [src])
+  }, [src, video])
+  if (video) {
+    return <video src={src} muted loop autoPlay playsInline preload="metadata" disablePictureInPicture />
+  }
   return thumbnail ? <img src={thumbnail} alt="" /> : <span className="wallpaper-thumbnail-empty" />
 }
 

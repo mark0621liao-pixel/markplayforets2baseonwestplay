@@ -35,16 +35,70 @@ fn serve_folder<R: Runtime>(
 ) {
     let maps = context.app_handle().path().app_local_data_dir().map(|dir| dir.join(folder));
     let path = request.uri().path().to_owned();
+    let range = request
+        .headers()
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
     std::thread::spawn(move || {
         let response = match maps.ok().and_then(|maps| file_in(&maps, &path)) {
             Some(file) => match std::fs::read(&file) {
-                Ok(bytes) => respond(StatusCode::OK, content_type(&file), bytes),
+                Ok(bytes) => respond_range(content_type(&file), bytes, range.as_deref()),
                 Err(_) => respond(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
             },
             None => respond(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
         };
         responder.respond(response);
     });
+}
+
+fn respond_range(content_type: &str, bytes: Vec<u8>, range: Option<&str>) -> Response<Vec<u8>> {
+    let total = bytes.len();
+    if let Some((start, end)) = range.and_then(|value| parse_byte_range(value, total)) {
+        let slice = bytes[start..=end].to_vec();
+        return Response::builder()
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::CONTENT_TYPE, content_type)
+            .header(header::ACCEPT_RANGES, "bytes")
+            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))
+            .header(header::CONTENT_LENGTH, slice.len())
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::CACHE_CONTROL, "no-cache")
+            .body(slice)
+            .unwrap_or_default();
+    }
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, total)
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::CACHE_CONTROL, "no-cache")
+        .body(bytes)
+        .unwrap_or_default()
+}
+
+fn parse_byte_range(header: &str, total: usize) -> Option<(usize, usize)> {
+    if total == 0 {
+        return None;
+    }
+    let spec = header.strip_prefix("bytes=")?.split(',').next()?.trim();
+    let (from, to) = spec.split_once('-')?;
+    let start = if from.is_empty() {
+        let suffix: usize = to.parse().ok()?;
+        total.saturating_sub(suffix)
+    } else {
+        from.parse::<usize>().ok()?
+    };
+    if start >= total {
+        return None;
+    }
+    let end = if to.is_empty() || from.is_empty() {
+        total - 1
+    } else {
+        to.parse::<usize>().ok()?.min(total - 1)
+    };
+    (start <= end).then_some((start, end))
 }
 
 fn respond(status: StatusCode, content_type: &str, body: Vec<u8>) -> Response<Vec<u8>> {
@@ -96,6 +150,8 @@ fn content_type(file: &Path) -> &'static str {
         Some("gif") => "image/gif",
         Some("bmp") => "image/bmp",
         Some("svg") => "image/svg+xml",
+        Some("mp4") => "video/mp4",
+        Some("webm") => "video/webm",
         _ => "application/octet-stream",
     }
 }

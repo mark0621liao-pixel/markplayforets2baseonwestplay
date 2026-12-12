@@ -4,7 +4,7 @@ import { call, on } from './bridge'
 /** An update to WestPlay, found on its releases. Mirrors the app's `update::Offer`. */
 export interface Offer {
   version: string
-  /** What's new: the changelog's notes for it (Markdown, a list). */
+  /** What's new: the changelog's notes for it (Markdown, optionally multi-version & multi-language). */
   notes: string
   /** When it was released, `YYYY-MM-DD`. */
   date: string | null
@@ -14,6 +14,12 @@ export interface Offer {
 export interface Progress {
   done: number
   total: number | null
+}
+
+/** One release's localized bullet list (version is `null` for plain single-version notes without `## X.Y.Z`). */
+export interface NoteSection {
+  version: string | null
+  items: string[]
 }
 
 /** The update found, if one is: as the app had it when asked, then looked for at once (the companion opening:
@@ -49,12 +55,63 @@ export function onUpdateProgress(handler: (progress: Progress) => void): () => v
   return on<Progress>('update-progress', handler)
 }
 
-/** The notes' lines: the changelog's list items, without their Markdown, each whole (the changelog wraps an
- * item onto indented lines after its first). */
-export function noteLines(notes: string): string[] {
+/** Compares two dotted numeric versions (`"2.4.7"` > `"2.4.3"` → positive). */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const pb = b.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const len = Math.max(pa.length, pb.length)
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (diff !== 0) return diff
+  }
+  return 0
+}
+
+/** Normalizes a locale tag (`zh_TW`, `zh-Hant-TW`, `ja-JP`) to canonical lowercase hyphenated form. */
+function normalizeLocale(tag: string): string {
+  return tag.trim().toLowerCase().replace(/_/g, '-')
+}
+
+/** Picks the best matching `### [lang]` section for `locale`, or returns the whole block if unlocalized. */
+function pickLocalizedBlock(block: string, locale?: string): string {
+  const sections: { tag: string; lines: string[] }[] = []
+  let current: { tag: string; lines: string[] } | null = null
+  for (const raw of block.split(/\r?\n/)) {
+    const match = raw.trim().match(/^###\s+\[([A-Za-z0-9_-]+)\]/)
+    if (match) {
+      current = { tag: normalizeLocale(match[1]), lines: [] }
+      sections.push(current)
+    } else if (current) {
+      current.lines.push(raw)
+    }
+  }
+  if (sections.length === 0) return block
+
+  const wanted = normalizeLocale(locale ?? 'en')
+  const candidates: string[] = [wanted]
+  if (wanted.startsWith('zh-hant') || wanted.includes('-tw') || wanted.includes('-hk') || wanted.includes('-mo')) {
+    candidates.push('zh-tw', 'zh-hant', 'zh')
+  } else if (wanted.startsWith('zh-hans') || wanted.includes('-cn') || wanted.includes('-sg')) {
+    candidates.push('zh-cn', 'zh-hans', 'zh')
+  }
+  const base = wanted.split('-')[0]
+  if (base) candidates.push(base)
+  candidates.push('en')
+
+  for (const candidate of candidates) {
+    const exact = sections.find((s) => s.tag === candidate)
+    if (exact) return exact.lines.join('\n')
+    const prefix = sections.find((s) => s.tag.startsWith(`${candidate}-`))
+    if (prefix) return prefix.lines.join('\n')
+  }
+  return sections[0].lines.join('\n')
+}
+
+/** Extracts cleaned list items from a Markdown block (joins wrapped indented continuation lines). */
+function extractListItems(markdown: string): string[] {
   const items: string[] = []
   let inItem = false
-  for (const raw of notes.split('\n')) {
+  for (const raw of markdown.split('\n')) {
     const line = raw.trim()
     if (line.startsWith('- ') || line.startsWith('* ')) {
       items.push(line.slice(2))
@@ -66,4 +123,63 @@ export function noteLines(notes: string): string[] {
     }
   }
   return items.map((item) => item.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`(.+?)`/g, '$1'))
+}
+
+/**
+ * Splits multi-version changelog notes (`## 2.4.7 ...`, `## 2.4.6 ...`) into per-version localized sections.
+ * When `currentVersion` is supplied, only versions strictly newer than `currentVersion` are returned
+ * (so jumping from 2.4.3 to 2.4.7 shows 2.4.7, 2.4.6, 2.4.5, and 2.4.4, each clearly labeled).
+ */
+export function noteSections(notes: string, locale?: string, currentVersion?: string): NoteSection[] {
+  if (!notes.trim()) return []
+  const versioned: { version: string; lines: string[] }[] = []
+  let current: { version: string; lines: string[] } | null = null
+  for (const raw of notes.split(/\r?\n/)) {
+    const match = raw.trim().match(/^##\s+v?(\d+\.\d+(?:\.\d+)*)\b/)
+    if (match) {
+      current = { version: match[1], lines: [] }
+      versioned.push(current)
+    } else if (current) {
+      current.lines.push(raw)
+    }
+  }
+
+  if (versioned.length === 0) {
+    const items = extractListItems(pickLocalizedBlock(notes, locale))
+    return items.length > 0 ? [{ version: null, items }] : []
+  }
+
+  const filtered = currentVersion
+    ? versioned.filter((entry) => compareVersions(entry.version, currentVersion) > 0)
+    : versioned
+  const chosen = filtered.length > 0 ? filtered : versioned.slice(0, 1)
+
+  const out: NoteSection[] = []
+  for (const entry of chosen) {
+    const items = extractListItems(pickLocalizedBlock(entry.lines.join('\n'), locale))
+    if (items.length > 0) {
+      out.push({ version: entry.version, items })
+    }
+  }
+  return out
+}
+
+/** The notes' lines: the changelog's list items, without their Markdown, each whole. */
+export function noteLines(notes: string, locale?: string, currentVersion?: string): string[] {
+  return noteSections(notes, locale, currentVersion).flatMap((section) => section.items)
+}
+
+/** Localized version header shown above each release block in multi-version update notes. */
+export function versionHeading(version: string, locale?: string): string {
+  const tag = normalizeLocale(locale ?? 'en')
+  if (tag.startsWith('zh-hant') || tag.includes('-tw') || tag.includes('-hk')) {
+    return `v${version} 更新內容`
+  }
+  if (tag.startsWith('zh')) {
+    return `v${version} 更新内容`
+  }
+  if (tag.startsWith('ja')) {
+    return `v${version} の更新内容`
+  }
+  return `v${version}`
 }

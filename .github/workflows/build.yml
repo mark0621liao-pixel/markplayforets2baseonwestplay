@@ -83,8 +83,10 @@ jobs:
           $sig = $null
           $pubDate = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 
-          # Extract this version's changelog section from CHANGELOG.md for GitHub Release & updater notes
+          # Extract this version's changelog section (for GitHub Release page) AND all MarkPlay
+          # releases above 2.4.1 (for latest.json so cross-version updates show every release in between).
           $releaseNotes = "- MarkPlay $version ($shortSha)"
+          $updaterNotes = $releaseNotes
           if (Test-Path 'CHANGELOG.md') {
             $cl = Get-Content -Raw 'CHANGELOG.md'
             $escapedVer = [regex]::Escape($version)
@@ -92,6 +94,12 @@ jobs:
               $extracted = $Matches[1].Trim()
               if ($extracted) {
                 $releaseNotes = $extracted
+              }
+            }
+            if ($cl -match "(?ms)(^##\s+$escapedVer.*?)(?=^##\s+2\.4\.1\b|\z)") {
+              $multi = $Matches[1].Trim()
+              if ($multi) {
+                $updaterNotes = $multi
               }
             }
           }
@@ -129,7 +137,7 @@ jobs:
 
             $manifest = [ordered]@{
               version   = $version
-              notes     = $releaseNotes
+              notes     = $updaterNotes
               pub_date  = $pubDate
               platforms = [ordered]@{
                 'windows-x86_64' = [ordered]@{

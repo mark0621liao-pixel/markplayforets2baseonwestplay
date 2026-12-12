@@ -6,7 +6,7 @@ import { go, useCabin } from '../state/store'
 import { useText } from '../state/text'
 import { textScale } from '../state/textSize'
 import { DRAG_FROM, releaseSpeed } from '../shell/dragScroll'
-import { moveApp, orderedApps } from './order'
+import { canHideApp, moveApp, orderedApps, visibleApps } from './order'
 import { CELL, COMPACT_CELL, EDGE_GIVE, LABEL_LINES, pagesOf, pageSize, rowLayout, settlePage } from './pages'
 import './home.css'
 
@@ -28,11 +28,16 @@ export function Home() {
   const track = useRef<HTMLDivElement>(null)
 
   const savedOrder = useCabin((state) => state.appOrder)
+  const hiddenApps = useCabin((state) => state.hiddenApps)
   const setAppOrder = useCabin((state) => state.setAppOrder)
   const resetAppOrder = useCabin((state) => state.resetAppOrder)
-  const appIds = useMemo(() => orderedApps(savedOrder), [savedOrder])
+  const hideApp = useCabin((state) => state.hideApp)
+  const showApp = useCabin((state) => state.showApp)
+  const resetHiddenApps = useCabin((state) => state.resetHiddenApps)
+  const appIds = useMemo(() => visibleApps(savedOrder, hiddenApps), [savedOrder, hiddenApps])
 
   const [editing, setEditing] = useState(false)
+  const [hiddenDrawerOpen, setHiddenDrawerOpen] = useState(false)
   const [picked, setPicked] = useState<AppId | null>(null)
   const [draggingIcon, setDraggingIcon] = useState<{
     app: AppId
@@ -145,6 +150,7 @@ export function Home() {
   const exitEdit = () => {
     clearTimers()
     setEditing(false)
+    setHiddenDrawerOpen(false)
     setPicked(null)
     setDraggingIcon(null)
   }
@@ -176,6 +182,7 @@ export function Home() {
 
   const handleIconPointerDown = (app: AppId, event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return
+    if ((event.target as HTMLElement | null)?.closest('.app-hide-badge')) return
     if (editing) {
       // In edit mode: start tracking either a tap-to-swap or a drag-to-reorder.
       event.stopPropagation()
@@ -332,7 +339,7 @@ export function Home() {
     press.current = null
     if (!pressed.dragging) {
       // Tapping empty space in edit mode exits edit mode cleanly.
-      if (editing && !(event.target as HTMLElement | null)?.closest('.app, .home-edit-bar, .home-dots')) {
+      if (editing && !(event.target as HTMLElement | null)?.closest('.app, .home-edit-bar, .home-hidden-tray, .home-dots')) {
         exitEdit()
       }
       return
@@ -357,21 +364,68 @@ export function Home() {
     <section ref={homeRef} className={`screen home${editing ? ' editing' : ''}`} aria-label="Home">
       {editing && (
         <div className="home-edit-bar">
-          {savedOrder.length > 0 && (
+          {hiddenApps.length > 0 && (
+            <button
+              type="button"
+              className={`glass clear no-lens home-edit-btn secondary${hiddenDrawerOpen ? ' active' : ''}`}
+              onClick={() => setHiddenDrawerOpen((open) => !open)}
+            >
+              {text.locale.toLowerCase().startsWith('zh')
+                ? `+ 已隱藏 (${hiddenApps.length})`
+                : `+ Hidden (${hiddenApps.length})`}
+            </button>
+          )}
+          {(savedOrder.length > 0 || hiddenApps.length > 0) && (
             <button
               type="button"
               className="glass clear no-lens home-edit-btn secondary"
               onClick={() => {
                 resetAppOrder()
+                resetHiddenApps()
+                setHiddenDrawerOpen(false)
                 setPicked(null)
               }}
             >
-              {text.settings.resetEqualizer.includes('重設') ? '重設順序' : 'Reset'}
+              {text.locale.toLowerCase().startsWith('zh') ? '重設桌面' : 'Reset'}
             </button>
           )}
           <button type="button" className="glass clear no-lens home-edit-btn done" onClick={exitEdit}>
             {text.safari.done}
           </button>
+        </div>
+      )}
+
+      {editing && hiddenDrawerOpen && hiddenApps.length > 0 && (
+        <div className="home-hidden-tray" role="region" aria-label={text.locale.toLowerCase().startsWith('zh') ? '已隱藏的 App' : 'Hidden Apps'}>
+          <div className="home-hidden-head">
+            <span>
+              {text.locale.toLowerCase().startsWith('zh')
+                ? '點選圖示加回主畫面'
+                : 'Tap an app to add it back to Home'}
+            </span>
+            <button
+              type="button"
+              className="home-hidden-restore-all"
+              onClick={() => {
+                resetHiddenApps()
+                setHiddenDrawerOpen(false)
+              }}
+            >
+              {text.locale.toLowerCase().startsWith('zh') ? '全部還原' : 'Restore All'}
+            </button>
+          </div>
+          <div className="home-hidden-list">
+            {hiddenApps.map((id) => (
+              <HiddenAppChip
+                key={id}
+                app={id}
+                onRestore={() => {
+                  showApp(id)
+                  if (hiddenApps.length <= 1) setHiddenDrawerOpen(false)
+                }}
+              />
+            ))}
+          </div>
         </div>
       )}
 
@@ -405,6 +459,10 @@ export function Home() {
                   picked={picked === id}
                   ghost={draggingIcon?.app === id}
                   onPointerDown={(e) => handleIconPointerDown(id, e)}
+                  onHide={canHideApp(id) ? () => {
+                    hideApp(id)
+                    if (picked === id) setPicked(null)
+                  } : undefined}
                   onOpen={() => {
                     if (editing || suppressClick.current) return
                     go({ type: 'openApp', app: id }, 'home')
@@ -443,6 +501,7 @@ function HomeApp({
   picked,
   ghost,
   onPointerDown,
+  onHide,
   onOpen,
 }: {
   app: AppId
@@ -451,6 +510,7 @@ function HomeApp({
   picked: boolean
   ghost: boolean
   onPointerDown(event: ReactPointerEvent<HTMLButtonElement>): void
+  onHide?: () => void
   onOpen(): void
 }) {
   const launch = useLaunchStyle(app, { kind: 'icon', origin: 'home' })
@@ -465,8 +525,45 @@ function HomeApp({
       onPointerDown={onPointerDown}
       onClick={onOpen}
     >
-      <img src={icon} alt="" style={launch} draggable={false} />
+      <span className="app-icon-wrap">
+        <img src={icon} alt="" style={launch} draggable={false} />
+        {editing && onHide && (
+          <span
+            role="button"
+            tabIndex={0}
+            className="app-hide-badge"
+            aria-label={text.locale.toLowerCase().startsWith('zh') ? `隱藏 ${text.apps[app]}` : `Hide ${text.apps[app]}`}
+            onPointerDown={(e) => {
+              e.stopPropagation()
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onHide()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                e.stopPropagation()
+                onHide()
+              }
+            }}
+          >
+            −
+          </span>
+        )}
+      </span>
       <span className="label">{text.apps[app]}</span>
+    </button>
+  )
+}
+
+function HiddenAppChip({ app, onRestore }: { app: AppId; onRestore(): void }) {
+  const text = useText()
+  const icon = useAppIcon(APPS[app].icon)
+  return (
+    <button type="button" className="home-hidden-chip" onClick={onRestore}>
+      <img src={icon} alt="" draggable={false} />
+      <span>{text.apps[app]}</span>
     </button>
   )
 }

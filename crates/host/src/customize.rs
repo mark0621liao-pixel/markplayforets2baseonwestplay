@@ -46,8 +46,8 @@ pub const ICON_ROLES: [(&str, &str); 16] = [
     ("twitch", "twitch"),
 ];
 
-/// The kinds of image a wallpaper can be.
-const WALLPAPER_TYPES: [&str; 7] = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "svg"];
+/// The kinds of image or video a wallpaper can be.
+const WALLPAPER_TYPES: [&str; 9] = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "svg", "mp4", "webm"];
 /// The kinds of image an icon can be.
 const ICON_TYPES: [&str; 5] = ["png", "webp", "jpg", "jpeg", "svg"];
 /// The largest wallpaper taken: a photo straight from a camera fits.
@@ -474,12 +474,15 @@ fn check_image(name: &str, bytes: Vec<u8>, types: &[&str], max: u64) -> Result<V
     if bytes.len() as u64 > max {
         return Err("tooLarge");
     }
-    let image = if extension == "svg" {
-        std::str::from_utf8(&bytes).is_ok_and(|text| text.contains("<svg"))
-    } else {
-        image::load_from_memory(&bytes).is_ok()
+    let valid = match extension.as_str() {
+        "svg" => std::str::from_utf8(&bytes).is_ok_and(|text| text.contains("<svg")),
+        // ISO BMFF (MP4): box size + `ftyp` header at bytes 4..8.
+        "mp4" => bytes.len() >= 12 && &bytes[4..8] == b"ftyp",
+        // EBML / Matroska (WebM): magic header `1A 45 DF A3`.
+        "webm" => bytes.len() >= 4 && &bytes[0..4] == b"\x1A\x45\xDF\xA3",
+        _ => image::load_from_memory(&bytes).is_ok(),
     };
-    if image { Ok(bytes) } else { Err("notAnImage") }
+    if valid { Ok(bytes) } else { Err("notAnImage") }
 }
 
 /// A file's name as the player knows it.
@@ -789,5 +792,16 @@ mod tests {
         assert_eq!(plain_name("My: Set?"), "My_ Set_");
         assert_eq!(plain_name("  .. "), "Icons");
         assert_eq!(plain_name("..\\up"), ".._up");
+    }
+
+    #[test]
+    fn wallpapers_accept_mp4_and_webm_videos_but_icons_do_not() {
+        let mp4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".to_vec();
+        let webm = b"\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01".to_vec();
+        assert!(check_image("loop.mp4", mp4.clone(), &WALLPAPER_TYPES, WALLPAPER_MAX).is_ok());
+        assert!(check_image("loop.webm", webm.clone(), &WALLPAPER_TYPES, WALLPAPER_MAX).is_ok());
+        assert_eq!(check_image("fake.mp4", b"not a video".to_vec(), &WALLPAPER_TYPES, WALLPAPER_MAX), Err("notAnImage"));
+        assert_eq!(check_image("maps.mp4", mp4, &ICON_TYPES, ICON_MAX), Err("notAnImage"));
+        assert_eq!(check_image("maps.webm", webm, &ICON_TYPES, ICON_MAX), Err("notAnImage"));
     }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { noteLines } from './update'
+import { compareVersions, noteLines, noteSections, versionHeading } from './update'
 
 // The app's line isn't there in a test (bridge.ts reads the page's address as it loads).
 vi.mock('./bridge', () => ({ call: vi.fn(), on: vi.fn() }))
@@ -36,5 +36,45 @@ describe('noteLines', () => {
   it('has nothing for notes without a list', () => {
     expect(noteLines('')).toEqual([])
     expect(noteLines('First release.')).toEqual([])
+  })
+})
+
+describe('localized & multi-version noteSections', () => {
+  const multi = [
+    '## 2.4.7 (2026-12-12)',
+    '### [zh-TW] 繁體中文',
+    '- 動態桌布支援 MP4。',
+    '### [en] English',
+    '- Live MP4 wallpapers.',
+    '',
+    '## 2.4.6 (2026-12-12)',
+    '### [zh-TW] 繁體中文',
+    '- 通用空間音效。',
+    '### [en] English',
+    '- Generic spatial audio.',
+    '',
+    '## 2.4.5 (2026-12-12)',
+    '### [zh-TW] 繁體中文',
+    '- 自動偵測幣別。',
+    '### [en] English',
+    '- Auto currency detection.',
+  ].join('\n')
+
+  it('filters strictly newer versions and localizes every intermediate release', () => {
+    expect(compareVersions('2.4.7', '2.4.5')).toBeGreaterThan(0)
+    expect(noteSections(multi, 'zh-Hant-TW', '2.4.5')).toEqual([
+      { version: '2.4.7', items: ['動態桌布支援 MP4。'] },
+      { version: '2.4.6', items: ['通用空間音效。'] },
+    ])
+    expect(noteSections(multi, 'en-US', '2.4.6')).toEqual([
+      { version: '2.4.7', items: ['Live MP4 wallpapers.'] },
+    ])
+  })
+
+  it('formats version headings cleanly per locale', () => {
+    expect(versionHeading('2.4.7', 'zh-TW')).toBe('v2.4.7 更新內容')
+    expect(versionHeading('2.4.7', 'zh-CN')).toBe('v2.4.7 更新内容')
+    expect(versionHeading('2.4.7', 'ja-JP')).toBe('v2.4.7 の更新内容')
+    expect(versionHeading('2.4.7', 'en-US')).toBe('v2.4.7')
   })
 })
