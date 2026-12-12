@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
+What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
 ## 2.4.10 (2026-12-12)
