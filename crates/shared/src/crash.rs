@@ -202,11 +202,11 @@ mod tests {
         let said = core::str::from_utf8(line.as_bytes()).unwrap();
         assert!(said.contains(" <- ") && said.contains(".exe+0x"), "{said}");
         assert!(!said.contains('\\'), "file names alone: {said}");
-        // A frame shared across both calls as the fault: only the ones after it are kept.
-        let target = found[1] as usize;
+        // An outer frame on the thread's call stack as the fault: only the frames past it are kept.
+        let target = found[found.len() - 2] as usize;
         let mut after = [core::ptr::null_mut(); CALLERS];
         let later = callers(target, &mut after);
-        assert!(later.len() < found.len());
+        assert!(later.len() < found.len(), "later={} found={}", later.len(), found.len());
     }
 
     #[test]
