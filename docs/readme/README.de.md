@@ -48,12 +48,19 @@
 - **Auftrags- &amp; Fahrzeugcomputer**: Routen-Fortschrittsbalken, Kraftstoff-Reichweitenprognose, WoT-Lieferübersicht, Verschleißanzeigen und automatische Währungserkennung direkt aus `def/economy_data.sii` (inkl. Map-Mods wie Project Japan).
 - **Ressourcenschonend &amp; max. 60 FPS**: Strikte **≤ 60 FPS**-Begrenzung für Karte und Aufnahme sowie automatisches Schließen inaktiver Hintergrund-WebView2-Player nach 3 Minuten zur RAM-Freigabe.
 - **3D-Kabinen-Raumklang**: Realistische Mehrwege-HRTF-Lautsprecherprofile für Serien-Lkw sowie ein symmetrisches 2-Wege-Standardprofil für Mod-Lkw (Fuso, Hino, ATS usw.).
-- **Streaming &amp; Medien**: Spotify (Musik, Podcasts &amp; Hörbücher), natives Twitch (Live-Chat &amp; AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, lokale Musik und Safari.
+- **Streaming &amp; Medien**: Spotify (Musik, Podcasts &amp; Hörbücher), natives Twitch (**automatische Auswahl aus 30 Stream-Sprachen** passend zur UI-Sprache, Live-Chat &amp; AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, lokale Musik und Safari.
+- **Live-Hintergründe, flexibler Startbildschirm &amp; manuelle Updates**: MP4-/WebM-Videos &amp; animierte GIF-/WebP-Hintergründe (16:9-Hinweis &amp; Auto-Pause), Apps sortieren/ausblenden/wiederherstellen, „Nach Updates suchen" in den Einstellungen und mehrsprachige Release-Notes.
+- **43 App-Sprachen** (synchronisiert mit ETS2 / ATS oder manuell unter **Setup › Sprache**):
+  > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
 ---
 
 ## Änderungsprotokoll
 
+- **v2.4.10 (2026-12-12)**: Automatische Erkennung aller 30 offiziellen Twitch-Stream-Sprachen passend zur App-Sprache (mit Fallback auf globale Streams).
+- **v2.4.9 (2026-12-12)**: Manuelle Update-Prüfung in den Einstellungen &amp; Über-Seite sowie deutlich schnellere CI-Builds.
+- **v2.4.8 (2026-12-12)**: Striktes Filtern neuer Versionen im Update-Dialog mit Englisch-Fallback; Umbenennung zu „Support WestPlay Creator".
+- **v2.4.7 (2026-12-12)**: Live-Hintergründe (MP4/WebM/GIF/WebP), Apps auf dem Startbildschirm ausblenden/wiederherstellen, kleinere Programmgröße und mehrsprachige Update-Hinweise.
 - **v2.4.6 (2026-12-12)**: Universeller 2-Wege-3D-Kabinenklang für Mod-Lkw (Fuso, ATS usw.), automatische RAM-Freigabe inaktiver WebView2-Player, striktes 60-FPS-Limit, 13-sprachige README-Auswahl.
 - **v2.4.5 (2026-12-12)**: Automatische Erkennung von Spiel-/Mod-Währung und Wechselkurs aus `def/economy_data.sii` und `config_local.cfg`.
 - **v2.4.4 (2026-12-12)**: Bereinigung für Public Release und Zusammenführung der signierten Auto-Updates ins Hauptrepository.

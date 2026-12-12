@@ -3,6 +3,19 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.10 (2026-12-12)
+### [zh-TW] 繁體中文
+- **Twitch 全球 30 語系自動匹配**：解除過去僅限 5 種語系且預設中文的限制，改為支援 Twitch 官方全部 30 種直播語言並自動跟隨使用者介面語系（繁／簡中看中文、日文看日文、德／法／土／俄／韓／西／葡等皆自動優先顯示在地頻道，找不到時自動回退全球熱門），確保每位玩家都能無痛收看自己喜歡的頻道。
+
+### [zh-CN] 简体中文
+- **Twitch 全球 30 语言自动匹配**：解除过去仅限 5 种语言与默认中文的限制，改为支持 Twitch 官方全部 30 种直播语言并自动跟随当前界面语言（找不到时自动回退全球热门），确保每位玩家都能直接观看自己喜欢的本地频道。
+
+### [ja] 日本語
+- **Twitch 全 30 言語の自動マッチング**：従来の 5 言語固定を撤廃し、Twitch 公式の全 30 配信言語に対応。現在の UI 言語に合わせて自動的に最適な地域のライブ配信を優先表示します。
+
+### [en] English
+- **Twitch Global 30-Language Auto-Matching**: lifted the 5-language / hardcoded-ZH cap to support all 30 official Twitch stream languages, automatically matching each user's active UI language (with graceful fallback to global streams) so every driver sees their own local channels out of the box.
+
 ## 2.4.9 (2026-12-12)
 ### [zh-TW] 繁體中文
 - **設定頁新增「檢查更新」**：可在伴生視窗「設定」頁（與「關於」頁）手動一鍵檢查最新版本，檢查中會顯示進度動畫，有新版本直接彈出更新視窗。

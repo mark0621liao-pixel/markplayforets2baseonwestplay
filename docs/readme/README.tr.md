@@ -48,12 +48,19 @@
 - **İş ve Araç Yol Bilgisayarı**: Rota ilerleme çubuğu, yakıt menzili tahmini, WoT teslimat özeti, hasar/gösterge takibi ve `def/economy_data.sii` üzerinden (Project Japan gibi modlar dahil) otomatik para birimi &amp; kur algılama.
 - **Hafif Performans ve 60 FPS Kilidi**: Harita çizimi ve yakalama **en fazla 60 FPS** ile sınırlıdır; 3 dakika boşta kalan arka plan WebView2 oynatıcıları RAM tasarrufu için otomatik kapatılır.
 - **3D Kabin İçi Uzamsal Ses**: Orijinal Avrupa tırları için özel HRTF profilleri ve mod tırlar (Fuso, Hino, ATS vb.) için simetrik 2 yollu genel ön sahne.
-- **Yayın ve Medya**: Spotify (müzik, Podcast &amp; Sesli Kitap), yerel Twitch (sohbet ve AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, yerel müzik ve Safari.
+- **Yayın ve Medya**: Spotify (müzik, Podcast &amp; Sesli Kitap), yerel Twitch (**arayüz dilinize göre 30 yayın dilini otomatik eşleştirme**, sohbet ve AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, yerel müzik ve Safari.
+- **Canlı Duvar Kağıtları, Esnek Ana Ekran ve Güncellemeler**: MP4/WebM video ve hareketli GIF/WebP duvar kağıtları (16:9 rehberi ve otomatik duraklatma), ana ekranda uygulama gizleme/geri getirme, Ayarlar'da manuel güncelleme kontrolü ve çok dilli sürüm notları.
+- **43 Uygulama İçi Dil** (ETS2 / ATS diliyle otomatik eşleşir veya **Kurulum › Dil** üzerinden seçilebilir):
+  > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
 ---
 
 ## Değişiklik Günlüğü
 
+- **v2.4.10 (2026-12-12)**: Arayüz dilinize göre tüm 30 resmi Twitch yayın dilini otomatik eşleştirme (küresel yayınlara otomatik yedekleme ile).
+- **v2.4.9 (2026-12-12)**: Kurulum ve Hakkında sayfalarına manuel güncelleme kontrolü eklendi; CI derleme süresi ciddi oranda hızlandırıldı.
+- **v2.4.8 (2026-12-12)**: Güncelleme notlarında yalnızca henüz kurulmamış yeni sürümleri gösterme ve İngilizce yedekleme; "Support WestPlay Creator" etiketi.
+- **v2.4.7 (2026-12-12)**: Canlı duvar kağıtları (MP4/WebM/GIF/WebP), ana ekranda uygulama gizleme/geri getirme, daha küçük boyut ve çok dilli güncelleme notları.
 - **v2.4.6 (2026-12-12)**: Mod tırlar (Fuso, ATS…) için genel 2 yollu 3D kabin sesi, boşta kalan WebView2'ler için otomatik RAM temizliği, 60 FPS sınırı ve 13 dilli README desteği.
 - **v2.4.5 (2026-12-12)**: `def/economy_data.sii` ve `config_local.cfg` üzerinden oyun/mod para birimi ve kurunun otomatik algılanması.
 - **v2.4.4 (2026-12-12)**: Genel depo temizliği ve imzalı otomatik güncellemelerin ana depoda birleştirilmesi.

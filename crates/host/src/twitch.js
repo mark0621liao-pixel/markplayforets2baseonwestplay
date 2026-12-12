@@ -431,32 +431,52 @@
         send({ answer: { id, streams, failed: false } })
         return
       }
-      const lang = typeof language === 'string' && /^(ZH|EN|JA|KO)$/.test(language) ? language : null
-      const options = lang
-        ? `{ sort: VIEWER_COUNT, languages: [${lang}] }`
-        : `{ sort: VIEWER_COUNT, recommendationsContext: { platform: "web" } }`
-      const data = await gql(
-        `query {
-          streams(first: 24, options: ${options}) {
-            edges {
-              node {
-                id
-                title
-                viewersCount
-                previewImageURL(width: 640, height: 360)
-                game { name }
-                broadcaster {
-                  login
-                  displayName
-                  profileImageURL(width: 70)
+      const TWITCH_LANGS = new Set([
+        'AR', 'BG', 'CS', 'DA', 'DE', 'EL', 'EN', 'ES', 'FI', 'FR', 'HI', 'HU', 'ID', 'IT',
+        'JA', 'KO', 'NL', 'NO', 'PL', 'PT', 'RO', 'RU', 'SK', 'SV', 'TH', 'TL', 'TR', 'UK', 'VI', 'ZH',
+      ])
+      const lang = typeof language === 'string' && TWITCH_LANGS.has(language) ? language : null
+      const queryLive = async (langCode) => {
+        const options = langCode
+          ? `{ sort: VIEWER_COUNT, languages: [${langCode}] }`
+          : `{ sort: VIEWER_COUNT, recommendationsContext: { platform: "web" } }`
+        const data = await gql(
+          `query {
+            streams(first: 24, options: ${options}) {
+              edges {
+                node {
+                  id
+                  title
+                  viewersCount
+                  previewImageURL(width: 640, height: 360)
+                  game { name }
+                  broadcaster {
+                    login
+                    displayName
+                    profileImageURL(width: 70)
+                  }
                 }
               }
             }
-          }
-        }`,
-      )
-      const edges = data?.streams?.edges ?? []
-      const streams = edges.map((edge) => mapNode(edge?.node?.broadcaster, edge?.node)).filter(Boolean)
+          }`,
+        )
+        const edges = data?.streams?.edges ?? []
+        return edges.map((edge) => mapNode(edge?.node?.broadcaster, edge?.node)).filter(Boolean)
+      }
+      let streams = []
+      if (lang) {
+        try {
+          streams = await queryLive(lang)
+        } catch {
+          streams = []
+        }
+        // Graceful fallback to global recommendations if a smaller language returns empty or errors.
+        if (streams.length === 0) {
+          streams = await queryLive(null)
+        }
+      } else {
+        streams = await queryLive(null)
+      }
       send({ answer: { id, streams, failed: false } })
     } catch {
       send({ answer: { id, streams: [], failed: true } })

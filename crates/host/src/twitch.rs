@@ -84,7 +84,11 @@ pub enum Feed {
 }
 
 const QUALITIES: &[&str] = &["auto", "chunked", "1080p60", "720p60", "480p30", "360p30"];
-const LANGUAGES: &[&str] = &["ALL", "ZH", "EN", "JA", "KO"];
+/// Official Twitch GraphQL `Language` enum values (plus `ALL` for unfiltered global streams).
+const LANGUAGES: &[&str] = &[
+    "ALL", "AR", "BG", "CS", "DA", "DE", "EL", "EN", "ES", "FI", "FR", "HI", "HU", "ID", "IT", "JA", "KO", "NL", "NO",
+    "PL", "PT", "RO", "RU", "SK", "SV", "TH", "TL", "TR", "UK", "VI", "ZH",
+];
 
 impl Command {
     fn is_sound(&self) -> bool {
@@ -534,6 +538,11 @@ mod tests {
         assert!(!Command::Quality { quality: "4k".into() }.is_sound());
         assert!(Command::Volume { percent: 80 }.is_sound());
         assert!(!Command::Volume { percent: 150 }.is_sound());
+        assert!(Command::Feed { id: 1, which: Feed::Live, language: Some("ZH".into()) }.is_sound());
+        assert!(Command::Feed { id: 2, which: Feed::Live, language: Some("DE".into()) }.is_sound());
+        assert!(Command::Feed { id: 3, which: Feed::Live, language: Some("TR".into()) }.is_sound());
+        assert!(Command::Feed { id: 4, which: Feed::Live, language: Some("ALL".into()) }.is_sound());
+        assert!(!Command::Feed { id: 5, which: Feed::Live, language: Some("XX".into()) }.is_sound());
     }
 
     #[test]

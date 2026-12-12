@@ -48,12 +48,19 @@
 - **Computer Lavori e Veicolo**: barra di avanzamento, autonomia carburante, riepilogo consegne WoT, stato usura e rilevamento automatico di valuta e cambio da `def/economy_data.sii` (incluse mod come Project Japan).
 - **Leggerezza e limite 60 FPS**: mappa e cattura limitati a **≤ 60 FPS** e chiusura automatica dei player WebView2 inattivi dopo 3 minuti per liberare RAM.
 - **Audio spaziale 3D in cabina**: profili HRTF dedicati ai camion europei di serie e scena frontale simmetrica a 2 vie per camion mod (Fuso, Hino, ATS, ecc.).
-- **Streaming**: Spotify (musica, Podcast e audiolibri), Twitch nativo (chat e AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, musica locale e Safari.
+- **Streaming**: Spotify (musica, Podcast e audiolibri), Twitch nativo (**abbinamento automatico tra 30 lingue di streaming** in base all'interfaccia, chat e AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, musica locale e Safari.
+- **Sfondi animati, Home personalizzabile e aggiornamenti**: video MP4/WebM e GIF/WebP animati (guida 16:9 e pausa automatica), nascondi/ripristina app nella Home, controllo manuale aggiornamenti in Impostazioni e note multiversione localizzate.
+- **43 lingue integrate** (sincronizzate con ETS2 / ATS o selezionabili in **Configurazione › Lingua**):
+  > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
 ---
 
 ## Registro modifiche
 
+- **v2.4.10 (2026-12-12)**: abbinamento automatico delle 30 lingue ufficiali di Twitch in base alla lingua dell'interfaccia (con fallback globale).
+- **v2.4.9 (2026-12-12)**: pulsante manuale di ricerca aggiornamenti in Configurazione e Info; compilazioni CI molto più veloci.
+- **v2.4.8 (2026-12-12)**: filtro rigoroso solo per le nuove versioni non ancora installate con fallback in inglese; etichetta "Support WestPlay Creator".
+- **v2.4.7 (2026-12-12)**: sfondi animati (MP4/WebM/GIF/WebP), nascondi/ripristina app nella Home, dimensione ridotta e note di rilascio multilingua.
 - **v2.4.6 (2026-12-12)**: audio spaziale 3D generico a 2 vie per camion mod (Fuso, ATS…), rilascio automatico della RAM dei WebView2 inattivi, limite rigoroso a 60 FPS, README in 13 lingue.
 - **v2.4.5 (2026-12-12)**: rilevamento automatico di valuta e tasso di cambio da `def/economy_data.sii` e `config_local.cfg`.
 - **v2.4.4 (2026-12-12)**: preparazione al repository pubblico e unificazione degli aggiornamenti firmati nel repository principale.

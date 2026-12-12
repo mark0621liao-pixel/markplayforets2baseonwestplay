@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TwitchLanguage, TwitchStream } from '../../../shared/host'
 import { TextField } from '../../keyboard/TextField'
 import { useText } from '../../state/text'
@@ -6,8 +6,10 @@ import {
   clearRecentSearches,
   formatViewers,
   loadFeed,
+  nativeTwitchLanguageName,
   playStream,
   reopenPlayer,
+  resolveTwitchLanguage,
   searchChannels,
   setLanguage,
   setTab,
@@ -15,7 +17,7 @@ import {
   signOut,
   startTwitch,
   stopStream,
-  TWITCH_LANGUAGES,
+  twitchLanguageChoices,
   type TwitchTab,
   useTwitch,
 } from './twitch'
@@ -46,6 +48,9 @@ export function TwitchApp() {
 
   const [draftQuery, setDraftQuery] = useState(searchQuery)
   const [accountMenu, setAccountMenu] = useState(false)
+  const activeLanguage = resolveTwitchLanguage(language, text.locale)
+  const languageChoices = twitchLanguageChoices(text.locale)
+  const prevLocale = useRef(text.locale)
 
   // Start background Twitch WebView and load the active feed on mount.
   useEffect(() => {
@@ -54,20 +59,29 @@ export function TwitchApp() {
       reopenPlayer(true)
       return
     }
-    if (tab === 'following') loadFeed('following')
-    else if (tab === 'live') loadFeed('live')
+    if (tab === 'following') loadFeed('following', false, text.locale)
+    else if (tab === 'live') loadFeed('live', false, text.locale)
   }, [])
+
+  // When the user switches MarkPlay's language while Twitch is on AUTO, reload Live streams for that language.
+  useEffect(() => {
+    if (prevLocale.current === text.locale) return
+    prevLocale.current = text.locale
+    if (language === 'AUTO' && tab === 'live') {
+      loadFeed('live', true, text.locale)
+    }
+  }, [text.locale, language, tab])
 
   // Default to Following once signed in if user hasn't picked anything yet.
   useEffect(() => {
     if (account?.signedIn && tab === 'following' && following === null && !loading) {
-      loadFeed('following', true)
+      loadFeed('following', true, text.locale)
     }
-  }, [account?.signedIn, tab, following, loading])
+  }, [account?.signedIn, tab, following, loading, text.locale])
 
   const handleRefresh = () => {
-    if (tab === 'following') loadFeed('following', true)
-    else if (tab === 'live') loadFeed('live', true)
+    if (tab === 'following') loadFeed('following', true, text.locale)
+    else if (tab === 'live') loadFeed('live', true, text.locale)
     else if (searchQuery) searchChannels(searchQuery)
   }
 
@@ -78,11 +92,12 @@ export function TwitchApp() {
   ]
 
   const langLabel = (lang: TwitchLanguage): string => {
+    if (lang === 'ALL') return w.langAll
     if (lang === 'ZH') return w.langZh
     if (lang === 'JA') return w.langJa
     if (lang === 'EN') return w.langEn
     if (lang === 'KO') return w.langKo
-    return w.langAll
+    return nativeTwitchLanguageName(lang)
   }
 
   const activeStreams: TwitchStream[] | null =
@@ -106,7 +121,7 @@ export function TwitchApp() {
               className={`tw-tab${tab === item.id ? ' active' : ''}`}
               onClick={() => {
                 setAccountMenu(false)
-                setTab(item.id)
+                setTab(item.id, text.locale)
               }}
             >
               {item.label}
@@ -191,13 +206,13 @@ export function TwitchApp() {
       <div className="tw-body" onPointerDown={() => accountMenu && setAccountMenu(false)}>
         {tab === 'live' && (
           <div className="tw-lang-bar" role="group" aria-label={w.live}>
-            {TWITCH_LANGUAGES.map((lang) => (
+            {languageChoices.map((lang) => (
               <button
                 key={lang}
                 type="button"
-                aria-pressed={language === lang}
-                className={`tw-lang-chip${language === lang ? ' active' : ''}`}
-                onClick={() => setLanguage(lang)}
+                aria-pressed={activeLanguage === lang}
+                className={`tw-lang-chip${activeLanguage === lang ? ' active' : ''}`}
+                onClick={() => setLanguage(lang, text.locale)}
               >
                 {langLabel(lang)}
               </button>
@@ -265,7 +280,7 @@ export function TwitchApp() {
               <button type="button" className="tw-primary-btn" disabled={signingIn} onClick={signIn}>
                 {signingIn ? w.signingIn : w.signIn}
               </button>
-              <button type="button" className="tw-secondary-btn" onClick={() => setTab('live')}>
+              <button type="button" className="tw-secondary-btn" onClick={() => setTab('live', text.locale)}>
                 {w.browseLive}
               </button>
             </div>
@@ -291,7 +306,7 @@ export function TwitchApp() {
           <div className="tw-empty">
             <p>{tab === 'following' ? w.noFollowingLive : w.noResults}</p>
             {tab === 'following' && (
-              <button type="button" className="tw-primary-btn" onClick={() => setTab('live')}>
+              <button type="button" className="tw-primary-btn" onClick={() => setTab('live', text.locale)}>
                 {w.browseLive}
               </button>
             )}

@@ -12,11 +12,27 @@ import {
   type TwitchStream,
 } from '../../../shared/host'
 import { whenTransitionEnds } from '../../state/launch'
+import {
+  nativeTwitchLanguageName,
+  resolveTwitchLanguage,
+  SUPPORTED_TWITCH_LANGUAGES,
+  twitchLanguageChoices,
+  twitchLanguageForLocale,
+  type TwitchLanguageChoice,
+} from './language'
 
 export type TwitchTab = 'following' | 'live' | 'search'
 
+export {
+  nativeTwitchLanguageName,
+  resolveTwitchLanguage,
+  SUPPORTED_TWITCH_LANGUAGES,
+  twitchLanguageChoices,
+  twitchLanguageForLocale,
+  type TwitchLanguageChoice,
+}
+
 export const TWITCH_QUALITIES: TwitchQuality[] = ['auto', 'chunked', '1080p60', '720p60', '480p30', '360p30']
-export const TWITCH_LANGUAGES: TwitchLanguage[] = ['ZH', 'ALL', 'JA', 'EN', 'KO']
 
 interface TwitchStore {
   /** Playback state reported by `twitch.rs` (`null` when not running). */
@@ -46,8 +62,8 @@ interface TwitchStore {
   volume: number
   muted: boolean
   quality: TwitchQuality
-  /** Preferred language filter for Top Live (`ZH`, `ALL`, `JA`, `EN`, `KO`). */
-  language: TwitchLanguage
+  /** Preferred language filter for Top Live (`AUTO` follows active UI language, or an explicit Twitch code). */
+  language: TwitchLanguageChoice
   /** Right-side live chat drawer toggle (defaults to fullscreen video without chat). */
   chatOpen: boolean
   recentSearches: string[]
@@ -108,14 +124,22 @@ export const useTwitch = create<TwitchStore>()(
       volume: 80,
       muted: false,
       quality: 'auto',
-      language: 'ZH',
+      language: 'AUTO',
       chatOpen: false,
       recentSearches: [],
     }),
     {
       name: 'markplay.twitch',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
+      migrate: (persisted, version) => {
+        const state = (persisted as Partial<TwitchStore> | null) ?? {}
+        // Earlier versions hardcoded `language: 'ZH'` as default; migrate to `'AUTO'` so every user gets their own language.
+        if (version < 4) {
+          return { ...state, language: 'AUTO' as TwitchLanguageChoice } as TwitchStore
+        }
+        return state as TwitchStore
+      },
       partialize: (state) => ({
         volume: state.volume,
         muted: state.muted,
@@ -147,23 +171,25 @@ export function startTwitch(): void {
   }
 }
 
-export function setTab(tab: TwitchTab): void {
+export function setTab(tab: TwitchTab, locale = 'en-US'): void {
   useTwitch.setState({ tab, failed: false })
   if (tab === 'following') {
     const cur = useTwitch.getState().following
-    loadFeed('following', !cur || cur.length === 0)
+    loadFeed('following', !cur || cur.length === 0, locale)
   } else if (tab === 'live') {
-    loadFeed('live')
+    loadFeed('live', false, locale)
   }
 }
 
-export function setLanguage(language: TwitchLanguage): void {
-  if (useTwitch.getState().language === language && useTwitch.getState().live !== null) return
-  useTwitch.setState({ language, live: null, failed: false })
-  loadFeed('live', true)
+export function setLanguage(language: TwitchLanguage, locale = 'en-US'): void {
+  const currentResolved = resolveTwitchLanguage(useTwitch.getState().language, locale)
+  if (currentResolved === language && useTwitch.getState().live !== null) return
+  const nextChoice: TwitchLanguageChoice = language === twitchLanguageForLocale(locale) ? 'AUTO' : language
+  useTwitch.setState({ language: nextChoice, live: null, failed: false })
+  loadFeed('live', true, locale)
 }
 
-export function loadFeed(which: 'following' | 'live', force = false): void {
+export function loadFeed(which: 'following' | 'live', force = false, locale = 'en-US'): void {
   const store = useTwitch.getState()
   if (!force) {
     if (which === 'following' && store.following !== null) return
@@ -185,7 +211,8 @@ export function loadFeed(which: 'following' | 'live', force = false): void {
     useTwitch.setState({ loading: false, failed: true })
   }, 12_000)
   pendingQueries.set(id, { kind: which, timer })
-  command(which === 'live' ? { action: 'feed', id, which, language: store.language } : { action: 'feed', id, which })
+  const effectiveLang = resolveTwitchLanguage(store.language, locale)
+  command(which === 'live' ? { action: 'feed', id, which, language: effectiveLang } : { action: 'feed', id, which })
 }
 
 export function searchChannels(rawQuery: string): void {

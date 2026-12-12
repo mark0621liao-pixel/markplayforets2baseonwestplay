@@ -50,12 +50,19 @@
 - **配送・車両コンピューター**：配送進捗バー、燃料到達予測、WoT 外部契約対応、車両ダメージ・計器監視。Project Japan などの `def/economy_data.sii` から日本円（JPY）等の通貨記号とレートを自動取得。
 - **軽量化・最大 60 FPS ロック**：マップ描画とキャプチャを **最大 60 FPS** に固定して GPU 負荷を削減。3 分以上アイドル状態のバックグラウンド WebView2 を自動終了してメモリを解放（ログイン状態は保持）。
 - **3D 車内空間オーディオ**：純正欧州トラックに加え、三菱ふそう（Fuso）・日野・いすゞ・UD など右ハンドル／左ハンドル MOD トラックおよび ATS 全車種で対称 2 ウェイ HRTF 空間音響に対応。
-- **ストリーミング**：Spotify（ポッドキャスト・オーディオブック対応）、ネイティブ Twitch（チャット・広告ブロック）、YouTube（広告ブロック）、YouTube Music、Apple Music、ローカル音楽、Safari。
+- **ストリーミング**：Spotify（ポッドキャスト・オーディオブック対応）、ネイティブ Twitch（**全 30 言語自動マッチング**・チャット・広告ブロック）、YouTube（広告ブロック・多言語対応）、YouTube Music、Apple Music、ローカル音楽、Safari。
+- **ライブ壁紙・自由ホーム画面・手動アップデート確認**：MP4／WebM 動画と GIF／WebP アニメ壁紙（16:9 推奨ガイド＆自動一時停止）、ホーム画面アプリアイコンの並べ替え／非表示・復元、設定画面からのワンクリック「アップデートを確認」、多言語＆バージョン跨ぎ更新履歴。
+- **アプリ内 43 言語対応**（ETS2 / ATS の言語と自動同期、「セットアップ › 言語」から手動切替も可能）：
+  > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文。
 
 ---
 
 ## 更新履歴
 
+- **v2.4.10 (2026-12-12)**：Twitch を全 30 公式配信言語の自動マッチングに拡張し、UI 言語に合わせた地域のライブ配信を自動表示。
+- **v2.4.9 (2026-12-12)**：設定・情報画面に手動「アップデートを確認」を追加、CI ビルド時間を大幅短縮。
+- **v2.4.8 (2026-12-12)**：未適用バージョンのみ表示する更新履歴フィルタと英語フォールバック、「WestPlay 開発者を支援」表記へ明確化。
+- **v2.4.7 (2026-12-12)**：MP4／WebM／GIF／WebP ライブ壁紙、ホーム画面アプリ非表示・復元、アプリ軽量化、多言語＆バージョン跨ぎ更新履歴。
 - **v2.4.6 (2026-12-12)**：Fuso 等の MOD トラック／ATS 向け汎用 2 ウェイ 3D 空間オーディオ追加、アイドル WebView2 自動メモリ解放、最大 60 FPS 固定、13 言語 README 対応。
 - **v2.4.5 (2026-12-12)**：`def/economy_data.sii` と `config_local.cfg` からゲーム／MOD 通貨（日本円など）と為替レートを自動検出。
 - **v2.4.4 (2026-12-12)**：リポジトリ公開整理および自動更新フィードをメインリポジトリへ統合。

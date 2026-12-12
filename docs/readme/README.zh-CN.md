@@ -50,13 +50,19 @@
 - **工作与车辆行车电脑**：货物／进度条／燃油可达预估／WoT 外部合约交货总结／车辆磨损与仪表监控；自动解析游戏与模组（如 Project Japan）的 `def/economy_data.sii` 币种与汇率，也支持手动切换。
 - **轻量化与 60 FPS 锁帧**：地图与车机画面严格限制最高 **60 FPS**，后台闲置超过 3 分钟的流媒体 WebView2 自动回收释放内存并保留登录状态。
 - **3D 车内空间音效**：覆盖欧卡原厂车型、改装内饰与所有第三方模组卡车（如 Fuso、Hino、ATS 等左右舵对称 2 分频 HRTF 声场）及车外隔音滤波。
-- **全能影音娱乐**：Spotify（含播客与有声书）、原生 Twitch（聊天室／中文筛选／广告拦截）、YouTube（广告拦截）、YouTube Music、Apple Music、本地音乐与 Safari。
-- **地图与多人联运**：可选驾驶自动展开地图与随速缩放、TruckersMP 附近玩家名称显示、Windows 11 无边框毛玻璃伴生界面。
+- **全能影音娱乐与本地化内容**：Spotify（含播客与有声书，自动匹配账号地区）、原生 Twitch（**全球 30 语系自动匹配**、聊天室、关注列表与去广告）、YouTube（去广告与多语言）、YouTube Music、Apple Music（自动匹配账号地区）、本地音乐与 Safari。
+- **动态壁纸、自由桌面与手动检查更新**：支持 MP4／WebM／GIF／WebP 动态壁纸（16:9 推荐提示与覆盖自动休眠）、主屏长按排序与隐藏／恢复应用、设置页一键「检查更新」及多语言跨版本更新日志。
+- **内置 43 种界面语言**（自动跟随 ETS2 / ATS 游戏语言，也可于「设置 › 语言」手动切换）：
+  > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文。
 
 ---
 
 ## 更新日志
 
+- **v2.4.10 (2026-12-12)**：Twitch 全面升级为 30 种官方直播语系自动匹配当前界面语言（找不到时自动回退全球热门）。
+- **v2.4.9 (2026-12-12)**：设置页与关于页新增手动「检查更新」；大幅优化 CI 编译速度（关闭 Thin LTO、Release 缓存复用测试、缓存 NSIS／Minisign）。
+- **v2.4.8 (2026-12-12)**：更新弹窗严格仅显示未安装版本且未收录语系一律回退英文；侧边栏「支持我」更名为「支持 WestPlay 创作者」。
+- **v2.4.7 (2026-12-12)**：支持 MP4／WebM／GIF／WebP 动态壁纸（含 16:9 提示与自动休眠）、主屏隐藏／恢复应用、程序瘦身与多语言跨版本更新日志。
 - **v2.4.6 (2026-12-12)**：新增通用模组卡车（含 Fuso / ATS）3D 空间音效；后台闲置 WebView2 自动回收释放内存；地图与画面严格锁定最高 60 FPS；新增 13 语言 README 切换。
 - **v2.4.5 (2026-12-12)**：自动从游戏与模组 `def/economy_data.sii` 及 `config_local.cfg` 识别真实币种、符号与汇率。
 - **v2.4.4 (2026-12-12)**：公开仓库整理并将签名自动更新统一合并回主仓库。

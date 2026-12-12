@@ -271,10 +271,15 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
 }
 
 .tw-lang-chip {
+  flex: none;
+  white-space: nowrap;
   height: 42px;
   padding: 0 20px;
   border-radius: 999px;

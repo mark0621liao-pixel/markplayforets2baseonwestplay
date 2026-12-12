@@ -48,12 +48,19 @@
 - **배송 및 차량 컴퓨터**: 화물 진행 바, 연료 도달 예측, WoT 외부 계약 요약, 차량 마모/계기판 모니터링, 게임 및 모드(`def/economy_data.sii`) 통화·환율 자동 감지.
 - **경량화 및 최대 60 FPS 제한**: 지도 및 화면 캡처를 **최대 60 FPS**로 제한해 GPU 부하를 줄이고, 3분 이상 유휴 상태인 백그라운드 WebView2를 자동 종료해 RAM을 확보합니다.
 - **3D 캐빈 공간 오디오**: 순정 유럽 트럭뿐만 아니라 Fuso 등 좌/우핸들 모드 트럭 및 ATS 트럭 전체에 대칭 2웨이 HRTF 공간 오디오를 지원합니다.
-- **스트리밍 앱**: Spotify(팟캐스트·오디오북 포함), 네이티브 Twitch(채팅·광고 차단), YouTube(광고 차단), YouTube Music, Apple Music, 로컬 음악, Safari.
+- **스트리밍 앱**: Spotify(팟캐스트·오디오북 포함), 네이티브 Twitch(**30개 방송 언어 자동 매칭**·채팅·광고 차단), YouTube(광고 차단), YouTube Music, Apple Music, 로컬 음악, Safari.
+- **라이브 배경화면·홈 편집·수동 업데이트 확인**: MP4/WebM 동영상 및 GIF/WebP 라이브 배경화면(16:9 권장 가이드 및 자동 일시 정지), 홈 앱 정렬 및 숨기기/복원, 설정의 수동 '업데이트 확인', 다국어·버전 통합 업데이트 내역.
+- **앱 내 43개 언어 지원** (ETS2 / ATS 언어 자동 동기화 또는 설정 › 언어에서 수동 선택):
+  > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
 ---
 
 ## 변경 내역
 
+- **v2.4.10 (2026-12-12)**: Twitch 공식 30개 방송 언어 자동 매칭으로 UI 언어에 맞는 현지 생방송 자동 표시.
+- **v2.4.9 (2026-12-12)**: 설정/정보 화면에 수동 '업데이트 확인' 추가 및 CI 빌드 속도 대폭 최적화.
+- **v2.4.8 (2026-12-12)**: 미설치 버전만 표시하는 업데이트 내역 필터 및 영어 폴백, 'WestPlay 제작자 후원' 명칭 변경.
+- **v2.4.7 (2026-12-12)**: MP4/WebM/GIF/WebP 라이브 배경화면, 홈 앱 숨기기/복원, 앱 경량화 및 다국어 업데이트 내역.
 - **v2.4.6 (2026-12-12)**: 모드 트럭/ATS용 범용 2웨이 3D 공간 오디오 추가, 3분 유휴 WebView2 자동 메모리 회수, 최대 60 FPS 고정, 13개 언어 README 지원.
 - **v2.4.5 (2026-12-12)**: `def/economy_data.sii` 및 `config_local.cfg`에서 게임·모드 통화와 환율 자동 감지.
 - **v2.4.4 (2026-12-12)**: 공개 저장소 정리 및 메인 저장소 통합 서명 자동 업데이트 전환.
