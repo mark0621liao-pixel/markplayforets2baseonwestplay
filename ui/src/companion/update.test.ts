@@ -69,6 +69,20 @@ describe('localized & multi-version noteSections', () => {
     expect(noteSections(multi, 'en-US', '2.4.6')).toEqual([
       { version: '2.4.7', items: ['Live MP4 wallpapers.'] },
     ])
+    // Already up-to-date: never shows installed or older versions.
+    expect(noteSections(multi, 'zh-TW', '2.4.7')).toEqual([])
+  })
+
+  it('falls back strictly to English when the user language is not listed', () => {
+    expect(noteSections(multi, 'de-DE', '2.4.6')).toEqual([
+      { version: '2.4.7', items: ['Live MP4 wallpapers.'] },
+    ])
+    expect(noteSections(multi, 'ko-KR', '2.4.6')).toEqual([
+      { version: '2.4.7', items: ['Live MP4 wallpapers.'] },
+    ])
+    expect(noteSections(multi, 'zh-CN', '2.4.6')).toEqual([
+      { version: '2.4.7', items: ['Live MP4 wallpapers.'] },
+    ])
   })
 
   it('formats version headings cleanly per locale', () => {
@@ -76,5 +90,6 @@ describe('localized & multi-version noteSections', () => {
     expect(versionHeading('2.4.7', 'zh-CN')).toBe('v2.4.7 更新内容')
     expect(versionHeading('2.4.7', 'ja-JP')).toBe('v2.4.7 の更新内容')
     expect(versionHeading('2.4.7', 'en-US')).toBe('v2.4.7')
+    expect(versionHeading('2.4.7', 'de-DE')).toBe('v2.4.7')
   })
 })

@@ -3,6 +3,23 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.8 (2026-12-12)
+### [zh-TW] 繁體中文
+- **更新日誌精準篩選與語系回退**：更新彈窗嚴格只顯示尚未安裝的新版本（並消除開啟瞬間的舊版閃爍），且只顯示使用者目前介面語言；若未收錄該語系則一律自動以英文顯示。
+- **側邊欄與贊助頁標示**：將「支持我」更名為「支持 WestPlay 創作者」，清楚標明贊助對象為上游原作者。
+
+### [zh-CN] 简体中文
+- **更新日志精准筛选与语言回退**：更新弹窗严格只显示尚未安装的新版本（消除打开瞬间的旧版闪烁），仅显示当前界面语言；若未收录该语言则一律自动显示英文。
+- **侧边栏与赞助页标识**：将「支持我」更名为「支持 WestPlay 创作者」，明确标注赞助对象为上游原作者。
+
+### [ja] 日本語
+- **更新履歴の厳格なフィルタと英語フォールバック**：未適用の新バージョンのみを表示し（起動直後の旧版チラつきを解消）、現在の UI 言語のみを表示します。未収録の言語では自動的に英語で表示されます。
+- **支援ページ表記の明確化**：「応援する」を「WestPlay 開発者を支援」に変更し、上流開発者への支援であることを明示しました。
+
+### [en] English
+- **Strict Update Notes Filtering & English Fallback**: the update dialog now strictly displays only un-installed newer versions (eliminating any initial flash) in the user's active language, always falling back to English when a language is not listed.
+- **Clearer Attribution**: renamed the "Support me" sidebar item and page heading to "Support WestPlay Creator" to clearly credit the upstream author.
+
 ## 2.4.7 (2026-12-12)
 ### [zh-TW] 繁體中文
 - **動態桌布**：支援匯入 MP4／WebM 影片與動態 GIF／WebP 桌布（開啟全螢幕 App 或遊戲暫停時自動暫停播放省資源），並於伴生與車機設定補上 16:9 建議比例提示。

@@ -72,7 +72,7 @@ function normalizeLocale(tag: string): string {
   return tag.trim().toLowerCase().replace(/_/g, '-')
 }
 
-/** Picks the best matching `### [lang]` section for `locale`, or returns the whole block if unlocalized. */
+/** Picks the user's `### [lang]` section, strictly falling back to English (`en`) when that language is not listed. */
 function pickLocalizedBlock(block: string, locale?: string): string {
   const sections: { tag: string; lines: string[] }[] = []
   let current: { tag: string; lines: string[] } | null = null
@@ -90,12 +90,14 @@ function pickLocalizedBlock(block: string, locale?: string): string {
   const wanted = normalizeLocale(locale ?? 'en')
   const candidates: string[] = [wanted]
   if (wanted.startsWith('zh-hant') || wanted.includes('-tw') || wanted.includes('-hk') || wanted.includes('-mo')) {
-    candidates.push('zh-tw', 'zh-hant', 'zh')
+    candidates.push('zh-tw', 'zh-hant')
   } else if (wanted.startsWith('zh-hans') || wanted.includes('-cn') || wanted.includes('-sg')) {
-    candidates.push('zh-cn', 'zh-hans', 'zh')
+    candidates.push('zh-cn', 'zh-hans')
+  } else {
+    const base = wanted.split('-')[0]
+    if (base && base !== 'zh') candidates.push(base)
   }
-  const base = wanted.split('-')[0]
-  if (base) candidates.push(base)
+  // Always fall back to English when the user's language is not included in the changelog.
   candidates.push('en')
 
   for (const candidate of candidates) {
@@ -149,10 +151,9 @@ export function noteSections(notes: string, locale?: string, currentVersion?: st
     return items.length > 0 ? [{ version: null, items }] : []
   }
 
-  const filtered = currentVersion
+  const chosen = currentVersion
     ? versioned.filter((entry) => compareVersions(entry.version, currentVersion) > 0)
     : versioned
-  const chosen = filtered.length > 0 ? filtered : versioned.slice(0, 1)
 
   const out: NoteSection[] = []
   for (const entry of chosen) {
@@ -172,10 +173,10 @@ export function noteLines(notes: string, locale?: string, currentVersion?: strin
 /** Localized version header shown above each release block in multi-version update notes. */
 export function versionHeading(version: string, locale?: string): string {
   const tag = normalizeLocale(locale ?? 'en')
-  if (tag.startsWith('zh-hant') || tag.includes('-tw') || tag.includes('-hk')) {
+  if (tag.startsWith('zh-hant') || tag.includes('-tw') || tag.includes('-hk') || tag.includes('-mo')) {
     return `v${version} 更新內容`
   }
-  if (tag.startsWith('zh')) {
+  if (tag.startsWith('zh-hans') || tag.includes('-cn') || tag.includes('-sg')) {
     return `v${version} 更新内容`
   }
   if (tag.startsWith('ja')) {

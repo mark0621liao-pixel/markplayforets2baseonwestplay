@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: '地图',
     setup: '设置',
     about: '关于',
-    support: '支持我',
+    support: '支持 WestPlay 创作者',
   },
   state: {
     starting: '正在启动…',
@@ -327,7 +327,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: '支持我',
+    title: '支持 WestPlay 创作者',
     sub: 'WestPlay 是免费的。如果它让你开车更愉快，可以在 Kreosus 上支持它的开发，单次或每月均可。',
     button: '在 Kreosus 上支持',
     note: '将在浏览器中打开 Kreosus。',

@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     setup: 'Setup',
     about: 'About',
     customize: 'Customize',
-    support: 'Support me',
+    support: 'Support WestPlay Creator',
   },
   state: {
     starting: 'Starting…',
@@ -326,7 +326,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Support me',
+    title: 'Support WestPlay Creator',
     sub: 'WestPlay is free. If it makes your drives better, you can support its development on Kreosus, once or every month.',
     button: 'Support on Kreosus',
     note: 'Opens Kreosus in your browser.',

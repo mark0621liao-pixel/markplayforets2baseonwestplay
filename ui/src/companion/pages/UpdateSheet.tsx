@@ -21,9 +21,20 @@ export function UpdateSheet({ cw, offer, close }: { cw: CompanionWords; offer: O
   const [working, setWorking] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [currentVersion, setCurrentVersion] = useState('')
+  const [currentVersion, setCurrentVersion] = useState<string>(() =>
+    typeof __WESTPLAY_VERSION__ === 'string' ? __WESTPLAY_VERSION__ : '',
+  )
   useEffect(() => {
-    void appVersion().then(setCurrentVersion, () => {})
+    let live = true
+    void appVersion().then(
+      (version) => {
+        if (live && version) setCurrentVersion(version)
+      },
+      () => {},
+    )
+    return () => {
+      live = false
+    }
   }, [])
   const sections = noteSections(offer.notes, words.locale, currentVersion || undefined)
   const downloaded = progress?.total ? progress.done >= progress.total : false

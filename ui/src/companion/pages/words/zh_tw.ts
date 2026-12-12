@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: '地圖',
     setup: '設定',
     about: '關於',
-    support: '支持我',
+    support: '支持 WestPlay 創作者',
   },
   state: {
     starting: '正在啟動…',
@@ -326,7 +326,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: '支持上游專案',
+    title: '支持 WestPlay 創作者',
     sub: 'MarkPlay 基於免費開源的 WestPlay。如果喜歡，可以在 Kreosus 上支持上游開發者，單次或每月皆可。',
     button: '在 Kreosus 上支持',
     note: '將在瀏覽器中開啟 Kreosus。',
