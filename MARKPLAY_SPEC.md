@@ -112,7 +112,24 @@
 
 ---
 
-## 4. 明確不在範圍內的項目（Non-Goals）
+## 4. Phase 3：美卡（ATS）原廠中控螢幕與小車（Road Trip DLC）支援
+
+> 原則：先專注打通「原廠中控螢幕像素級直出」與小車車型支援，音效直接沿用 MarkPlay 現有的通用 3D 空間音場（暫不做耗時的專車 `.pmg` 3D 喇叭精準座標，後續若有主力愛車想精調再單獨補做）。
+
+### 4.1 美卡 11 款原廠卡車中控螢幕全開
+- 批次掃描本機 ATS `.scs` 檔案，收集既有 `ATS_TRUCKS` 11 款卡車（Volvo VNL 2018／2025、VNR Electric、Freightliner Cascadia 2019／2024、Kenworth T680 2022、Western Star 57X／49X、Mack Anthem／Pinnacle、Peterbilt 579）的 `gps_path` 腳本、貼圖尺寸與資訊列範圍。
+- 於 `crates/shared/src/lib.rs`、`crates/setup/src/trucks.rs`、`crates/setup/src/game_mod.rs` 與 `crates/plugin/src/screens.rs` 補上各車型的 `ScreenLayout`，解除目前只能用平板的限制，實現原廠中控螢幕直出（保留倒車顯影疊層）。
+
+### 4.2 美卡小車（Road Trip DLC / `car` 車型）支援
+- 擴充 `crates/setup/src/trucks.rs` 的 `Source`（比照歐卡巴士 DLC `Source::Bus` 新增 `Source::Car` 讀取 `def/vehicle/car/<id>/data.sii`）。
+- 支援小車原廠中控螢幕直出；無內建大螢幕的小車則補上專屬平板掛架相容。
+
+### 4.3 進階選配（選做）
+- 未來若想將特定主力美卡卡車／小車升級為與原版 Scania S／DAF XG 同等級的專車 3D 喇叭座標（從 `.pmg` 讀取門板／A 柱／車頂分頻點與延遲），再逐台補寫至 `crates/host/src/speakers.rs`。
+
+---
+
+## 5. 明確不在範圍內的項目（Non-Goals）
 
 - ❌ 不重製一般卡車的額外 3D 倒車鏡頭渲染（保留原版 Coaches DLC 相容即可）。
 - ❌ 不在你的本機安裝 Rust、Node.js 等大型開發工具（僅使用 GitHub Actions 雲端編譯）。
@@ -120,13 +137,13 @@
 
 ---
 
-## 5. 驗收檢查清單（Phase 1 完成標準）
+## 6. 驗收檢查清單（Phase 1 完成標準）
 
-- [ ] GitHub Actions `windows-latest` 綠燈通過並產出可安裝的 MarkPlay NSIS `.exe`
-- [ ] 同一個 MarkPlay 程式可分別偵測並安裝至本機 ETS2（1.62）與 ATS
-- [ ] 車機開機顯示新 MarkPlay 圖示與 `MarkPlay` 字樣，且不會觸發原版自動更新
-- [ ] 「工作資訊」與「車輛資訊」App 可正常開啟並即時顯示完整遙測數據，首頁卡片可獨立開關與點擊跳轉
-- [ ] Spotify 可直接於車機內點開 Podcast 節目與有聲書並播放，無須手機連線
-- [ ] 「行駛時自動展開地圖」與「依車速自動縮放」皆可於設定獨立開關
-- [ ] 主畫面可開啟 Twitch 觀看實況，音訊與暫停行為正常
-- [ ] TruckersMP 連線時地圖可依設定開關顯示其他玩家名稱
+- [x] GitHub Actions `windows-latest` 綠燈通過並產出可安裝的 MarkPlay NSIS `.exe`
+- [x] 同一個 MarkPlay 程式可分別偵測並安裝至本機 ETS2（1.62）與 ATS
+- [x] 車機開機顯示新 MarkPlay 圖示與 `MarkPlay` 字樣，且不會觸發原版自動更新
+- [x] 「工作資訊」與「車輛資訊」App 可正常開啟並即時顯示完整遙測數據，首頁卡片可獨立開關與點擊跳轉
+- [x] Spotify 可直接於車機內點開 Podcast 節目與有聲書並播放，無須手機連線
+- [x] 「行駛時自動展開地圖」與「依車速自動縮放」皆可於設定獨立開關
+- [x] 主畫面可開啟 Twitch 觀看實況，音訊、聊天室、30 語系自動匹配與暫停行為正常
+- [x] TruckersMP 連線時地圖可依設定開關顯示其他玩家名稱
