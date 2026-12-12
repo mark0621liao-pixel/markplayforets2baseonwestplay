@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type SignedIn, useAskOnce, useSignedIn } from './accounts'
 import { appVersion, call, PREVIEW_TUTORIAL } from './bridge'
 import { Onboarding } from './onboarding/Onboarding'
@@ -57,7 +57,14 @@ export function Companion() {
   // Over the onboarding or the room, whichever is up: a map's preparation stopped by the game starting.
   const [gameStopped, closeGameStopped] = useGameStopped(status)
 
-  if (!setup) return <div className="cp-blank">{setupError ?? ''}</div>
+  if (!setup) {
+    return (
+      <>
+        <WindowChrome />
+        <div className="cp-blank">{setupError ?? ''}</div>
+      </>
+    )
+  }
   const over = gameStopped && (
     <GameStoppedSheet
       cw={companionWords(chosenLanguage(settings.settings?.language, setup.language))}
@@ -72,21 +79,68 @@ export function Companion() {
         .then(setSetup, () => {})
         .finally(() => setTutorial(start))
     }
-    return <Onboarding initial={setup} status={status} settings={settings} onFinished={onboarded} over={over} />
+    return (
+      <>
+        <WindowChrome />
+        <Onboarding initial={setup} status={status} settings={settings} onFinished={onboarded} over={over} />
+      </>
+    )
   }
   return (
-    <Room
-      setup={setup}
-      refreshSetup={() => setupState().then(setSetup, () => {})}
-      status={status}
-      settings={settings}
-      tutorial={tutorial}
-      tutorialDone={() => {
-        setTutorial(null)
-        setupState().then(setSetup, () => setSetup({ ...setup, finished: true }))
-      }}
-      over={over}
-    />
+    <>
+      <WindowChrome />
+      <Room
+        setup={setup}
+        refreshSetup={() => setupState().then(setSetup, () => {})}
+        status={status}
+        settings={settings}
+        tutorial={tutorial}
+        tutorialDone={() => {
+          setTutorial(null)
+          setupState().then(setSetup, () => setSetup({ ...setup, finished: true }))
+        }}
+        over={over}
+      />
+    </>
+  )
+}
+
+/** Frameless glass window chrome: invisible top drag region + minimalist Minimize and Close controls only. */
+function WindowChrome() {
+  const startDrag = (event: MouseEvent) => {
+    if (event.button !== 0) return
+    call('window_drag').catch(() => {})
+  }
+  return (
+    <>
+      <div className="cp-drag-strip" onMouseDown={startDrag} />
+      <div className="cp-win-controls">
+        <button
+          type="button"
+          className="cp-win-btn"
+          aria-label="Minimize"
+          onClick={() => {
+            call('window_minimize').catch(() => {})
+          }}
+        >
+          <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+            <path d="M2 6h8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="cp-win-btn close"
+          aria-label="Close"
+          onClick={() => {
+            call('window_close').catch(() => {})
+          }}
+        >
+          <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+            <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+    </>
   )
 }
 
@@ -463,7 +517,13 @@ function SectionList({
   let place = 2
   return (
     <nav ref={list} className="cp-list" aria-label="MarkPlay">
-      <header className="cp-brand ob-in" style={n(0)}>
+      <header
+        className="cp-brand ob-in"
+        style={n(0)}
+        onMouseDown={(event) => {
+          if (event.button === 0) call('window_drag').catch(() => {})
+        }}
+      >
         <img src="/markplay.png" alt="" />
         <span>
           <b>MarkPlay</b>

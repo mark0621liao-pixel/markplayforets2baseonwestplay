@@ -316,10 +316,19 @@ function DeliverySummary({
 }) {
   const text = useText()
   const w = text.markplay.job
-  const early = delivery.marginMin >= 0
+  // Guard against persisted WoT External Contracts (where SDK sent u32::MAX sentinel).
+  const hasDeadline =
+    delivery.hasDeadline !== false &&
+    Number.isFinite(delivery.deadlineTotalMin) &&
+    delivery.deadlineTotalMin > 0 &&
+    delivery.deadlineTotalMin < 1_000_000 &&
+    Number.isFinite(delivery.marginMin) &&
+    Math.abs(delivery.marginMin) < 1_000_000
+  const early = !hasDeadline || delivery.marginMin >= 0
   const dmgTone = wearTone(delivery.cargoDamagePct / 100)
-  const timeFillPct =
-    delivery.deadlineTotalMin > 0
+  const timeFillPct = !hasDeadline
+    ? 96
+    : delivery.deadlineTotalMin > 0
       ? Math.max(12, Math.min(96, Math.round((delivery.durationMin / delivery.deadlineTotalMin) * 100)))
       : 75
 
@@ -381,15 +390,21 @@ function DeliverySummary({
           <article className="job-card job-sum-card">
             <span className="job-kicker">{w.timeSection}</span>
             <div className={`job-sum-big ${early ? 'tone-good' : 'tone-critical'}`}>
-              {early
-                ? w.earlyBy(formatDuration(delivery.marginMin, isZh))
-                : w.lateBy(formatDuration(-delivery.marginMin, isZh))}
+              {!hasDeadline
+                ? (isZh ? '準時送達' : 'Completed')
+                : early
+                  ? w.earlyBy(formatDuration(delivery.marginMin, isZh))
+                  : w.lateBy(formatDuration(-delivery.marginMin, isZh))}
             </div>
             <div className="job-sum-time-track">
               <div className="job-sum-time-base">
                 <div
                   className={`job-sum-time-seg ${early ? 'early' : 'late'}`}
-                  style={{ left: `${early ? timeFillPct : 0}%`, width: `${early ? 100 - timeFillPct : 100}%` }}
+                  style={
+                    !hasDeadline
+                      ? { left: '0%', width: '100%' }
+                      : { left: `${early ? timeFillPct : 0}%`, width: `${early ? 100 - timeFillPct : 100}%` }
+                  }
                 />
               </div>
               <span
@@ -406,7 +421,9 @@ function DeliverySummary({
                 <span className="job-fuel-sub">{w.deliveredAt}</span>
               </div>
               <div className="job-fuel-col end">
-                <span className="job-sum-mini-val">+{formatDuration(delivery.deadlineTotalMin, isZh)}</span>
+                <span className="job-sum-mini-val">
+                  {hasDeadline ? `+${formatDuration(delivery.deadlineTotalMin, isZh)}` : (isZh ? '外部合約' : 'External')}
+                </span>
                 <span className="job-fuel-sub">{w.deadlineLabel}</span>
               </div>
             </div>

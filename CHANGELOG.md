@@ -3,6 +3,11 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.3 (2026-12-12)
+- Companion Window: removed the native Windows title bar for a seamless unified frosted-glass frame with draggable top bar and minimalist Minimize / Close buttons only.
+- Twitch: align the video WebView2 directly to `.tw-stage`'s measured bounds so opening the live chat drawer never leaves a gap or overlap on scaled truck screens.
+- Job Computer: guard persisted Delivery Summary cards against WoT External Contract `u32::MAX` sentinel deadlines (displays clean Completed / External status instead of 71,581,430 hours).
+
 ## 2.4.2 (2026-12-12)
 - Twitch: fixed play/pause locking against player auto-resume, fixed Outbox command queue & truck spatial cab sound (`cab_sound.js`), improved Following feed discovery (captures first-party GQL headers/SideNav), and hid all webpage promo/recap overlays.
 - Spotify: switched Podcast shows, Audiobooks, and episode metadata to official Pathfinder GraphQL (`queryShowMetadataV2`, `queryPodcastEpisodes`, `queryBookChapters`, `getEpisodeOrChapter`) with `client-token` Web API fallback.

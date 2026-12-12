@@ -55,36 +55,43 @@ function OpenTwitchPlayer() {
 
   const [controls, setControls] = useState(true)
   const [qualityMenu, setQualityMenu] = useState(false)
-  const [chatWidth, setChatWidth] = useState(320)
+  const stageRef = useRef<HTMLDivElement>(null)
   const touched = useRef(0)
 
   const channel = current?.login?.toLowerCase() ?? null
   const mine = state !== null && channel !== null && state.channel?.toLowerCase() === channel
   const [startedChannel, setStartedChannel] = useState<string | null>(null)
-  if (mine && state.playing && startedChannel !== channel) {
+  if (mine && state && state.playing && startedChannel !== channel) {
     setStartedChannel(channel)
   }
-  const playing = mine ? state.playing : false
-  const buffering = mine && startedChannel === channel && state.buffering
+  const playing = mine && state ? state.playing : false
+  const buffering = mine && state !== null && startedChannel === channel && state.buffering
 
-  // Position the offscreen Twitch WebView2 cleanly (full `.carplay`, or left of chat drawer when open).
+  // Position the offscreen Twitch WebView2 directly to `.tw-stage`'s exact on-screen box
+  // (automatically matches CSS scaling, sidebar, and chat drawer width with zero gap or overlap).
   useEffect(() => {
     const place = () => {
-      const area = document.querySelector('.carplay')?.getBoundingClientRect()
-      if (!area) return
-      const drawerW = chatOpen ? Math.max(250, Math.min(340, Math.round(area.width * 0.32))) : 0
-      if (chatOpen) setChatWidth(drawerW)
+      const rect = stageRef.current?.getBoundingClientRect() ?? document.querySelector('.carplay')?.getBoundingClientRect()
+      if (!rect || rect.width < 16 || rect.height < 16) return
       const scale = window.devicePixelRatio || 1
-      const videoW = Math.max(64, area.width - drawerW)
       command({
         action: 'show',
-        x: Math.round(area.left * scale),
-        y: Math.round(area.top * scale),
-        width: Math.round(videoW * scale),
-        height: Math.round(area.height * scale),
+        x: Math.round(rect.left * scale),
+        y: Math.round(rect.top * scale),
+        width: Math.round(rect.width * scale),
+        height: Math.round(rect.height * scale),
       })
     }
-    return followTwitchArea(place)
+    const raf = requestAnimationFrame(place)
+    const stageEl = stageRef.current
+    const stageObserver = stageEl ? new ResizeObserver(place) : null
+    if (stageEl && stageObserver) stageObserver.observe(stageEl)
+    const stopArea = followTwitchArea(place)
+    return () => {
+      cancelAnimationFrame(raf)
+      stageObserver?.disconnect()
+      stopArea()
+    }
   }, [chatOpen])
 
   const touch = () => {
@@ -99,7 +106,7 @@ function OpenTwitchPlayer() {
   }, [controls, playing, qualityMenu])
 
   if (!current) return null
-  const showCover = startedChannel !== current.login && isInHost()
+  const showCover = startedChannel !== channel && isInHost()
   const shownVolume = muted ? 0 : volume
 
   const qualityLabel = (q: TwitchQuality): string => {
@@ -111,6 +118,7 @@ function OpenTwitchPlayer() {
   return (
     <div className={`tw-player${controls ? ' controls' : ''}${chatOpen ? ' chat-open' : ''}`}>
       <div
+        ref={stageRef}
         className="tw-stage"
         onPointerDown={(event) => {
           if (event.target !== event.currentTarget) return
@@ -286,7 +294,7 @@ function OpenTwitchPlayer() {
       </div>
 
       {chatOpen && (
-        <TwitchChatDrawer channel={current.login} width={chatWidth} onClose={toggleChat} />
+        <TwitchChatDrawer channel={current.login} onClose={toggleChat} />
       )}
     </div>
   )
@@ -294,11 +302,9 @@ function OpenTwitchPlayer() {
 
 function TwitchChatDrawer({
   channel,
-  width,
   onClose,
 }: {
   channel: string
-  width: number
   onClose(): void
 }) {
   const text = useText()
@@ -338,7 +344,7 @@ function TwitchChatDrawer({
   }
 
   return (
-    <aside className="tw-chat-drawer" style={{ width }} aria-label={w.chat}>
+    <aside className="tw-chat-drawer" aria-label={w.chat}>
       <header className="tw-chat-header">
         <div className="tw-chat-heading">
           <span className={`tw-chat-dot ${status}`} aria-hidden />

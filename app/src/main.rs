@@ -62,6 +62,21 @@ fn window_in_front(window: WebviewWindow) -> bool {
     window.hwnd().is_ok_and(|window| westplay_host::in_front(window.0 as isize))
 }
 
+#[tauri::command]
+fn window_minimize(window: WebviewWindow) {
+    let _ = window.minimize();
+}
+
+#[tauri::command]
+fn window_close(window: WebviewWindow) {
+    let _ = window.close();
+}
+
+#[tauri::command]
+fn window_drag(window: WebviewWindow) {
+    let _ = window.start_dragging();
+}
+
 /// The companion's page held its room still, or set it going again: for a log to tell what the room cost.
 #[tauri::command]
 fn room_held(held: bool) {
@@ -225,6 +240,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             companion_ready,
             window_in_front,
+            window_minimize,
+            window_close,
+            window_drag,
             room_held,
             set_westplay_open,
             youtube_sign_in,

@@ -35,6 +35,8 @@ export interface CompletedDelivery {
   drivenKm: number
   durationMin: number
   deadlineTotalMin: number
+  /** False for WoT External Contracts with no valid in-game minute deadline. */
+  hasDeadline?: boolean
   /** Positive = early by X min, negative = late by X min. */
   marginMin: number
   fuelUsedLitres: number
@@ -146,6 +148,7 @@ export function stepJobRun(
         drivenKm,
         durationMin,
         deadlineTotalMin,
+        hasDeadline: validDeadline,
         marginMin,
         fuelUsedLitres,
         cargoDamagePct: clampPercent(prev.lastCargoDamage),

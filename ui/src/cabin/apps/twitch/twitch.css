@@ -629,6 +629,7 @@
   min-width: 0;
   height: 100%;
   background: transparent;
+  overflow: hidden;
 }
 
 .tw-preview-backdrop {
@@ -926,6 +927,7 @@
 /* ---------- Right-Side Compact Live Chat Drawer ---------- */
 .tw-chat-drawer {
   flex: none;
+  width: clamp(260px, 28%, 380px);
   height: 100%;
   background: #101016;
   border-left: 1px solid rgba(145, 70, 255, 0.32);

@@ -54,6 +54,65 @@ button {
     sans-serif;
 }
 
+/* ---------- Frameless unified glass window chrome ---------- */
+
+.cp-drag-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 88px;
+  height: 36px;
+  z-index: 90;
+  -webkit-app-region: drag;
+}
+
+.cp-win-controls {
+  position: fixed;
+  top: 12px;
+  right: 14px;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  -webkit-app-region: no-drag;
+}
+
+.cp-win-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(245 245 250 / 0.78);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 120ms ease;
+}
+
+.cp-win-btn:hover {
+  background: rgb(255 255 255 / 0.14);
+  border-color: rgb(255 255 255 / 0.2);
+  color: #fff;
+}
+
+.cp-win-btn:active {
+  transform: scale(0.94);
+}
+
+.cp-win-btn.close:hover {
+  background: rgb(255 69 58 / 0.78);
+  border-color: rgb(255 105 97 / 0.85);
+  color: #fff;
+}
+
 /* ---------- The screen, turned aside at the right ---------- */
 
 /* Smaller than in the onboarding's steps, and turned further towards the page: it's what each section is
