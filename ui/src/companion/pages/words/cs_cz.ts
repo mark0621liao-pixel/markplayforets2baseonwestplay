@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Mapa',
     setup: 'Instalace',
     about: 'O aplikaci',
-    support: 'Podpořte mě',
+    support: 'Podpořte autora WestPlay',
   },
   state: {
     starting: 'Spouštění…',
@@ -334,7 +334,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Podpořte mě',
+    title: 'Podpořte autora WestPlay',
     sub: 'WestPlay je zdarma. Pokud vám zpříjemňuje jízdy, můžete podpořit jeho vývoj na Kreosus, jednorázově nebo každý měsíc.',
     button: 'Podpořit na Kreosus',
     note: 'Otevře Kreosus v prohlížeči.',

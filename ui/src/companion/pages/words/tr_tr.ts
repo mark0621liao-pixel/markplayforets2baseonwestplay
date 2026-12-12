@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Harita',
     setup: 'Kurulum',
     about: 'Hakkında',
-    support: 'Destek ol',
+    support: 'WestPlay geliştiricisini destekle',
   },
   state: {
     starting: 'Açılıyor…',
@@ -326,7 +326,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Destek ol',
+    title: 'WestPlay geliştiricisini destekle',
     sub: 'WestPlay ücretsiz. Yolculuklarını güzelleştiriyorsa gelişmesine Kreosus’ta bir kereliğine ya da her ay destek olabilirsin.',
     button: 'Kreosus’ta destek ol',
     note: 'Kreosus tarayıcında açılır.',

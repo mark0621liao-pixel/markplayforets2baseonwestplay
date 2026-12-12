@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Térkép',
     setup: 'Beállítás',
     about: 'Névjegy',
-    support: 'Támogass engem',
+    support: 'WestPlay készítőjének támogatása',
   },
   state: {
     starting: 'Indul…',
@@ -334,7 +334,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Támogass engem',
+    title: 'WestPlay készítőjének támogatása',
     sub: 'A WestPlay ingyenes. Ha jobbá teszi az utaidat, a Kreosuson támogathatod a fejlesztését, egyszer vagy havonta.',
     button: 'Támogatás a Kreosuson',
     note: 'Megnyitja a Kreosust a böngészőben.',

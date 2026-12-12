@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Karta',
     setup: 'Installation',
     about: 'Om',
-    support: 'Stöd mig',
+    support: 'Stöd WestPlays skapare',
   },
   state: {
     starting: 'Startar…',
@@ -332,7 +332,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Stöd mig',
+    title: 'Stöd WestPlays skapare',
     sub: 'WestPlay är gratis. Gör det dina körningar roligare kan du stödja utvecklingen på Kreosus – en gång eller varje månad.',
     button: 'Stöd på Kreosus',
     note: 'Öppnar Kreosus i webbläsaren.',

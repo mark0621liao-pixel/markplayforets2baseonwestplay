@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Bản đồ',
     setup: 'Thiết lập',
     about: 'Giới thiệu',
-    support: 'Ủng hộ tôi',
+    support: 'Ủng hộ tác giả WestPlay',
   },
   state: {
     starting: 'Đang khởi động…',
@@ -332,7 +332,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Ủng hộ tôi',
+    title: 'Ủng hộ tác giả WestPlay',
     sub: 'WestPlay miễn phí. Nếu nó giúp những chuyến đi của bạn tốt hơn, bạn có thể ủng hộ việc phát triển WestPlay trên Kreosus, một lần hoặc hằng tháng.',
     button: 'Ủng hộ trên Kreosus',
     note: 'Mở Kreosus trong trình duyệt.',

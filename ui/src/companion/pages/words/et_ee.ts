@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Kaart',
     setup: 'Seadistus',
     about: 'Teave',
-    support: 'Toeta mind',
+    support: 'Toeta WestPlay loojat',
   },
   state: {
     starting: 'Käivitumine…',
@@ -330,7 +330,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Toeta mind',
+    title: 'Toeta WestPlay loojat',
     sub: 'WestPlay on tasuta. Kui sõidud on sellega mõnusamad, saad selle arendust toetada Kreosuses, ühekordselt või igal kuul.',
     button: 'Toeta Kreosuses',
     note: 'Kreosus avaneb brauseris.',

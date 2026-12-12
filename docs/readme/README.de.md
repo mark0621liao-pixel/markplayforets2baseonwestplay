@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
       <img alt="Download MarkPlay-Setup.exe" src="https://img.shields.io/badge/Neueste%20Version-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
     </a>
     <a href="#änderungsprotokoll">
@@ -34,8 +34,8 @@
 
 ## Download &amp; Installation
 
-- **Direktdownload (ohne GitHub-Login)**: 👉 **[MarkPlay-Setup.exe (Aktuell)](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
-- **Alle Releases**: [GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest) | [Vollständiges CHANGELOG.md](../../CHANGELOG.md)
+- **Direktdownload (ohne GitHub-Login)**: 👉 **[MarkPlay-Setup.exe (Aktuell)](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
+- **Alle Releases**: [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest) | [Vollständiges CHANGELOG.md](../../CHANGELOG.md)
 
 1. **`MarkPlay-Setup.exe`** ausführen und installieren.
 2. **MarkPlay** starten – **ETS2 / ATS** werden automatisch erkannt, Plugins installiert und Karten erstellt.

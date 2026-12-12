@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
       <img alt="최신 설치 파일 다운로드" src="https://img.shields.io/badge/%EC%B5%9C%EC%8B%A0%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
     </a>
     <a href="#변경-내역">
@@ -34,8 +34,8 @@
 
 ## 다운로드 및 설치
 
-- **최신 설치 파일 (로그인 불필요)**: 👉 **[MarkPlay-Setup.exe (최신 버전)](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
-- **릴리스 목록**: [GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest) | [전체 CHANGELOG.md](../../CHANGELOG.md)
+- **최신 설치 파일 (로그인 불필요)**: 👉 **[MarkPlay-Setup.exe (최신 버전)](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
+- **릴리스 목록**: [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest) | [전체 CHANGELOG.md](../../CHANGELOG.md)
 
 1. **`MarkPlay-Setup.exe`**를 실행해 설치합니다.
 2. **MarkPlay**를 실행하면 **ETS2 / ATS**를 자동 감지하고 플러그인과 지도를 구성합니다.

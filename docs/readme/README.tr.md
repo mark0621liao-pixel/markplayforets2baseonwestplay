@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
       <img alt="MarkPlay-Setup.exe İndir" src="https://img.shields.io/badge/Son%20S%C3%BCr%C3%BCm%C3%BC%20%C4%B0ndir-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
     </a>
     <a href="#değişiklik-günlüğü">
@@ -34,8 +34,8 @@
 
 ## İndirme ve Kurulum
 
-- **Doğrudan İndir (GitHub girişi gerekmez)**: 👉 **[MarkPlay-Setup.exe (En Son Sürüm)](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
-- **Tüm Sürümler**: [GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest) | [Tam CHANGELOG.md](../../CHANGELOG.md)
+- **Doğrudan İndir (GitHub girişi gerekmez)**: 👉 **[MarkPlay-Setup.exe (En Son Sürüm)](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
+- **Tüm Sürümler**: [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest) | [Tam CHANGELOG.md](../../CHANGELOG.md)
 
 1. Kurulum için **`MarkPlay-Setup.exe`** dosyasını çalıştırın.
 2. **MarkPlay** uygulamasını açın; **ETS2 / ATS** otomatik algılanır, eklenti kurulur ve haritalar oluşturulur.

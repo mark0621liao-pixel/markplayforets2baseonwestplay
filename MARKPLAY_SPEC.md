@@ -1,6 +1,6 @@
 # MarkPlay 車機系統開發規格書
 
-> **專案定位**：以 GPLv3 開源 `WestPlay v2.4.1` 為底層架構，融合 YMN One 最實用的行車電腦與工作面板體驗，打造專屬於 ETS2／ATS 的個人化車機系統 **MarkPlay**。
+> **專案定位**：以 GPLv3 開源 `WestPlay v2.4.1` 為底層架構，強化行車電腦、工作面板與串流影音體驗，打造專為 ETS2／ATS 設計的個人化車機系統 **MarkPlay**。
 
 ---
 
@@ -10,9 +10,9 @@
 | --- | --- |
 | **產品名稱** | **MarkPlay**（保留 GPL-3.0-or-later 授權與 `Based on WestPlay v2.4.1` 來源聲明） |
 | **支援遊戲** | **Euro Truck Simulator 2（1.61 / 1.62）** 與 **American Truck Simulator（1.61 / 1.62）**<br>維持同一個伴生應用程式，分別獨立偵測、安裝插件／螢幕模組與建立地圖 |
-| **GitHub 儲存庫** | https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay |
+| **GitHub 儲存庫** | https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay |
 | **已就緒視覺資產** | MarkPlay 主圖示（款式一：CarPlay 深灰立體圓角方塊＋電光藍青色漸層立體 M），已去背寫入 `ui/public/markplay.png` 與 `app/icons/` 全套 `.png`／`.ico` |
-| **開發與編譯模式** | **本機零編譯負擔**（不裝 Rust／Node.js），透過 **GitHub Actions（`windows-latest`）** 雲端自動編譯並下載 Windows NSIS 安裝包（`.exe`） |
+| **建置與發版流程** | 透過 **GitHub Actions（`windows-latest`）** 雲端自動測試、編譯並封裝 Windows NSIS 安裝包（`.exe`） |
 | **倒車顯影原則** | 維持原版 WestPlay 行為（保留 Coaches DLC 原生倒車鏡頭自動讓位，不另做額外 3D 攝影機） |
 
 ---
@@ -22,7 +22,7 @@
 ### 2.1 品牌重塑與更新隔離
 - **開機動畫**（`ui/src/cabin/boot/BootScreen.tsx`）：開機圖示改用 `markplay.png`，展開文字改為 `MarkPlay`（不另行內建車廠品牌 Logo 圖片）。
 - **應用程式與安裝包**（`app/tauri.conf.json`、`app/tauri.release.conf.json`、伴生頁面文案）：產品名稱、視窗標題、安裝檔名稱與介面字樣全面改為 `MarkPlay`；保留 `LICENSE` 與第三方授權宣告。
-- **更新隔離**：移除／停用指向原版 `enes-less/WestPlay` 的自動更新端點，避免被官方閉源 3.0 覆蓋。
+- **更新隔離**：將自動更新端點替換為 MarkPlay 獨立簽章來源，與上游 `enes-less/WestPlay` 更新頻道隔離，避免跨分支覆蓋。
 - **共享記憶體隔離**（`crates/shared/src/lib.rs`）：遞增 `BRIDGE_VERSION`（並視需要區分命名），確保不與原版 WestPlay 插件發生記憶體結構衝突。
 
 ### 2.2 Rust 遙測層擴充（`crates/shared`、`crates/plugin`、`crates/host`）
@@ -132,7 +132,7 @@
 ## 5. 明確不在範圍內的項目（Non-Goals）
 
 - ❌ 不重製一般卡車的額外 3D 倒車鏡頭渲染（保留原版 Coaches DLC 相容即可）。
-- ❌ 不在你的本機安裝 Rust、Node.js 等大型開發工具（僅使用 GitHub Actions 雲端編譯）。
+- ❌ 不依賴本機手動封裝發版，主要編譯、簽章與打包流程皆交由 GitHub Actions 雲端自動執行。
 - ❌ 不在專案中內附 SCS 遊戲本體素材或第三方車廠商標 Logo。
 
 ---

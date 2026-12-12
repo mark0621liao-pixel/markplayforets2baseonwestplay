@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Žemėlapis',
     setup: 'Sąranka',
     about: 'Apie',
-    support: 'Paremk mane',
+    support: 'Paremk WestPlay kūrėją',
   },
   state: {
     starting: 'Paleidžiama…',
@@ -337,7 +337,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Paremk mane',
+    title: 'Paremk WestPlay kūrėją',
     sub: 'WestPlay nemokamas. Jei su juo keliauti smagiau, jo kūrimą gali paremti „Kreosus“ – vieną kartą arba kas mėnesį.',
     button: 'Paremti per „Kreosus“',
     note: '„Kreosus“ atsidaro naršyklėje.',

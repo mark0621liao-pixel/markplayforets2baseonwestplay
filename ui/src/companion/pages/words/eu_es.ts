@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Mapa',
     setup: 'Konfigurazioa',
     about: 'Honi buruz',
-    support: 'Lagun iezadazu',
+    support: 'Lagundu WestPlay-ren sortzaileari',
   },
   state: {
     starting: 'Abiarazten…',
@@ -334,7 +334,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Lagun iezadazu',
+    title: 'Lagundu WestPlay-ren sortzaileari',
     sub: 'WestPlay doakoa da. Zure bidaiak hobetzen baditu, Kreosus-en lagun diezaiokezu haren garapenari, behin edo hilero.',
     button: 'Lagundu Kreosus-en',
     note: 'Kreosus arakatzailean irekitzen du.',

@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
       <img alt="下載最新 MarkPlay-Setup.exe" src="https://img.shields.io/badge/%E4%B8%8B%E8%BC%89%E6%9C%80%E6%96%B0%E5%AE%89%E8%A3%9D%E6%AA%94-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
     </a>
     <a href="#更新日誌">
@@ -31,7 +31,7 @@
   <p>
     <img alt="Platform: Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0078D6?style=flat-square" />
     <img alt="Games: ETS2 & ATS" src="https://img.shields.io/badge/ETS2%20%26%20ATS-1.61%20%2F%201.62-0EA5E9?style=flat-square" />
-    <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/mark0621liao-pixel/markplayforets2baseonwestplay?style=flat-square&color=10B981" /></a>
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/markliao9453-pixelneon/markplayforets2baseonwestplay?style=flat-square&color=10B981" /></a>
     <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/License-GPL--3.0--or--later-6366F1?style=flat-square" /></a>
   </p>
 </div>
@@ -42,8 +42,8 @@
 
 ### 一鍵下載最新版（免登入 GitHub）
 
-- **直接下載安裝程式**：👉 **[MarkPlay-Setup.exe（最新版本）](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
-- **查看所有版本與更新紀錄**：[GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest) ｜ [完整 CHANGELOG.md](CHANGELOG.md)
+- **直接下載安裝程式**：👉 **[MarkPlay-Setup.exe（最新版本）](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
+- **查看所有版本與更新紀錄**：[GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest) ｜ [完整 CHANGELOG.md](CHANGELOG.md)
 
 ### 安裝與使用步驟
 
@@ -92,7 +92,7 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 ## 更新日誌
 
-> 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases)。
+> 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
 ### v2.4.10（2026-12-12）
 - **Twitch 全球語系支援**：支援 30 種直播語言並自動依介面語系優先顯示在地頻道。

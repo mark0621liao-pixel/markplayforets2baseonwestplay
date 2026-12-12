@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'Karte',
     setup: 'Iestatīšana',
     about: 'Par',
-    support: 'Atbalsti mani',
+    support: 'Atbalsti WestPlay autoru',
   },
   state: {
     starting: 'Startē…',
@@ -332,7 +332,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'Atbalsti mani',
+    title: 'Atbalsti WestPlay autoru',
     sub: 'WestPlay ir bez maksas. Ja ar to braukt ir jaukāk, tā izstrādi vari atbalstīt vietnē Kreosus — vienreiz vai katru mēnesi.',
     button: 'Atbalstīt vietnē Kreosus',
     note: 'Kreosus atvērsies pārlūkā.',

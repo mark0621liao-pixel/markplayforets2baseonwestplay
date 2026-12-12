@@ -9,7 +9,7 @@ export const words: CompanionWords = {
     map: 'რუკა',
     setup: 'დაყენება',
     about: 'შესახებ',
-    support: 'დამიჭირეთ მხარი',
+    support: 'WestPlay-ის ავტორის მხარდაჭერა',
   },
   state: {
     starting: 'გაშვება…',
@@ -335,7 +335,7 @@ export const words: CompanionWords = {
     },
   },
   support: {
-    title: 'დამიჭირეთ მხარი',
+    title: 'WestPlay-ის ავტორის მხარდაჭერა',
     sub: 'WestPlay უფასოა. თუ ის მგზავრობას გილამაზებთ, მის განვითარებას Kreosus-ზე შეგიძლიათ დაუჭიროთ მხარი, ერთჯერადად ან ყოველთვიურად.',
     button: 'მხარდაჭერა Kreosus-ზე',
     note: 'Kreosus ბრაუზერში გაიხსნება.',

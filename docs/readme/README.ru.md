@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
       <img alt="Скачать MarkPlay-Setup.exe" src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
     </a>
     <a href="#список-изменений">
@@ -34,8 +34,8 @@
 
 ## Скачивание и установка
 
-- **Прямое скачивание (без входа в GitHub)**: 👉 **[MarkPlay-Setup.exe (Последняя версия)](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
-- **Все релизы**: [GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest) | [Полный CHANGELOG.md](../../CHANGELOG.md)
+- **Прямое скачивание (без входа в GitHub)**: 👉 **[MarkPlay-Setup.exe (Последняя версия)](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
+- **Все релизы**: [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest) | [Полный CHANGELOG.md](../../CHANGELOG.md)
 
 1. Запустите **`MarkPlay-Setup.exe`** для установки.
 2. Откройте **MarkPlay** — приложение автоматически найдёт **ETS2 / ATS**, установит плагин и соберёт карты.

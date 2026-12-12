@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
       <img alt="下载最新 MarkPlay-Setup.exe" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E6%9C%80%E6%96%B0%E5%AE%89%E8%A3%85%E5%8C%85-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
     </a>
     <a href="#更新日志">
@@ -34,8 +34,8 @@
 
 ## 下载与安装
 
-- **一键下载安装包（免登录 GitHub）**：👉 **[MarkPlay-Setup.exe（最新版本）](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
-- **历史版本与发布页**：[GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest) ｜ [完整更新日志](../../CHANGELOG.md)
+- **一键下载安装包（免登录 GitHub）**：👉 **[MarkPlay-Setup.exe（最新版本）](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
+- **历史版本与发布页**：[GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest) ｜ [完整更新日志](../../CHANGELOG.md)
 
 1. 运行 **`MarkPlay-Setup.exe`** 完成安装。
 2. 打开 **MarkPlay** 伴生程序，自动检测本机 **ETS2 / ATS** 并安装插件、屏幕模组与地图。

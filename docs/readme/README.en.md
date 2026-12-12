@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
       <img alt="Download MarkPlay-Setup.exe" src="https://img.shields.io/badge/Download%20Latest-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
     </a>
     <a href="#changelog">
@@ -34,8 +34,8 @@
 
 ## Download &amp; Install
 
-- **Direct Installer (No GitHub login required)**: 👉 **[MarkPlay-Setup.exe (Latest)](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
-- **All Releases**: [GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest) | [Full CHANGELOG.md](../../CHANGELOG.md)
+- **Direct Installer (No GitHub login required)**: 👉 **[MarkPlay-Setup.exe (Latest)](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
+- **All Releases**: [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest) | [Full CHANGELOG.md](../../CHANGELOG.md)
 
 1. Run **`MarkPlay-Setup.exe`** to install.
 2. Launch **MarkPlay** to auto-detect your **ETS2 / ATS** installs, install the telemetry plugin &amp; screen mod, and build your map.
