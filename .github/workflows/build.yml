@@ -3,6 +3,9 @@ name: Build MarkPlay (Windows)
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/readme/**'
   workflow_dispatch:
 
 concurrency:
@@ -65,7 +68,6 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           $exe = Get-ChildItem -Path target/release/bundle/nsis -Filter '*.exe' | Select-Object -First 1
@@ -160,50 +162,9 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release delete latest --yes --cleanup-tag
           }
+          $global:LASTEXITCODE = 0
           $ErrorActionPreference = 'Stop'
-
-          # 3. Optional transition mirror to legacy `markplay-releases` so older installs (v2.4.1-v2.4.3)
-          #    auto-update to this version and migrate seamlessly to the main repo endpoint.
-          #    Automatically skips without error once RELEASES_TOKEN or the legacy repo is removed.
-          if ($env:RELEASES_TOKEN -and $sig) {
-            $mirrorRepo = 'mark0621liao-pixel/markplay-releases'
-            $env:GH_TOKEN = $env:RELEASES_TOKEN
-            $ErrorActionPreference = 'Continue'
-            gh api "repos/$mirrorRepo" 2>&1 | Out-Null
-            if ($LASTEXITCODE -eq 0) {
-              $mirrorDir = Join-Path $env:RUNNER_TEMP 'mirror-feed'
-              New-Item -ItemType Directory -Path $mirrorDir -Force | Out-Null
-              $mirrorJson = Join-Path $mirrorDir 'latest.json'
-              $mirrorManifest = [ordered]@{
-                version   = $version
-                notes     = $releaseNotes
-                pub_date  = $pubDate
-                platforms = [ordered]@{
-                  'windows-x86_64' = [ordered]@{
-                    signature = $sig
-                    url       = "https://github.com/$mirrorRepo/releases/download/$tag/MarkPlay-Setup.exe"
-                  }
-                }
-              } | ConvertTo-Json -Depth 6
-              Set-Content -Path $mirrorJson -Value $mirrorManifest -Encoding utf8NoBOM
-
-              gh release view $tag --repo $mirrorRepo 2>&1 | Out-Null
-              if ($LASTEXITCODE -eq 0) {
-                gh release upload $tag MarkPlay-Setup.exe $mirrorJson --repo $mirrorRepo --clobber
-                gh release edit $tag --repo $mirrorRepo --title "MarkPlay $version" --notes-file $notesFile --latest
-              } else {
-                gh release create $tag MarkPlay-Setup.exe $mirrorJson --repo $mirrorRepo --title "MarkPlay $version" --notes-file $notesFile --latest
-              }
-              if ($LASTEXITCODE -ne 0) {
-                Write-Warning "Optional mirror to $mirrorRepo returned exit code $LASTEXITCODE; continuing."
-              }
-            } else {
-              Write-Host "Legacy mirror repo $mirrorRepo unavailable or token revoked; skipping optional mirror."
-            }
-            $ErrorActionPreference = 'Stop'
-          } else {
-            Write-Host 'RELEASES_TOKEN not set; skipping optional legacy markplay-releases mirror.'
-          }
+          exit 0
 
       - name: Upload MarkPlay Windows Installer
         uses: actions/upload-artifact@v4
