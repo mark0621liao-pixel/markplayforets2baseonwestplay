@@ -1,0 +1,96 @@
+name: Sync GitHub Release Notes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'CHANGELOG.md'
+      - '.github/workflows/sync-releases.yml'
+  workflow_dispatch:
+
+jobs:
+  sync-notes:
+    name: Sync Release Pages & latest.json Notes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update published GitHub Releases and latest.json notes from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          conf = json.loads(Path("app/tauri.conf.json").read_text(encoding="utf-8"))
+          current_version = conf["version"]
+
+          # Parse every `## X.Y.Z ...` section from CHANGELOG.md
+          pattern = re.compile(r"(?ms)^##\s+v?(\d+\.\d+(?:\.\d+)*)[^\r\n]*\r?\n(.*?)(?=^##\s+|\Z)")
+          sections = {m.group(1): m.group(2).strip() for m in pattern.finditer(changelog)}
+
+          # Extract multi-version updater notes from current_version down to (excluding) 2.4.1
+          escaped = re.escape(current_version)
+          multi_match = re.search(rf"(?ms)(^##\s+v?{escaped}\b.*?)(?=^##\s+v?2\.4\.1\b|\Z)", changelog)
+          multi_notes = multi_match.group(1).strip() if multi_match else sections.get(current_version, "")
+
+          raw = subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/releases", "--paginate"],
+              text=True,
+          )
+          releases = json.loads(raw)
+
+          with tempfile.TemporaryDirectory() as tmpdir:
+              tmp = Path(tmpdir)
+              for rel in releases:
+                  tag = rel.get("tag_name", "")
+                  if not tag.startswith("v"):
+                      continue
+                  ver = tag[1:]
+                  if ver in sections:
+                      new_body = sections[ver]
+                  elif ver == "2.4.4":
+                      new_body = "- 自動更新維護版本 / Auto-updater maintenance release."
+                  else:
+                      continue
+
+                  if (rel.get("body") or "").strip() != new_body.strip():
+                      notes_path = tmp / f"{tag}.md"
+                      notes_path.write_text(new_body, encoding="utf-8")
+                      subprocess.check_call(
+                          ["gh", "release", "edit", tag, "--notes-file", str(notes_path)]
+                      )
+                      print(f"Updated release notes for {tag}")
+
+                  # Refresh `latest.json` notes on the current version while keeping signature & URL intact
+                  if ver == current_version and multi_notes:
+                      assets = [a.get("name") for a in rel.get("assets", [])]
+                      if "latest.json" in assets:
+                          subprocess.check_call(
+                              ["gh", "release", "download", tag, "-p", "latest.json", "-D", str(tmp), "--clobber"]
+                          )
+                          manifest_path = tmp / "latest.json"
+                          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                          if manifest.get("notes") != multi_notes:
+                              manifest["notes"] = multi_notes
+                              manifest_path.write_text(
+                                  json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                                  encoding="utf-8",
+                              )
+                              subprocess.check_call(
+                                  ["gh", "release", "upload", tag, str(manifest_path), "--clobber"]
+                              )
+                              print(f"Updated latest.json notes on {tag}")
+          PY

@@ -6,6 +6,10 @@ on:
     paths-ignore:
       - 'README.md'
       - 'docs/readme/**'
+      - 'CHANGELOG.md'
+      - 'MARKPLAY_SPEC.md'
+      - '.agents/**'
+      - '.github/workflows/sync-releases.yml'
   workflow_dispatch:
 
 concurrency:
