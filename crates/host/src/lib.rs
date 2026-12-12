@@ -371,6 +371,8 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     // The coach the player is in: its driver's and its passengers' speakers, by its body as the game tells it the
     // moment the player gets in (`speakers::coach`: its model and axles; never the save).
     let mut coach_sets: Option<(Vec<speakers::Speaker>, Vec<speakers::Speaker>)> = None;
+    // Generic symmetric 2-way front stage for unlisted/mod trucks (e.g. Fuso, ATS), built from `truck.head`.
+    let mut generic_speakers: Option<Vec<speakers::Speaker>> = None;
     let mut player_messages: Vec<String> = Vec::new();
     // The game's GPS route, and the truck's progress along it, kept to send again when the page reloads.
     let route_watch = RouteWatch::start(bridge.clone(), map_watch.played.clone());
@@ -465,6 +467,14 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     let mut twitch: Option<twitch::Twitch> = None;
     let mut twitch_message: Option<String> = None;
     let mut twitch_account_message: Option<String> = None;
+    let boot_now = Instant::now();
+    let mut youtube_idle = IdleTrack::new(boot_now);
+    let mut spotify_idle = IdleTrack::new(boot_now);
+    let mut apple_music_idle = IdleTrack::new(boot_now);
+    let mut youtube_music_idle = IdleTrack::new(boot_now);
+    let mut music_player_idle = IdleTrack::new(boot_now);
+    let mut safari_idle = IdleTrack::new(boot_now);
+    let mut twitch_idle = IdleTrack::new(boot_now);
     let (mut twitch_window_open, mut twitch_confirming) = (false, false);
     // The settings generation last applied (`None`: apply them once at startup).
     let mut applied_settings = None;
@@ -542,6 +552,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         if let Some(action) = config.accounts.youtube.take()
             && let Some(player) = start_youtube(&mut youtube, &stage, &config)
         {
+            youtube_idle.touch(Instant::now());
             match action {
                 AccountAction::SignIn => drop(player.command(&youtube::Command::SignIn)),
                 AccountAction::SignOut => {
@@ -557,6 +568,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         if let Some(action) = config.accounts.spotify.take()
             && let Some(player) = start_spotify(&mut spotify, &stage, &config)
         {
+            spotify_idle.touch(Instant::now());
             let _ = player.command(&match action {
                 AccountAction::SignIn => spotify::Command::SignIn,
                 AccountAction::SignOut => spotify::Command::SignOut,
@@ -566,6 +578,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         if let Some(action) = config.accounts.apple_music.take()
             && let Some(player) = start_apple_music(&mut apple_music, &stage, &config)
         {
+            apple_music_idle.touch(Instant::now());
             let _ = player.command(&match action {
                 AccountAction::SignIn => apple_music::Command::SignIn,
                 AccountAction::SignOut => apple_music::Command::SignOut,
@@ -575,6 +588,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         if let Some(action) = config.accounts.twitch.take()
             && let Some(player) = start_twitch(&mut twitch, &stage, &config)
         {
+            twitch_idle.touch(Instant::now());
             let _ = player.command(&match action {
                 AccountAction::SignIn => twitch::Command::SignIn,
                 AccountAction::SignOut => twitch::Command::SignOut,
@@ -1011,15 +1025,23 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     }
                 }
                 Some(PageMessage::Youtube { command }) => {
+                    let now = Instant::now();
                     if command == youtube::Command::Close {
                         if let Some(closing) = youtube.take() {
                             closing.close(&stage);
                         }
+                        youtube_idle = IdleTrack::new(now);
                         youtube_message = None;
                         let _ = webview.post_json(&youtube::state_message(None));
                     } else if youtube.is_none() && matches!(command, youtube::Command::Hide) {
                         // Nothing to hide: YouTube isn't running (a page reloading says it anyway).
                     } else if let Some(player) = start_youtube(&mut youtube, &stage, &config) {
+                        match command {
+                            youtube::Command::Show { .. } => youtube_idle.set_visible(true, now),
+                            youtube::Command::Hide => youtube_idle.set_visible(false, now),
+                            youtube::Command::Pause => {}
+                            _ => youtube_idle.touch(now),
+                        }
                         let _ = player.command(&command);
                         // YouTube Music shares the sign-in: its page again, signed out.
                         if command == youtube::Command::SignOut
@@ -1030,10 +1052,12 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     }
                 }
                 Some(PageMessage::Twitch { command }) => {
+                    let now = Instant::now();
                     if command == twitch::Command::Close {
                         if let Some(closing) = twitch.take() {
                             closing.close(&stage);
                         }
+                        twitch_idle = IdleTrack::new(now);
                         twitch_message = None;
                         let _ = webview.post_json(&twitch::state_message(None));
                     } else if twitch.is_none()
@@ -1041,6 +1065,12 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     {
                         // Nothing to hide or pause: Twitch isn't running.
                     } else if let Some(player) = start_twitch(&mut twitch, &stage, &config) {
+                        match command {
+                            twitch::Command::Show { .. } => twitch_idle.set_visible(true, now),
+                            twitch::Command::Hide | twitch::Command::Stop => twitch_idle.set_visible(false, now),
+                            twitch::Command::Pause => {}
+                            _ => twitch_idle.touch(now),
+                        }
                         let _ = player.command(&command);
                     }
                 }
@@ -1048,6 +1078,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     if spotify.is_none() && matches!(command, spotify::Command::Pause) {
                         // Nothing to pause: Spotify isn't running.
                     } else if let Some(player) = start_spotify(&mut spotify, &stage, &config) {
+                        if !matches!(command, spotify::Command::Pause) {
+                            spotify_idle.touch(Instant::now());
+                        }
                         let _ = player.command(&command);
                     }
                 }
@@ -1055,6 +1088,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     if apple_music.is_none() && matches!(command, apple_music::Command::Pause) {
                         // Nothing to pause: Apple Music isn't running.
                     } else if let Some(player) = start_apple_music(&mut apple_music, &stage, &config) {
+                        if !matches!(command, apple_music::Command::Pause) {
+                            apple_music_idle.touch(Instant::now());
+                        }
                         let _ = player.command(&command);
                     }
                 }
@@ -1062,6 +1098,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     if youtube_music.is_none() && matches!(command, youtube_music::Command::Pause) {
                         // Nothing to pause: YouTube Music isn't running.
                     } else if let Some(player) = start_youtube_music(&mut youtube_music, &stage, &config) {
+                        if !matches!(command, youtube_music::Command::Pause) {
+                            youtube_music_idle.touch(Instant::now());
+                        }
                         let _ = player.command(&command);
                         // YouTube shares the sign-in: its page again, signed out.
                         if command == youtube_music::Command::SignOut
@@ -1075,6 +1114,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     if music_player.is_none() && matches!(command, music_folder::Command::Pause) {
                         // Nothing to pause: Player's player isn't running.
                     } else if let Some(player) = start_music_player(&mut music_player, &stage, &config, music_dir.as_deref()) {
+                        if !matches!(command, music_folder::Command::Pause) {
+                            music_player_idle.touch(Instant::now());
+                        }
                         let _ = player.command(&command);
                     }
                 }
@@ -1089,9 +1131,17 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     );
                     if !(safari.is_none() && idle)
                         && let Some(browser) = start_safari(&mut safari, &config, &webview)
-                        && let Err(e) = browser.command(&stage, &command)
                     {
-                        log!("[safari] couldn't do what the cab asked: {e}");
+                        let now = Instant::now();
+                        match command {
+                            safari::Command::Show { .. } => safari_idle.set_visible(true, now),
+                            safari::Command::Hide { .. } => safari_idle.set_visible(false, now),
+                            _ if !idle => safari_idle.touch(now),
+                            _ => {}
+                        }
+                        if let Err(e) = browser.command(&stage, &command) {
+                            log!("[safari] couldn't do what the cab asked: {e}");
+                        }
                     }
                 }
                 Some(PageMessage::Typing { selection }) => {
@@ -1276,11 +1326,15 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             }
         }
 
-        // How YouTube's player plays, for the page; its WebView failing closes it (the page opens it again).
+        // How YouTube's player plays, for the page; its WebView failing or sitting idle closes it (reopened lazily).
+        let idle_now = Instant::now();
         if let Some(player) = &youtube {
-            if player.failed() || players_closing {
+            let idle_close = youtube_idle.is_idle(idle_now, youtube_window_open || youtube_confirming);
+            if player.failed() || players_closing || idle_close {
                 if players_closing {
                     log!("[youtube] closed with the game");
+                } else if idle_close && !player.failed() {
+                    log!("[youtube] closed after {} s idle to free memory", PLAYER_IDLE_CLOSE.as_secs());
                 } else {
                     log!("[youtube] its browser failed: closed, the page opens it again");
                 }
@@ -1290,6 +1344,8 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 if let Some(failed) = youtube.take() {
                     failed.close(&stage);
                 }
+                youtube_idle = IdleTrack::new(idle_now);
+                youtube_was_playing = false;
                 youtube_message = None;
                 let _ = webview.post_json(&youtube::state_message(None));
             } else {
@@ -1348,6 +1404,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                                 log!("[youtube] {video} stopped to buffer at {:.1} s", latest.time);
                             }
                             youtube_was_playing = latest.state == 1;
+                            youtube_idle.set_playing(latest.state == 1 || latest.state == 3, idle_now);
                             // Playing with its picture not over the whole page (players, 2026-10-27: the next
                             // video small in the top left): what the page has, once a video and look.
                             if let Some(picture) = &latest.picture {
@@ -1371,11 +1428,15 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         }
 
         // What Spotify's page says (signed in, playing) and its sign-in window, for the page; its WebView
-        // failing closes it (the page opens it again).
+        // failing or sitting idle closes it (the page opens it again, keeping cookies).
         if let Some(player) = &spotify {
-            if player.failed() || players_closing {
+            let idle_close = spotify_idle.is_idle(idle_now, spotify_signing_in || spotify_confirming);
+            if player.failed() || players_closing || idle_close {
+                let keep_account = idle_close && !player.failed() && !players_closing;
                 if players_closing {
                     log!("[spotify] closed with the game");
+                } else if keep_account {
+                    log!("[spotify] closed after {} s idle to free memory", PLAYER_IDLE_CLOSE.as_secs());
                 } else {
                     log!("[spotify] its browser failed: closed, the page opens it again");
                 }
@@ -1385,12 +1446,15 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 if let Some(failed) = spotify.take() {
                     failed.close(&stage);
                 }
+                spotify_idle = IdleTrack::new(idle_now);
                 spotify_state = None;
                 spotify_playback = None;
-                status.spotify_signed_in = None;
-                status.spotify_signing_in = false;
-                spotify_confirming = false;
-                (config.on_status)(&status);
+                if !keep_account {
+                    status.spotify_signed_in = None;
+                    status.spotify_signing_in = false;
+                    spotify_confirming = false;
+                    (config.on_status)(&status);
+                }
                 let _ = webview.post_json(&spotify::state_message(None, false));
                 let _ = webview.post_json(&spotify::playback_message(None));
             } else {
@@ -1427,6 +1491,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         spotify::Report::Playback(playback) => {
                             // What plays on the account's other devices (a phone) isn't this player's.
                             let here = playback.as_deref().filter(|playback| playback.here != Some(false));
+                            spotify_idle.set_playing(here.is_some_and(|p| p.playing), idle_now);
                             let heard = here.map(|playback| play_log::Heard {
                                 doing: if playback.playing {
                                     play_log::Doing::Playing
@@ -1451,11 +1516,15 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             }
         }
 
-        // What Apple Music's page says, and its sign-in window, for the page; its WebView failing closes it.
+        // What Apple Music's page says, and its sign-in window, for the page; failing or idle closes it.
         if let Some(player) = &apple_music {
-            if player.failed() || players_closing {
+            let idle_close = apple_music_idle.is_idle(idle_now, apple_music_window_open || apple_music_confirming);
+            if player.failed() || players_closing || idle_close {
+                let keep_account = idle_close && !player.failed() && !players_closing;
                 if players_closing {
                     log!("[apple music] closed with the game");
+                } else if keep_account {
+                    log!("[apple music] closed after {} s idle to free memory", PLAYER_IDLE_CLOSE.as_secs());
                 } else {
                     log!("[apple music] its browser failed: closed, the page opens it again");
                 }
@@ -1465,12 +1534,15 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 if let Some(failed) = apple_music.take() {
                     failed.close(&stage);
                 }
+                apple_music_idle = IdleTrack::new(idle_now);
                 apple_music_state = None;
                 apple_music_playback = None;
-                (apple_music_window_open, apple_music_confirming) = (false, false);
-                status.apple_music_signed_in = None;
-                status.apple_music_signing_in = false;
-                (config.on_status)(&status);
+                if !keep_account {
+                    (apple_music_window_open, apple_music_confirming) = (false, false);
+                    status.apple_music_signed_in = None;
+                    status.apple_music_signing_in = false;
+                    (config.on_status)(&status);
+                }
                 let _ = webview.post_json(&apple_music::state_message(None, false));
                 let _ = webview.post_json(&apple_music::playback_message(None));
             } else {
@@ -1505,6 +1577,10 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         // Times only (never what played): for the log.
                         apple_music::Report::Timing(timing) => log!("{}", timing.line()),
                         apple_music::Report::Playback(playback) => {
+                            apple_music_idle.set_playing(
+                                playback.as_deref().is_some_and(|p| p.playing || p.loading),
+                                idle_now,
+                            );
                             let heard = playback.as_deref().map(|playback| play_log::Heard {
                                 doing: play_log::doing(playback.loading, playback.playing),
                                 track: playback.track.as_ref().map(|track| track.id.as_str()),
@@ -1531,11 +1607,14 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             }
         }
 
-        // What Player's page says, for the page; its WebView failing closes it, as the game closing does.
+        // What Player's page says, for the page; failing, game closing, or idle closes it.
         if let Some(player) = &music_player {
-            if player.failed() || players_closing {
+            let idle_close = music_player_idle.is_idle(idle_now, false);
+            if player.failed() || players_closing || idle_close {
                 if players_closing {
                     log!("[player] closed with the game");
+                } else if idle_close && !player.failed() {
+                    log!("[player] closed after {} s idle to free memory", PLAYER_IDLE_CLOSE.as_secs());
                 } else {
                     log!("[player] its browser failed: closed, the page opens it again");
                 }
@@ -1545,6 +1624,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 if let Some(failed) = music_player.take() {
                     failed.close(&stage);
                 }
+                music_player_idle = IdleTrack::new(idle_now);
                 music_player_playback = None;
                 let _ = webview.post_json(&music_folder::playback_message(None));
             } else {
@@ -1554,6 +1634,10 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                             let _ = webview.post_json(&speakers::spectrum_message(&bars));
                         }
                         music_folder::Report::Playback(playback) => {
+                            music_player_idle.set_playing(
+                                playback.as_deref().is_some_and(|p| p.playing || p.loading),
+                                idle_now,
+                            );
                             // Times only in the log, never the song.
                             let heard = playback.as_deref().map(|playback| play_log::Heard {
                                 doing: play_log::doing(playback.loading, playback.playing),
@@ -1584,14 +1668,20 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     safari::Report::Closed { tab } | safari::Report::LetGo { tab } => {
                         safari_tabs.remove(tab);
                     }
-                    safari::Report::Playing(playing) => safari_playing = *playing,
+                    safari::Report::Playing(playing) => {
+                        safari_playing = *playing;
+                        safari_idle.set_playing(*playing, idle_now);
+                    }
                     _ => {}
                 }
                 let _ = webview.post_json(&message);
             }
-            if browser.failed() || players_closing {
+            let safari_idle_close = safari_idle.is_idle(idle_now, false);
+            if browser.failed() || players_closing || safari_idle_close {
                 if players_closing {
                     log!("[safari] closed with the game");
+                } else if safari_idle_close && !browser.failed() {
+                    log!("[safari] closed after {} s idle to free memory", PLAYER_IDLE_CLOSE.as_secs());
                 } else {
                     log!("[safari] its browser failed: closed, the page opens it again");
                 }
@@ -1601,6 +1691,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 if let Some(gone) = safari.take() {
                     gone.close(&stage);
                 }
+                safari_idle = IdleTrack::new(idle_now);
                 safari_tabs.clear();
                 if safari_playing {
                     safari_playing = false;
@@ -1609,21 +1700,29 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             }
         }
 
-        // What Twitch's page says, for the page and the companion; its WebView failing closes it.
+        // What Twitch's page says, for the page and the companion; failing or idle closes it.
         if let Some(player) = &twitch {
-            if player.failed() || (players_closing && !player.has_sign_in_window()) {
+            let twitch_signing = twitch_window_open || twitch_confirming || player.has_sign_in_window();
+            let idle_close = twitch_idle.is_idle(idle_now, twitch_signing);
+            if player.failed() || (players_closing && !player.has_sign_in_window()) || idle_close {
+                let keep_account = idle_close && !player.failed() && !players_closing;
                 if players_closing {
                     log!("[twitch] closed with the game");
+                } else if keep_account {
+                    log!("[twitch] closed after {} s idle to free memory", PLAYER_IDLE_CLOSE.as_secs());
                 } else {
                     log!("[twitch] its browser failed: closed, the page opens it again");
                 }
                 if let Some(failed) = twitch.take() {
                     failed.close(&stage);
                 }
+                twitch_idle = IdleTrack::new(idle_now);
                 twitch_message = None;
-                (twitch_window_open, twitch_confirming) = (false, false);
-                status.twitch_signing_in = false;
-                (config.on_status)(&status);
+                if !keep_account {
+                    (twitch_window_open, twitch_confirming) = (false, false);
+                    status.twitch_signing_in = false;
+                    (config.on_status)(&status);
+                }
                 let _ = webview.post_json(&twitch::state_message(None));
             } else {
                 let mut latest_state = None;
@@ -1655,7 +1754,10 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                             status.twitch_signing_in = twitch_window_open || twitch_confirming;
                             (config.on_status)(&status);
                         }
-                        twitch::Report::State(state) => latest_state = Some(state),
+                        twitch::Report::State(state) => {
+                            twitch_idle.set_playing(state.playing || state.buffering, idle_now);
+                            latest_state = Some(state);
+                        }
                     }
                 }
                 if let Some(state) = latest_state {
@@ -1666,11 +1768,16 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             }
         }
 
-        // What YouTube Music's page says, and its sign-in window, for the page; its WebView failing closes it.
+        // What YouTube Music's page says, and its sign-in window, for the page; failing or idle closes it.
         if let Some(player) = &youtube_music {
-            if player.failed() || players_closing {
+            let idle_close =
+                youtube_music_idle.is_idle(idle_now, youtube_music_window_open || youtube_music_confirming);
+            if player.failed() || players_closing || idle_close {
+                let keep_account = idle_close && !player.failed() && !players_closing;
                 if players_closing {
                     log!("[youtube music] closed with the game");
+                } else if keep_account {
+                    log!("[youtube music] closed after {} s idle to free memory", PLAYER_IDLE_CLOSE.as_secs());
                 } else {
                     log!("[youtube music] its browser failed: closed, the page opens it again");
                 }
@@ -1680,9 +1787,12 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 if let Some(failed) = youtube_music.take() {
                     failed.close(&stage);
                 }
+                youtube_music_idle = IdleTrack::new(idle_now);
                 youtube_music_state = None;
                 youtube_music_playback = None;
-                (youtube_music_window_open, youtube_music_confirming) = (false, false);
+                if !keep_account {
+                    (youtube_music_window_open, youtube_music_confirming) = (false, false);
+                }
                 let _ = webview.post_json(&youtube_music::state_message(None, false));
                 let _ = webview.post_json(&youtube_music::playback_message(None));
             } else {
@@ -1721,6 +1831,10 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         // Times only (never what played): for the log.
                         youtube_music::Report::Timing(timing) => log!("{}", timing.line()),
                         youtube_music::Report::Playback(playback) => {
+                            youtube_music_idle.set_playing(
+                                playback.as_deref().is_some_and(|p| p.playing || p.loading),
+                                idle_now,
+                            );
                             let heard = playback.as_deref().map(|playback| play_log::Heard {
                                 doing: play_log::doing(playback.loading, playback.playing),
                                 track: Some(playback.track.video.as_str()),
@@ -1786,15 +1900,17 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             let turn = game_settings.camera().steering_turn(telemetry.steering);
             let head = speakers::Head::of(telemetry).turned(turn);
             // The truck's speakers: a coach's driver's or its passengers' as the companion's setting chooses; its
-            // parts' for a truck whose speakers come with them (none until they're found), else its own.
+            // parts' for a truck whose speakers come with them, its stock layout, or a generic 2-way stage.
             let truck_speakers = match (&coach_sets, &part_speakers) {
                 (Some((driver, passengers)), _) => Some(match config.settings.get().sound.coach {
                     settings::CoachSpeakers::Driver => driver.as_slice(),
                     settings::CoachSpeakers::Passengers => passengers.as_slice(),
                 }),
-                (None, Some(found)) if found.truck == *truck => found.speakers.as_deref(),
-                _ if speakers::by_parts(truck.id.as_str()) => None,
-                _ => speakers::in_truck(truck.id.as_str()),
+                (None, Some(found)) if found.truck == *truck => {
+                    found.speakers.as_deref().or(generic_speakers.as_deref())
+                }
+                _ if speakers::by_parts(truck.id.as_str()) => generic_speakers.as_deref(),
+                _ => speakers::in_truck(truck.id.as_str()).or(generic_speakers.as_deref()),
             };
             if let Some(player) = &youtube {
                 let _ = player.cab(truck_speakers, head, outside, distance, equalizer, spectrum);
@@ -1872,6 +1988,24 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     let (id, plate) = (truck.id.as_str(), truck.plate.as_str());
                     log!("speakers: {id} ({plate}): no coach body on {} axles", truck.axles);
                 }
+                generic_speakers = if coach_sets.is_none()
+                    && !speakers::is_coach(truck.id.as_str())
+                    && speakers::in_truck(truck.id.as_str()).is_none()
+                    && !truck.id.as_str().is_empty()
+                {
+                    let set = speakers::generic_for_head(truck.head);
+                    if set.is_some() && !speakers::by_parts(truck.id.as_str()) {
+                        log!(
+                            "speakers: {} ({}): generic 2-way cab layout from head {:?}",
+                            truck.id.as_str(),
+                            truck.plate.as_str(),
+                            truck.head
+                        );
+                    }
+                    set
+                } else {
+                    None
+                };
                 player_watch.truck(truck);
                 let message = serde_json::json!({ "type": "truck", "data": truck });
                 let _ = webview.post_json(&message.to_string());
@@ -2628,6 +2762,50 @@ impl From<PageRouteAction> for westplay_shared::RouteAction {
     }
 }
 
+/// Background WebView2 players (YouTube, Twitch, Spotify, Apple Music, YouTube Music, Local Player,
+/// Safari) are automatically closed after this idle duration (hidden, paused, and not signing in) to
+/// free Chromium RAM while preserving cookies for instant lazy reopen on next use.
+const PLAYER_IDLE_CLOSE: Duration = Duration::from_secs(180);
+
+#[derive(Clone, Copy, Debug)]
+struct IdleTrack {
+    last_active: Instant,
+    playing: bool,
+    visible: bool,
+}
+
+impl IdleTrack {
+    fn new(now: Instant) -> Self {
+        Self { last_active: now, playing: false, visible: false }
+    }
+
+    fn touch(&mut self, now: Instant) {
+        self.last_active = now;
+    }
+
+    fn set_playing(&mut self, playing: bool, now: Instant) {
+        if self.playing != playing || playing {
+            self.last_active = now;
+        }
+        self.playing = playing;
+    }
+
+    fn set_visible(&mut self, visible: bool, now: Instant) {
+        if self.visible != visible || visible {
+            self.last_active = now;
+        }
+        self.visible = visible;
+    }
+
+    fn is_idle(&mut self, now: Instant, signing_in: bool) -> bool {
+        if self.playing || self.visible || signing_in {
+            self.last_active = now;
+            return false;
+        }
+        now.saturating_duration_since(self.last_active) >= PLAYER_IDLE_CLOSE
+    }
+}
+
 /// `{"type":"westplay","open":true}`: open (or close) WestPlay on the truck's screen.
 fn westplay_message(open: bool) -> String {
     serde_json::json!({ "type": "westplay", "open": open }).to_string()
@@ -3198,5 +3376,28 @@ mod tests {
         assert_eq!(screen_message(0), r#"{"layout":null,"type":"screen"}"#);
         assert_eq!(screen_message(1), r#"{"layout":"generic","type":"screen"}"#);
         assert_eq!(screen_message(999), r#"{"layout":null,"type":"screen"}"#);
+    }
+
+    #[test]
+    fn idle_track_reclaims_only_when_hidden_paused_and_not_signing_in() {
+        let start = std::time::Instant::now();
+        let mut track = super::IdleTrack::new(start);
+        assert!(!track.is_idle(start + std::time::Duration::from_secs(60), false));
+        assert!(track.is_idle(start + super::PLAYER_IDLE_CLOSE, false));
+
+        // Playing or visible keeps it alive and resets the countdown once stopped.
+        let mut playing = super::IdleTrack::new(start);
+        playing.set_playing(true, start);
+        assert!(!playing.is_idle(start + super::PLAYER_IDLE_CLOSE * 2, false));
+        playing.set_playing(false, start + super::PLAYER_IDLE_CLOSE * 2);
+        assert!(!playing.is_idle(start + super::PLAYER_IDLE_CLOSE * 2 + std::time::Duration::from_secs(10), false));
+        assert!(playing.is_idle(start + super::PLAYER_IDLE_CLOSE * 3, false));
+
+        // Signing in resets the countdown until sign-in finishes.
+        let mut signing = super::IdleTrack::new(start);
+        let later = start + super::PLAYER_IDLE_CLOSE * 2;
+        assert!(!signing.is_idle(later, true));
+        assert!(!signing.is_idle(later + std::time::Duration::from_secs(30), false));
+        assert!(signing.is_idle(later + super::PLAYER_IDLE_CLOSE, false));
     }
 }

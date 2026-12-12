@@ -3,6 +3,12 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.6 (2026-12-12)
+- Spatial Cab Audio: added a symmetric 2-way generic front soundstage (`speakers::generic_for_head`, door woofers <= 2 kHz + A-pillar tweeters >= 2 kHz) for unlisted and third-party mod trucks (such as Mitsubishi Fuso, Hino, Isuzu, UD, and ATS trucks), supporting both LHD and RHD cabs automatically.
+- Memory Optimization: idle background WebView2 players (YouTube, Twitch, Spotify, Apple Music, YouTube Music, Local Player, Safari) now auto-close after 3 minutes of inactivity to reclaim RAM while keeping sign-in cookies intact for lazy reopen.
+- Performance (60 FPS Cap): strictly capped MapLibre map rendering at <= 60 FPS on high-refresh monitors (120 / 144 / 165 / 240 Hz) to match the host's 60 FPS capture ceiling and cut GPU overhead.
+- Documentation: added 13-language GitHub README switcher buttons (`docs/readme/`) and integrated CHANGELOG release notes into GitHub Releases.
+
 ## 2.4.5 (2026-12-12)
 - Job Computer Currency Auto-Detection: read the active currency code, exact exchange rate, and prefix/suffix symbols directly from `def/economy_data.sii` across base game `def.scs` and active mods (such as Project Japan JPY), and watch both `config.cfg` and `config_local.cfg` (including Steam Cloud `steam_profiles`) so Automatic currency matches the game automatically.
 

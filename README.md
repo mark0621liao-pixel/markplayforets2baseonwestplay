@@ -2,10 +2,30 @@
   <img src="ui/public/markplay.png" width="120" alt="MarkPlay Logo" />
   <h1>MarkPlay</h1>
   <p><strong>專為 Euro Truck Simulator 2 與 American Truck Simulator 打造的個人化車機系統</strong></p>
-  <p>整合即時導航地圖、工作與車輛行車電腦、Spotify（含 Podcast／有聲書）、原生 Twitch 實況、無廣告串流與多人聯運玩家標註。</p>
+  <p>整合即時導航地圖、工作與車輛行車電腦、Spotify（含 Podcast／有聲書）、原生 Twitch 實況、無廣告串流、通用空間音場與多人聯運玩家標註。</p>
+
+  <p>
+    <a href="README.md"><img alt="繁體中文" src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-2563EB?style=for-the-badge" /></a>
+    <a href="docs/readme/README.zh-CN.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.en.md"><img alt="English" src="https://img.shields.io/badge/English-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.ja.md"><img alt="日本語" src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.ko.md"><img alt="한국어" src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.de.md"><img alt="Deutsch" src="https://img.shields.io/badge/Deutsch-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.fr.md"><img alt="Français" src="https://img.shields.io/badge/Fran%C3%A7ais-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.es.md"><img alt="Español" src="https://img.shields.io/badge/Espa%C3%B1ol-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.pt-BR.md"><img alt="Português" src="https://img.shields.io/badge/Portugu%C3%AAs-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.pl.md"><img alt="Polski" src="https://img.shields.io/badge/Polski-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.tr.md"><img alt="Türkçe" src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.ru.md"><img alt="Русский" src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-334155?style=for-the-badge" /></a>
+    <a href="docs/readme/README.it.md"><img alt="Italiano" src="https://img.shields.io/badge/Italiano-334155?style=for-the-badge" /></a>
+  </p>
+
   <p>
     <a href="https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe">
-      <img alt="Download Latest MarkPlay-Setup.exe" src="https://img.shields.io/badge/下載最新安裝檔-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
+      <img alt="下載最新 MarkPlay-Setup.exe" src="https://img.shields.io/badge/%E4%B8%8B%E8%BC%89%E6%9C%80%E6%96%B0%E5%AE%89%E8%A3%9D%E6%AA%94-MarkPlay--Setup.exe-2563EB?style=for-the-badge&logo=windows" />
+    </a>
+    <a href="#更新日誌">
+      <img alt="更新日誌" src="https://img.shields.io/badge/%E6%9B%B4%E6%96%B0%E6%97%A5%E8%AA%8C-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
   <p>
@@ -23,7 +43,7 @@
 ### 一鍵下載最新版（免登入 GitHub）
 
 - **直接下載安裝程式**：👉 **[MarkPlay-Setup.exe（最新版本）](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest/download/MarkPlay-Setup.exe)**
-- **查看所有版本與更新紀錄**：[GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest)
+- **查看所有版本與更新紀錄**：[GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases/latest) ｜ [完整 CHANGELOG.md](CHANGELOG.md)
 
 ### 安裝與使用步驟
 
@@ -38,53 +58,53 @@
 ## 核心特色
 
 ### 1. 行車與工作電腦（Job & Vehicle Computer）
-- **工作資訊 App（Job Info）**：即時顯示目前接取的貨物、重量、任務市場類型、起訖城市與公司、卡車路線進度條、剩餘距離、燃油預估可達距離、交貨截止時間（相容 World of Trucks 外部合約與遲到紅字警示）、交貨總結、貨損與拖車狀態。
-- **遊戲幣別自動同步**：報酬幣別自動讀取遊戲設定（`g_currency`），並可於車機「設定」內手動切換歐元、日圓、美元、台幣等常用幣別。
-- **車輛資訊 App（Vehicle Info）**：聚焦於卡車原裝儀表不易一次看全的關鍵狀態——車型／車牌／軸數／總里程、燃油與 AdBlue 液位條、平均油耗與預估續航、引擎／變速箱／車頭／底盤／輪胎／拖車磨損分級（綠／黃／紅）、氣壓／水溫／油溫／油壓／電瓶讀數、輔助系統與異常告警徽章。
-- **首頁精簡小工具與自由排版**：首頁 Dashboard 內建精簡版路線進度卡與「車輛狀態卡」（皆可獨立開關），主畫面 App 圖示支援長按拖曳自由調整排序。
+- **工作資訊 App**：即時顯示貨物、重量、任務市場類型、起訖城市與公司、卡車路線進度條、剩餘距離、燃油預估可達距離、交貨截止時間（相容 World of Trucks 外部合約）、交貨總結、貨損與拖車狀態。
+- **遊戲與模組幣別自動偵測**：自動讀取 `def/economy_data.sii`（含 Project Japan 等模組地圖）與設定檔中的幣別、符號與匯率，並可於車機「設定 › 幣別」手動切換歐元、日圓、台幣、美元等。
+- **車輛資訊 App**：集中呈現車型／車牌／軸數／總里程、燃油與 AdBlue 液位條、平均油耗與預估續航、各部位磨損分級（綠／黃／紅）、氣壓／水溫／油溫／油壓／電瓶讀數與告警徽章。
+- **首頁精簡小工具與自由排版**：首頁內建精簡版路線進度卡與「車輛狀態卡」（可獨立開關），主畫面 App 圖示支援長按拖曳自由排序。
 
-### 2. 導航地圖與多人聯運
-- **可選式自動放大與縮放**：於伴生程式或車機「設定 › 儀表板」提供兩組獨立開關——「行車時自動展開地圖」與「依車速自動縮放地圖」，可依個人習慣固定縮放倍率與常駐右側卡片。
-- **TruckersMP 聯運成員名稱**：整合 TruckersMP Client SDK 與地圖即時資料流，近距離時於其他卡車旁顯示防重疊的玩家名稱標籤，並可一鍵開關。
-- **支援原版與模組地圖**：由遊戲本機檔案自動建置地圖（支援 ProMods 等主流地圖模組），並支援路線規劃與停靠點搜尋。
+### 2. 導航地圖、多人聯運與效能輕量化
+- **最高 60 FPS 鎖幀省資源**：車機畫面擷取與地圖渲染皆嚴格限制於 ≤ 60 FPS，大幅降低高更新率螢幕（120 / 144 / 165 / 240 Hz）上的 GPU 負擔。
+- **背景閒置自動回收記憶體**：閒置超過 3 分鐘（已隱藏、暫停且非登入中）的背景串流 WebView2 會自動關閉釋放記憶體，同時保留登入狀態，再次點開即自動恢復。
+- **可選式自動放大與縮放**：可獨立開關「行車時自動展開地圖」與「依車速自動縮放地圖」。
+- **TruckersMP 聯運成員名稱**：於地圖上近距離顯示其他卡車玩家名稱標籤（防重疊、可開關）。
 
-### 3. 影音串流與實況娛樂
-- **Spotify 完整支援**：除了音樂播放與歌詞外，原生支援瀏覽與播放 **Podcast 單集**、**有聲書章節**與「**你的單集（Your Episodes）**」。
-- **Twitch 原生 CarPlay 介面**：內建專為車機螢幕設計的 Twitch 實況 App，支援登入追蹤列表、繁體中文頻道篩選、側邊即時聊天室、車內 3D 空間音效路由與廣告過濾，並與其他媒體 App 互斥播放及隨遊戲暫停自動靜音。
-- **多元音訊與無廣告體驗**：同時內建 YouTube（附廣告過濾）、YouTube Music、Apple Music、本機音樂資料夾播放器與 Safari 瀏覽器。
-- **現代化無邊框毛玻璃介面**：桌面伴生程式採用 Windows 11 Acrylic 一體化無邊框毛玻璃外觀。
-
----
-
-## 雲端編譯（從原始碼建置）
-
-本專案透過 **GitHub Actions（`windows-latest`）** 自動執行前後端測試、Rust 外掛編譯、NSIS 安裝包打包與簽章發布（見 [.github/workflows/build.yml](.github/workflows/build.yml)），無須在本機安裝 Rust 或 Node.js：
-
-1. Fork 本倉庫並開啟 **Actions** 分頁。
-2. 執行 **`Build MarkPlay (Windows)`**（或推送 commit 至 `main`），等待完成後即可在 Releases 或 Actions Artifacts 取得 `MarkPlay-Setup.exe`。
+### 3. 影音串流與 3D 車內空間音場
+- **通用 3D 車內空間音效**：除了歐卡原廠車型專車喇叭座標與改裝內裝偵測外，所有第三方模組車（如 Fuso、Hino、Isuzu、UD）與 ATS 卡車皆自動享有左右駕對稱 2 音路 HRTF 空間音場（含車外隔音濾波與 3 段 EQ）。
+- **Spotify 完整支援**：原生支援音樂、歌詞、**Podcast 單集**、**有聲書章節**與「你的單集」。
+- **Twitch 原生 CarPlay 介面**：支援追蹤清單、繁體中文頻道篩選、側邊即時聊天室、3D 空間音效與廣告過濾。
+- **多元媒體與毛玻璃伴生視窗**：內建 YouTube（附廣告過濾）、YouTube Music、Apple Music、本機音樂播放器、Safari 與 Windows 11 Acrylic 無邊框毛玻璃介面。
 
 ---
 
-## 專案結構
+## 更新日誌
 
-```text
-├── app/                     # Tauri 桌面伴生應用、自動更新模組與 NSIS 安裝包設定
-├── crates/
-│   ├── shared/              # 跨行程共享記憶體橋接協定與遙測資料結構
-│   ├── plugin/              # SCS Telemetry SDK 1.15 + DirectX + TruckersMP 插件 (DLL)
-│   ├── host/                # 離屏 WebView2 宿主、車艙音訊路由與串流腳本
-│   ├── mapdata/             # 遊戲地圖檔案解析器
-│   ├── maps/                # 獨立地圖建置工具
-│   ├── probe/               # DirectX Hook 位址探測器
-│   └── setup/               # 遊戲模組安裝與設定檔偵測
-├── ui/                      # React + TypeScript + Vite 車機與伴生前端介面
-└── .github/workflows/       # Windows 雲端自動測試、簽章與 Release 發布流程
-```
+> 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/mark0621liao-pixel/markplayforets2baseonwestplay/releases)。
+
+### v2.4.6（2026-12-12）
+- **通用車內空間音場**：新增左右駕對稱 2 音路空間音場（門板 ≤ 2 kHz + A 柱 ≥ 2 kHz），讓 Fuso、日系／第三方模組車與 ATS 卡車全面支援 3D 車艙音效。
+- **記憶體自動回收**：閒置超過 3 分鐘的背景影音 WebView2 自動釋放記憶體，保留登入 Cookie 隨點即開。
+- **最高 60 FPS 鎖幀**：地圖渲染與擷取全面鎖定 ≤ 60 FPS，減輕高更新率螢幕 GPU 負載。
+- **多語系文件**：新增 13 語系 GitHub README 一鍵切換按鈕，並讓 GitHub Release 自動帶入更新日誌。
+
+### v2.4.5（2026-12-12）
+- **遊戲與模組幣別自動偵測**：直接從 `def.scs` 與啟用模組解析 `def/economy_data.sii` 幣別、符號與匯率，並同步監聽 `config.cfg`／`config_local.cfg`（含 Steam Cloud）。
+
+### v2.4.4（2026-12-12）
+- **公開化與自動更新遷移**：將簽章更新與 Release 合併回主公開倉庫，提供過渡鏡像讓舊版無痛升級，並清理本機路徑與補齊開源授權標註。
+
+### v2.4.3（2026-12-12）
+- **無邊框一體化毛玻璃伴生視窗**：移除原生標題列改為無邊框拖曳頂欄（僅保留縮小／關閉）。
+- **Twitch 聊天室精準對齊**：修正縮放螢幕開啟聊天室時的縫隙／位移。
+- **WoT 外部合約總結修正**：防呆過濾 `u32::MAX` 異常剩餘時間顯示。
+
+### v2.4.2（2026-12-12）
+- 修復 Twitch 暫停、追蹤清單、空間音效與底部橫幅；改用 Pathfinder GraphQL 修復 Spotify Podcast／有聲書；修正首頁小卡內距並新增工作幣別切換。
 
 ---
 
 ## 授權與來源標註（License & Attribution）
 
 - **授權條款**：本專案依 **[GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE)** 授權開源釋出。
-- **上游來源（Based on WestPlay v2.4.1）**：本專案為開源專案 **[WestPlay v2.4.1](https://github.com/enes-less/WestPlay)**（by `enes-less`，採 GPL-3.0-or-later 授權）之衍生改作版本，保留完整 GPLv3 授權條款與原始第三方致謝；原版指向官方倉庫之自動更新端點已替換為 MarkPlay 獨立簽章更新來源，不與原版衝突。
-- **第三方元件與授權**：所有內嵌函式庫與演算法參考之授權全文請見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 與 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
+- **上游來源（Based on WestPlay v2.4.1）**：本專案衍生自開源專案 **[WestPlay v2.4.1](https://github.com/enes-less/WestPlay)**（by `enes-less`，採 GPL-3.0-or-later 授權），保留完整 GPLv3 授權條款與原始第三方致謝；自動更新端點已替換為 MarkPlay 獨立簽章來源。
+- **第三方元件授權**：詳見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 與 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。

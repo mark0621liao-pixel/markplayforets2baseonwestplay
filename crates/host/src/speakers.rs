@@ -291,6 +291,33 @@ pub fn in_truck(id: &str) -> Option<&'static [Speaker]> {
     }
 }
 
+/// Generic symmetric 2-way front stage for trucks not listed in [`in_truck`] or [`by_parts`] (such as
+/// Japanese/third-party mod trucks like Mitsubishi Fuso and ATS trucks), placed in cab space from the
+/// truck's default driver head (`TruckInfo::head`).
+///
+/// Symmetric about `x = 0` (the cab's centre line), so left-hand-drive (`head[0] < 0`) and
+/// right-hand-drive (`head[0] > 0`) cabs both place the door woofers (`<= 2 kHz`) low in each door
+/// and the A-pillar tweeters (`>= 2 kHz`) ahead at eye level. Returns `None` if `head` is
+/// uninitialised (`[0, 0, 0]`) or out of cab bounds.
+pub fn generic_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
+    if !head.iter().all(|v| v.is_finite() && v.abs() < 10.0) || head == [0.0, 0.0, 0.0] {
+        return None;
+    }
+    let [hx, hy, hz] = head;
+    let door_x = (hx.abs() + 0.35).clamp(0.95, 1.25);
+    let pillar_x = door_x - 0.03;
+    let door_y = hy - 0.70;
+    let door_z = hz - 0.60;
+    let pillar_y = hy - 0.05;
+    let pillar_z = hz - 0.90;
+    Some(vec![
+        speaker([OPEN, 2000.0], 0.0, Channel::Left, [-door_x, door_y, door_z]),
+        speaker([OPEN, 2000.0], 0.0, Channel::Right, [door_x, door_y, door_z]),
+        speaker([2000.0, OPEN], 0.0, Channel::Left, [-pillar_x, pillar_y, pillar_z]),
+        speaker([2000.0, OPEN], 0.0, Channel::Right, [pillar_x, pillar_y, pillar_z]),
+    ])
+}
+
 /// A coach body's speakers (the Coaches DLC's: their real ones have a cockpit system and a passengers' one, owner
 /// 2026-11-13), in its interior model's own space: metres from the driver's head (the model's origin, as in every
 /// truck measured: the MAN Lion's Coach's steering wheel at x 0), x right, y up, z back. Two sets, the companion's
@@ -2003,5 +2030,18 @@ mod tests {
         }
         // A right-hand-drive interior's speakers where the left-hand one has them, in the cab.
         assert_eq!(renault_t("uk/model_uk.pmd", T_HEAD_UK).len(), renault_t("model.pmd", T_HEAD).len());
+    }
+
+    #[test]
+    fn generic_cab_speakers_mirror_lhd_and_rhd_heads_cleanly() {
+        assert_eq!(generic_for_head([0.0, 0.0, 0.0]), None);
+        assert_eq!(generic_for_head([f32::NAN, 1.4, 0.4]), None);
+        let lhd = generic_for_head([-0.70, 1.40, 0.40]).expect("lhd speakers");
+        let rhd = generic_for_head([0.70, 1.40, 0.40]).expect("rhd speakers");
+        assert_eq!(lhd, rhd);
+        assert_eq!(lhd.len(), 4);
+        assert!(are_sound(&lhd));
+        assert_eq!(bands(&lhd, Channel::Left), vec![[OPEN, 2000.0], [2000.0, OPEN]]);
+        assert_eq!(bands(&lhd, Channel::Right), vec![[OPEN, 2000.0], [2000.0, OPEN]]);
     }
 }

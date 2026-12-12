@@ -81,6 +81,21 @@ jobs:
           $sig = $null
           $pubDate = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 
+          # Extract this version's changelog section from CHANGELOG.md for GitHub Release & updater notes
+          $releaseNotes = "- MarkPlay $version ($shortSha)"
+          if (Test-Path 'CHANGELOG.md') {
+            $cl = Get-Content -Raw 'CHANGELOG.md'
+            $escapedVer = [regex]::Escape($version)
+            if ($cl -match "(?ms)^##\s+$escapedVer[^\r\n]*\r?\n(.*?)(?=^##\s+|\z)") {
+              $extracted = $Matches[1].Trim()
+              if ($extracted) {
+                $releaseNotes = $extracted
+              }
+            }
+          }
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          [IO.File]::WriteAllText($notesFile, $releaseNotes, [Text.UTF8Encoding]::new($false))
+
           # 1. Sign MarkPlay-Setup.exe with Minisign & generate Tauri v2 auto-updater latest.json
           if ($env:TAURI_SIGNING_PRIVATE_KEY) {
             $msZip = Join-Path $env:RUNNER_TEMP 'minisign.zip'
@@ -112,7 +127,7 @@ jobs:
 
             $manifest = [ordered]@{
               version   = $version
-              notes     = "- MarkPlay $version ($shortSha)"
+              notes     = $releaseNotes
               pub_date  = $pubDate
               platforms = [ordered]@{
                 'windows-x86_64' = [ordered]@{
@@ -134,9 +149,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if ($exists) {
             gh release upload $tag @assets --clobber
-            gh release edit $tag --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+            gh release edit $tag --title "MarkPlay $version" --notes-file $notesFile --latest
           } else {
-            gh release create $tag @assets --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+            gh release create $tag @assets --title "MarkPlay $version" --notes-file $notesFile --latest
           }
 
           # Remove legacy rolling `latest` tag if present so Releases only lists versioned tags
@@ -161,7 +176,7 @@ jobs:
               $mirrorJson = Join-Path $mirrorDir 'latest.json'
               $mirrorManifest = [ordered]@{
                 version   = $version
-                notes     = "- MarkPlay $version ($shortSha)"
+                notes     = $releaseNotes
                 pub_date  = $pubDate
                 platforms = [ordered]@{
                   'windows-x86_64' = [ordered]@{
@@ -175,9 +190,9 @@ jobs:
               gh release view $tag --repo $mirrorRepo 2>&1 | Out-Null
               if ($LASTEXITCODE -eq 0) {
                 gh release upload $tag MarkPlay-Setup.exe $mirrorJson --repo $mirrorRepo --clobber
-                gh release edit $tag --repo $mirrorRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+                gh release edit $tag --repo $mirrorRepo --title "MarkPlay $version" --notes-file $notesFile --latest
               } else {
-                gh release create $tag MarkPlay-Setup.exe $mirrorJson --repo $mirrorRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+                gh release create $tag MarkPlay-Setup.exe $mirrorJson --repo $mirrorRepo --title "MarkPlay $version" --notes-file $notesFile --latest
               }
               if ($LASTEXITCODE -ne 0) {
                 Write-Warning "Optional mirror to $mirrorRepo returned exit code $LASTEXITCODE; continuing."
