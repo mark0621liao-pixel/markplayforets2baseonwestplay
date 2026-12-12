@@ -20,10 +20,10 @@ export function Wallpaper({ src }: { src: string }) {
   const [layers, setLayers] = useState<Layer[]>([{ src, key: 0 }])
   const prepared = usePreparedWallpapers()
   const gamePaused = useLive((s) => (s.telemetry?.paused ?? false) || !s.gameShown)
-  const view = useCabin((s) => s.navigation.view)
+  const route = useCabin((s) => s.navigation.route)
   const occluded =
-    view.kind === 'app' &&
-    (view.app === 'maps' || view.app === 'youtube' || view.app === 'twitch' || view.app === 'safari')
+    route.kind === 'app' &&
+    (route.app === 'maps' || route.app === 'youtube' || route.app === 'twitch' || route.app === 'safari')
   const pauseVideo = gamePaused || occluded
 
   // A new image starts a crossfade. Adjusting state while rendering (instead of in an effect) is React's
