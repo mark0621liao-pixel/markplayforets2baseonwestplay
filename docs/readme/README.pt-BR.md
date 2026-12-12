@@ -49,7 +49,7 @@
 - **Mais leve e trava de 60 FPS**: mapa e captura limitados a **≤ 60 FPS**, além de fechamento automático de WebView2 ociosos após 3 minutos para liberar RAM.
 - **Áudio espacial 3D na cabine**: perfis HRTF para caminhões originais e palco frontal simétrico de 2 vias para caminhões mods (Fuso, Hino, ATS, etc.).
 - **Streaming**: Spotify (música, Podcasts e audiolivros), Twitch nativo (**detecção automática em 30 idiomas** conforme sua interface, chat e AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, música local e Safari.
-- **Papéis de parede animados, tela inicial personalizável e atualizações**: vídeos MP4/WebM e GIF/WebP animados (guia 16:9 e pausa automática), ocultar/restaurar apps na tela inicial, verificação manual de atualizações em Configurações e notas multiversão localizadas.
+- **Papéis de parede animados, tela inicial personalizável e atualizações**: fundos MP4/WebM/GIF/WebP (guia 16:9), ocultar/restaurar apps na tela inicial e verificação manual de atualizações.
 - **43 idiomas integrados** (sincronizados com ETS2 / ATS ou alteráveis em **Configuração › Idioma**):
   > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
@@ -57,14 +57,13 @@
 
 ## Histórico de versões
 
-- **v2.4.10 (2026-12-12)**: suporte automático aos 30 idiomas oficiais da Twitch conforme o idioma da interface (com fallback global).
-- **v2.4.9 (2026-12-12)**: botão manual "Verificar atualizações" em Configurações e Sobre; builds de CI muito mais rápidos.
-- **v2.4.8 (2026-12-12)**: filtro estrito para exibir apenas versões ainda não instaladas com fallback em inglês; rótulo "Support WestPlay Creator".
-- **v2.4.7 (2026-12-12)**: papéis de parede animados (MP4/WebM/GIF/WebP), ocultar/restaurar apps na tela inicial, aplicativo mais leve e notas multiversão localizadas.
-- **v2.4.6 (2026-12-12)**: áudio espacial 3D genérico 2 vias para caminhões mods (Fuso, ATS…), liberação automática de RAM de WebView2 inativos, limite estrito de 60 FPS, README em 13 idiomas.
-- **v2.4.5 (2026-12-12)**: detecção automática de moeda e taxa via `def/economy_data.sii` e `config_local.cfg`.
-- **v2.4.4 (2026-12-12)**: preparação para repositório público e unificação das atualizações assinadas no repositório principal.
-- **v2.4.3 (2026-12-12)**: janela de vidro acrílico sem bordas, alinhamento exato do chat da Twitch e correção de resumo WoT.
+- **v2.4.10 (2026-12-12)**: suporte automático a 30 idiomas da Twitch conforme sua interface.
+- **v2.4.9 (2026-12-12)**: botão manual "Verificar atualizações" em Configurações e Sobre.
+- **v2.4.8 (2026-12-12)**: rótulo atualizado para "Support WestPlay Creator".
+- **v2.4.7 (2026-12-12)**: papéis de parede animados (MP4/WebM/GIF/WebP) e ocultar/restaurar apps na tela inicial.
+- **v2.4.6 (2026-12-12)**: áudio espacial 3D para caminhões mods/ATS, liberação de RAM de mídia inativa e limite de 60 FPS.
+- **v2.4.5 (2026-12-12)**: detecção automática de moeda e câmbio do jogo/mod.
+- **v2.4.3 (2026-12-12)**: janela de vidro sem bordas, alinhamento do chat da Twitch e correção de resumo WoT.
 
 Veja o histórico completo em [CHANGELOG.md](../../CHANGELOG.md).
 

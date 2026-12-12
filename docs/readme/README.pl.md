@@ -49,7 +49,7 @@
 - **Lekkość i limit 60 FPS**: ścisły limit **≤ 60 FPS** dla mapy i przechwytywania oraz automatyczne zamykanie bezczynnych odtwarzaczy WebView2 po 3 minutach w celu zwolnienia pamięci RAM.
 - **Dźwięk przestrzenny 3D w kabinie**: dedykowane profile HRTF dla oryginalnych ciężarówek oraz uniwersalna symetryczna scena 2-drożna dla ciężarówek z modów (Fuso, Hino, ATS itp.).
 - **Multimedia**: Spotify (muzyka, podcasty i audiobooki), natywny Twitch (**automatyczne dopasowanie 30 języków transmisji** do interfejsu, czat i AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, lokalny odtwarzacz i Safari.
-- **Animowane tapety, edycja ekranu głównego i aktualizacje**: tapety MP4/WebM oraz animowane GIF/WebP (wskazówka 16:9 i autopauza), ukrywanie/przywracanie aplikacji, ręczne sprawdzanie aktualizacji w Ustawieniach oraz zlokalizowane opisy zmian.
+- **Animowane tapety, edycja ekranu głównego i aktualizacje**: tapety MP4/WebM/GIF/WebP (wskazówka 16:9), ukrywanie/przywracanie aplikacji i ręczne sprawdzanie aktualizacji w Ustawieniach.
 - **43 wbudowane języki** (synchronizowane z ETS2 / ATS lub wybierane w **Konfiguracja › Język**):
   > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
@@ -57,14 +57,13 @@
 
 ## Lista zmian
 
-- **v2.4.10 (2026-12-12)**: automatyczne dopasowanie wszystkich 30 oficjalnych języków transmisji Twitch do języka interfejsu (z rezerwą globalną).
-- **v2.4.9 (2026-12-12)**: ręczne sprawdzanie aktualizacji w Ustawieniach i O programie oraz znacznie szybsze kompilacje CI.
-- **v2.4.8 (2026-12-12)**: ścisłe filtrowanie tylko nowszych wersji w oknie aktualizacji z angielskim fallbackiem; etykieta „Support WestPlay Creator".
-- **v2.4.7 (2026-12-12)**: animowane tapety (MP4/WebM/GIF/WebP), ukrywanie/przywracanie aplikacji, mniejszy rozmiar i zlokalizowane opisy zmian.
-- **v2.4.6 (2026-12-12)**: uniwersalny 2-drożny dźwięk przestrzenny 3D dla ciężarówek z modów (Fuso, ATS…), automatyczne zwalnianie RAM bezczynnych WebView2, ścisły limit 60 FPS, README w 13 językach.
-- **v2.4.5 (2026-12-12)**: automatyczne wykrywanie waluty i kursu gry/modyfikacji z `def/economy_data.sii` i `config_local.cfg`.
-- **v2.4.4 (2026-12-12)**: uporządkowanie repozytorium publicznego i przeniesienie podpisanych aktualizacji do głównego repozytorium.
-- **v2.4.3 (2026-12-12)**: bezramkowe okno akrylowe, dokładne wyrównanie czatu Twitch i poprawka podsumowania WoT.
+- **v2.4.10 (2026-12-12)**: automatyczne dopasowanie 30 języków transmisji Twitch do języka interfejsu.
+- **v2.4.9 (2026-12-12)**: ręczne sprawdzanie aktualizacji w Ustawieniach i O programie.
+- **v2.4.8 (2026-12-12)**: etykieta zmieniona na „Support WestPlay Creator".
+- **v2.4.7 (2026-12-12)**: animowane tapety (MP4/WebM/GIF/WebP) oraz ukrywanie/przywracanie aplikacji na ekranie głównym.
+- **v2.4.6 (2026-12-12)**: dźwięk przestrzenny 3D dla ciężarówek z modów/ATS, zwalnianie RAM bezczynnych mediów i limit 60 FPS.
+- **v2.4.5 (2026-12-12)**: automatyczne wykrywanie waluty i kursu gry/modów.
+- **v2.4.3 (2026-12-12)**: bezramkowe okno akrylowe, wyrównanie czatu Twitch i poprawka czasu dostawy WoT.
 
 Pełna historia w [CHANGELOG.md](../../CHANGELOG.md).
 

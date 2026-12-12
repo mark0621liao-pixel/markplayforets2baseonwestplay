@@ -51,7 +51,7 @@
 - **Lightweight &amp; 60 FPS Cap**: Strict **≤ 60 FPS** map &amp; capture ceiling to reduce GPU load on high-refresh displays, plus automatic RAM reclamation that closes idle background WebView2 players after 3 minutes while preserving sign-in cookies.
 - **3D Spatial Cab Audio**: Hand-measured multi-speaker HRTF layouts for stock European trucks &amp; coaches, plus a symmetric 2-way LHD/RHD generic front stage for third-party mod trucks (Fuso, Hino, Isuzu, UD, ATS trucks) and outside-cab muffle filter.
 - **Streaming &amp; Entertainment**: Spotify (music, lyrics, Podcasts &amp; Audiobooks using your account market), native CarPlay Twitch (**30-language auto-matching** following your UI language + live chat, Following feed &amp; AdBlock), YouTube (AdBlock + UI language), YouTube Music, Apple Music (account storefront), local music player, and Safari (`Accept-Language` synced to UI).
-- **Live Wallpapers, Customizable Home &amp; Smart Updates**: MP4 / WebM video and animated GIF / WebP wallpapers (with 16:9 guide &amp; power-saving auto-pause), drag-to-reorder plus hide/restore Home apps, manual "Check for Updates" in Settings &amp; About, and localized multi-version update notes (English fallback for unlisted languages).
+- **Live Wallpapers, Customizable Home &amp; Updates**: MP4 / WebM / GIF / WebP animated wallpapers (with 16:9 guide), drag-to-reorder plus hide/restore Home apps, and manual "Check for Updates" in Settings &amp; About.
 - **43 In-App Languages**: Auto-syncs with ETS2 / ATS or switch manually in **Setup › Language**:
   > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
@@ -59,15 +59,14 @@
 
 ## Changelog
 
-- **v2.4.10 (2026-12-12)**: Twitch global 30-language auto-matching following your active UI language (with graceful fallback to global streams).
-- **v2.4.9 (2026-12-12)**: Manual "Check for Updates" in Settings &amp; About; faster Windows CI builds (disabled slow Thin LTO while keeping symbol stripping, reused Release artifacts for Rust tests, cached NSIS/Minisign).
-- **v2.4.8 (2026-12-12)**: Strictly filter update notes to un-installed versions with English fallback; renamed "Support me" to "Support WestPlay Creator".
-- **v2.4.7 (2026-12-12)**: Live MP4/WebM/GIF/WebP wallpapers (16:9 hint &amp; auto-pause), hide/restore Home apps, smaller footprint, and localized multi-version in-app update notes.
-- **v2.4.6 (2026-12-12)**: Generic symmetric 2-way 3D spatial cab audio for unlisted/mod trucks (Fuso, ATS, etc.); auto-close idle WebView2 players after 3 minutes to free RAM; strict ≤ 60 FPS map cap; 13-language README switcher &amp; release changelog notes.
-- **v2.4.5 (2026-12-12)**: Auto-detect active game &amp; mod currency, symbol, and exchange rate from `def/economy_data.sii` and `config_local.cfg` (including Steam Cloud).
-- **v2.4.4 (2026-12-12)**: Public repository cleanup and unified signed auto-updater hosted on the main repository.
-- **v2.4.3 (2026-12-12)**: Frameless unified glass companion UI, exact Twitch chat stage alignment, WoT delivery summary guard.
-- **v2.4.2 (2026-12-12)**: Twitch pause/following/spatial audio fixes, Spotify Podcasts via Pathfinder GraphQL, dashboard widget padding, and currency picker.
+- **v2.4.10 (2026-12-12)**: Twitch 30-language auto-matching to your UI language.
+- **v2.4.9 (2026-12-12)**: Added manual "Check for Updates" in Settings &amp; About.
+- **v2.4.8 (2026-12-12)**: Renamed "Support me" to "Support WestPlay Creator".
+- **v2.4.7 (2026-12-12)**: Live MP4/WebM/GIF/WebP wallpapers (16:9 guide) and hide/restore Home apps.
+- **v2.4.6 (2026-12-12)**: Generic 3D cab audio for mod/ATS trucks, idle background media RAM release, and 60 FPS cap.
+- **v2.4.5 (2026-12-12)**: Auto-detect game &amp; mod currency and exchange rates.
+- **v2.4.3 (2026-12-12)**: Frameless glass companion window, Twitch chat alignment, and WoT delivery timer fix.
+- **v2.4.2 (2026-12-12)**: Twitch pause/following/spatial audio fixes, Spotify Podcasts &amp; Audiobooks, dashboard spacing, and currency picker.
 
 See [CHANGELOG.md](../../CHANGELOG.md) for the complete history.
 

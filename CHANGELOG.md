@@ -5,153 +5,123 @@ update.
 
 ## 2.4.10 (2026-12-12)
 ### [zh-TW] 繁體中文
-- **Twitch 全球 30 語系自動匹配**：解除過去僅限 5 種語系且預設中文的限制，改為支援 Twitch 官方全部 30 種直播語言並自動跟隨使用者介面語系（繁／簡中看中文、日文看日文、德／法／土／俄／韓／西／葡等皆自動優先顯示在地頻道，找不到時自動回退全球熱門），確保每位玩家都能無痛收看自己喜歡的頻道。
+- **Twitch 全球語系支援**：支援 30 種直播語言，自動依介面語系優先顯示在地頻道。
 
 ### [zh-CN] 简体中文
-- **Twitch 全球 30 语言自动匹配**：解除过去仅限 5 种语言与默认中文的限制，改为支持 Twitch 官方全部 30 种直播语言并自动跟随当前界面语言（找不到时自动回退全球热门），确保每位玩家都能直接观看自己喜欢的本地频道。
+- **Twitch 全球语言支持**：支持 30 种直播语言，自动按界面语言优先显示本地频道。
 
 ### [ja] 日本語
-- **Twitch 全 30 言語の自動マッチング**：従来の 5 言語固定を撤廃し、Twitch 公式の全 30 配信言語に対応。現在の UI 言語に合わせて自動的に最適な地域のライブ配信を優先表示します。
+- **Twitch 30 言語対応**：UI 言語に合わせて該当地域のライブ配信を自動表示。
 
 ### [en] English
-- **Twitch Global 30-Language Auto-Matching**: lifted the 5-language / hardcoded-ZH cap to support all 30 official Twitch stream languages, automatically matching each user's active UI language (with graceful fallback to global streams) so every driver sees their own local channels out of the box.
+- **Twitch 30-Language Support**: automatically matches live streams to your UI language.
 
 ## 2.4.9 (2026-12-12)
 ### [zh-TW] 繁體中文
-- **設定頁新增「檢查更新」**：可在伴生視窗「設定」頁（與「關於」頁）手動一鍵檢查最新版本，檢查中會顯示進度動畫，有新版本直接彈出更新視窗。
-- **編譯速度大幅優化**：關閉耗時的 Thin LTO（保留符號精簡維持輕量體積）、改以 Release 模式共用快取執行 Rust 測試避免重複編譯 Debug、快取 NSIS 與 Minisign 工具並移除重複前端建置。
+- **手動檢查更新**：於「設定」與「關於」頁新增「檢查更新」按鈕。
 
 ### [zh-CN] 简体中文
-- **设置页新增「检查更新」**：可在伴生窗口「设置」页（与「关于」页）手动一键检查最新版本，检查中显示进度动画，有新版直接弹出更新窗口。
-- **编译速度大幅优化**：关闭耗时的 Thin LTO（保留符号裁剪维持轻量体积）、改为 Release 模式复用缓存运行 Rust 测试避免重复编译 Debug、缓存 NSIS 与 Minisign 工具并移除重复前端构建。
+- **手动检查更新**：在「设置」与「关于」页新增「检查更新」按钮。
 
 ### [ja] 日本語
-- **設定画面に「アップデートを確認」を追加**：コンパニオンの「セットアップ」画面（「情報」画面でも可能）からワンクリックで手動アップデート確認ができるようになりました。
-- **ビルド速度を大幅改善**：Thin LTO を無効化（シンボル削除による軽量化は維持）、Rust テストを Release キャッシュ共用で実行し、NSIS・Minisign のキャッシュ化と重複フロントエンドビルドを削減。
+- **手動アップデート確認**：「セットアップ」「情報」画面に「アップデートを確認」を追加。
 
 ### [en] English
-- **Manual "Check for Updates" in Settings**: added a one-click "Check for Updates" row in Setup/Settings (and made Software Update clickable in About) with a live checking indicator.
-- **Faster CI Builds**: disabled slow Thin LTO (while keeping symbol stripping for small binaries), reused Release artifacts for Rust tests instead of compiling a duplicate Debug tree, cached NSIS/Minisign tools, and removed duplicate UI builds.
+- **Manual Check for Updates**: added a "Check for Updates" button in Settings and About.
 
 ## 2.4.8 (2026-12-12)
 ### [zh-TW] 繁體中文
-- **更新日誌精準篩選與語系回退**：更新彈窗嚴格只顯示尚未安裝的新版本（並消除開啟瞬間的舊版閃爍），且只顯示使用者目前介面語言；若未收錄該語系則一律自動以英文顯示。
-- **側邊欄與贊助頁標示**：將「支持我」更名為「支持 WestPlay 創作者」，清楚標明贊助對象為上游原作者。
+- **介面文字更新**：將「支持我」更名為「支持 WestPlay 創作者」。
 
 ### [zh-CN] 简体中文
-- **更新日志精准筛选与语言回退**：更新弹窗严格只显示尚未安装的新版本（消除打开瞬间的旧版闪烁），仅显示当前界面语言；若未收录该语言则一律自动显示英文。
-- **侧边栏与赞助页标识**：将「支持我」更名为「支持 WestPlay 创作者」，明确标注赞助对象为上游原作者。
+- **界面文字更新**：将「支持我」更名为「支持 WestPlay 创作者」。
 
 ### [ja] 日本語
-- **更新履歴の厳格なフィルタと英語フォールバック**：未適用の新バージョンのみを表示し（起動直後の旧版チラつきを解消）、現在の UI 言語のみを表示します。未収録の言語では自動的に英語で表示されます。
-- **支援ページ表記の明確化**：「応援する」を「WestPlay 開発者を支援」に変更し、上流開発者への支援であることを明示しました。
+- **表記変更**：「応援する」を「WestPlay 開発者を支援」に変更。
 
 ### [en] English
-- **Strict Update Notes Filtering & English Fallback**: the update dialog now strictly displays only un-installed newer versions (eliminating any initial flash) in the user's active language, always falling back to English when a language is not listed.
-- **Clearer Attribution**: renamed the "Support me" sidebar item and page heading to "Support WestPlay Creator" to clearly credit the upstream author.
+- **UI Label Update**: renamed "Support me" to "Support WestPlay Creator".
 
 ## 2.4.7 (2026-12-12)
 ### [zh-TW] 繁體中文
-- **動態桌布**：支援匯入 MP4／WebM 影片與動態 GIF／WebP 桌布（開啟全螢幕 App 或遊戲暫停時自動暫停播放省資源），並於伴生與車機設定補上 16:9 建議比例提示。
-- **主畫面移除與還原 App**：長按圖示進入抖動編輯模式後，可點左上角「−」隱藏不需要的 App，也能隨時透過右上角「+ 已隱藏」一鍵加回。
-- **程式減肥**：啟用 Thin LTO 與符號精簡、移除未使用依賴與冗餘圖檔，縮小安裝檔與執行檔體積。
-- **更新日誌自動本地化與跨版本彙整**：更新視窗會依介面語言自動顯示對應語系，跨版本升級（如 2.4.3 → 2.4.7）會逐版標註並完整列出中間所有更新內容。
+- **動態桌布**：支援 MP4／WebM／GIF／WebP 動態桌布（附 16:9 建議比例提示）。
+- **主畫面自訂**：長按編輯模式可隱藏不需要的 App 並隨時還原。
 
 ### [zh-CN] 简体中文
-- **动态壁纸**：支持 MP4／WebM 视频与动态 GIF／WebP 壁纸（全屏覆盖或暂停时自动休眠省资源），并在设置页补上 16:9 推荐比例提示。
-- **主屏隐藏与恢复应用**：长按进入抖动编辑模式后，可点左上角「−」隐藏不需要的应用，并随时通过「+ 已隐藏」一键加回。
-- **程序瘦身**：启用 Thin LTO 与符号裁剪，移除未使用依赖与冗余图档，缩小安装包体积。
-- **更新日志自动本地化与跨版本汇总**：更新弹窗按当前语言自动匹配，跨版本升级时逐版标注并列出全部中间版本改动。
+- **动态壁纸**：支持 MP4／WebM／GIF／WebP 动态壁纸（附 16:9 推荐比例提示）。
+- **主屏自定义**：长按编辑模式可隐藏不需要的应用并随时恢复。
 
 ### [ja] 日本語
-- **ライブ壁紙対応**：MP4／WebM 動画と GIF／WebP アニメ壁紙に対応（全画面時・一時停止時は自動一時停止）、16:9 推奨比率ガイドを追加。
-- **ホーム画面のアプリ非表示・復元**：長押し編集モードで「−」から不要なアプリを非表示にし、いつでも再表示可能。
-- **アプリ軽量化**：Thin LTO・シンボル削除・不要依存の整理によりサイズを削減。
-- **更新履歴の多言語化＆バージョン跨ぎ集約**：表示言語に合わせて自動表示し、複数バージョンを跨ぐ更新時は各バージョンごとの変更点をすべて表示。
+- **ライブ壁紙**：MP4／WebM／GIF／WebP ライブ壁紙に対応（16:9 推奨表示付き）。
+- **ホーム画面編集**：長押し編集で不要なアプリの非表示・復元に対応。
 
 ### [en] English
-- **Live Wallpapers**: added MP4 / WebM video and animated GIF / WebP wallpaper support (auto-pauses when covered or paused) with a 16:9 recommended aspect-ratio hint.
-- **Hide & Restore Home Apps**: tap the "−" badge in jiggle edit mode to hide apps from Home, and restore them anytime from the edit bar.
-- **Smaller Footprint**: enabled Thin LTO, stripped release symbols, and removed unused dependencies and duplicate assets.
-- **Localized & Multi-Version Update Notes**: automatically displays update notes in your UI language and lists every intermediate version clearly when upgrading across multiple releases.
+- **Live Wallpapers**: added MP4 / WebM / GIF / WebP animated wallpaper support (with 16:9 guide).
+- **Hide & Restore Home Apps**: hide unused apps from Home in edit mode and restore anytime.
 
 ## 2.4.6 (2026-12-12)
 ### [zh-TW] 繁體中文
-- **通用車內 3D 空間音場**：為所有未收錄的第三方模組卡車（如 Fuso、Hino、Isuzu、UD）與 ATS 卡車自動建立左右駕對稱 2 音路 HRTF 空間音效。
-- **背景閒置自動釋放 RAM**：隱藏且暫停超過 3 分鐘的背景串流 WebView2 自動關閉釋放記憶體，保留登入狀態隨點即開。
-- **最高 60 FPS 鎖幀**：地圖渲染與擷取全面鎖定 ≤ 60 FPS，減輕高更新率螢幕 GPU 負擔。
-- **GitHub 13 語系文件**：新增 13 種語言一鍵切換與自動 Release 更新日誌。
+- **通用 3D 空間音效**：模組卡車（如 Fuso、Hino）與美卡全面支援車內 3D 空間音場。
+- **效能與記憶體節省**：畫面鎖定最高 60 FPS；背景閒置影音自動釋放記憶體。
 
 ### [zh-CN] 简体中文
-- **通用车内 3D 空间音效**：为所有未收录的第三方模组卡车（如 Fuso、Hino）及 ATS 卡车自动建立左右舵对称 2 分频 HRTF 声场。
-- **后台闲置自动释放内存**：隐藏且暂停超过 3 分钟的后台流媒体 WebView2 自动关闭释放 RAM 并保留登录状态。
-- **最高 60 FPS 锁帧**：地图渲染与采集严格限制 ≤ 60 FPS，减轻高刷屏 GPU 负载。
+- **通用 3D 空间音效**：模组卡车（如 Fuso、Hino）与美卡全面支持车内 3D 空间声场。
+- **性能与内存优化**：画面最高锁定 60 FPS；后台闲置影音自动释放内存。
 
 ### [ja] 日本語
-- **汎用 3D 車内空間オーディオ**：ふそう（Fuso）等の MOD トラック・ATS 全車種で左右ハンドル対称 2 ウェイ HRTF 音響に自動対応。
-- **アイドル WebView2 自動メモリ解放**：3 分間非アクティブなバックグラウンド WebView2 を自動終了し RAM を節約。
-- **最大 60 FPS ロック**：高リフレッシュレート画面でもマップ描画を 60 FPS 以下に固定して GPU 負荷を軽減。
+- **汎用 3D 空間オーディオ**：MOD トラック（Fuso 等）・ATS 全車種で車内 3D 音響に対応。
+- **軽量化**：最大 60 FPS 制限とアイドル中バックグラウンド再生のメモリ自動解放。
 
 ### [en] English
-- **Generic Spatial Cab Audio**: symmetric 2-way LHD/RHD HRTF front stage (`<= 2 kHz` doors + `>= 2 kHz` A-pillars) for unlisted/mod trucks (Fuso, Hino, Isuzu, UD, ATS).
-- **Idle WebView2 RAM Reclaim**: automatically closes hidden & paused background streaming WebViews after 3 minutes while preserving sign-in cookies.
-- **Strict 60 FPS Cap**: caps MapLibre rendering at `<= 60 FPS` on high-refresh monitors (120/144/165/240 Hz).
+- **Generic 3D Cab Audio**: spatial cab audio for mod trucks (Fuso, Hino, etc.) and ATS trucks.
+- **Performance**: 60 FPS cap and automatic memory release for idle background media.
 
 ## 2.4.5 (2026-12-12)
 ### [zh-TW] 繁體中文
-- **遊戲與模組幣別自動偵測**：直接從 `def.scs` 與啟用模組（如 Project Japan 日圓）讀取 `def/economy_data.sii` 真實幣別、符號與匯率，並同步監聽 `config.cfg`／`config_local.cfg`（含 Steam Cloud）。
+- **幣別自動偵測**：工作資訊自動識別遊戲與模組幣別、符號與匯率。
 
 ### [zh-CN] 简体中文
-- **游戏与模组币种自动识别**：直接解析 `def/economy_data.sii` 与 `config_local.cfg` 获取真实货币符号与汇率（兼容 Project Japan 等地图模组）。
+- **币种自动识别**：工作信息自动识别游戏与模组币种、符号与汇率。
 
 ### [ja] 日本語
-- **ゲーム・MOD 通貨の自動検出**：`def/economy_data.sii` および `config_local.cfg` から Project Japan の日本円など実際の通貨記号とレートを自動取得。
+- **通貨自動検出**：ゲームや MOD（Project Japan 等）の通貨記号とレートを自動取得。
 
 ### [en] English
-- **Automatic Game & Mod Currency Detection**: reads active currency code, exchange rate, and symbols directly from `def/economy_data.sii` (base game + active mods like Project Japan) and watches both `config.cfg` and `config_local.cfg`.
-
-## 2.4.4 (2026-12-12)
-### [zh-TW] 繁體中文
-- **自動更新整合回主倉庫**：將簽章更新與 Release 合併回公開主倉庫，簡化發佈流程並補齊開源授權與本機路徑清理。
-
-### [zh-CN] 简体中文
-- **自动更新合并回主仓库**：将签名发布与自动更新统一至公开主仓库，并完成开源授权标注整理。
-
-### [ja] 日本語
-- **自動アップデートをメインリポジトリへ統合**：署名付きリリース配信をメイン公開リポジトリに統一。
-
-### [en] English
-- **Unified Public Auto-Updater**: migrated signed releases and auto-update feed directly to the main public repository and completed public release cleanup.
+- **Auto Currency Detection**: automatically reads active game and mod currencies and exchange rates.
 
 ## 2.4.3 (2026-12-12)
 ### [zh-TW] 繁體中文
-- **無邊框一體化毛玻璃伴生視窗**：移除原生 Windows 標題列，改為極簡縮小／關閉按鈕與拖曳頂欄。
-- **Twitch 聊天室對齊與 WoT 合約總結修正**：消除開啟聊天室時的縫隙位移，並修正 WoT 外部合約異常截止時間。
+- **無邊框毛玻璃視窗**：移除原生標題列，改為一體化極簡縮小／關閉控制列。
+- **介面與數據修復**：修正 Twitch 聊天室對齊與 WoT 外部合約交貨時間顯示。
 
 ### [zh-CN] 简体中文
-- **无边框一体化毛玻璃窗口**：移除原生标题栏，保留极简最小化／关闭按钮与可拖动顶栏。
-- **Twitch 聊天室对齐与 WoT 总结修复**：消除画面缝隙并修复外部合约异常剩余时间。
+- **无边框毛玻璃窗口**：移除原生标题栏，改为一体化极简最小化／关闭栏。
+- **界面与数据修复**：修复 Twitch 聊天室对齐与 WoT 外部合约交货时间显示。
 
 ### [ja] 日本語
-- **フレームレスすりガラスウィンドウ**：標準タイトルバーを撤去し一体型デザインに刷新。
-- **Twitch チャット整列＆WoT 配送サマリー修正**：チャット表示時のズレと外部契約の残り時間表示を修正。
+- **フレームレス UI**：標準タイトルバーを撤去し一体型すりガラスウィンドウへ刷新。
+- **表示修正**：Twitch チャット位置ズレと WoT 外部契約の残り時間表示を修正。
 
 ### [en] English
-- **Frameless Glass Companion Window**: removed the native Windows title bar for a seamless unified frosted-glass frame with minimalist Minimize / Close controls.
-- **Twitch Stage Alignment & WoT Delivery Guard**: aligned Twitch WebView2 cleanly with the chat drawer and guarded WoT External Contract `u32::MAX` deadlines.
+- **Frameless Glass Window**: unified borderless companion window with minimal Minimize / Close buttons.
+- **UI & Telemetry Fixes**: fixed Twitch chat alignment and WoT External Contract delivery timers.
 
 ## 2.4.2 (2026-12-12)
 ### [zh-TW] 繁體中文
-- **Twitch 與 Spotify 強化**：修復 Twitch 暫停、追蹤列表、3D 空間音效與底部橫幅；改用 Pathfinder GraphQL 修復 Spotify Podcast／有聲書；修正首頁小卡邊距並新增工作幣別設定。
+- **Twitch 與 Spotify 修復**：修復 Twitch 暫停、追蹤清單與空間音效；支援 Spotify Podcast／有聲書播放。
+- **介面調整**：修正首頁小卡排版並新增工作幣別切換。
 
 ### [zh-CN] 简体中文
-- **Twitch 与 Spotify 增强**：修复 Twitch 暂停／关注列表／空间音效与底部横幅；修复 Spotify 播客与有声书播放；修正首页卡片边距并新增币种设置。
+- **Twitch 与 Spotify 修复**：修复 Twitch 暂停、关注列表与空间音效；支持 Spotify 播客／有声书播放。
+- **界面调整**：修正首页卡片排版并新增工作币种切换。
 
 ### [ja] 日本語
-- **Twitch ＆ Spotify 改善**：Twitch の一時停止・フォロー・空間音響を修正、Spotify ポッドキャスト／オーディオブック再生を修復、通貨設定を追加。
+- **Twitch・Spotify 修正**：Twitch の一時停止・フォロー・空間音響と Spotify ポッドキャスト再生を修正。
+- **UI 調整**：ホームカードの余白修正と通貨切替を追加。
 
 ### [en] English
-- **Twitch & Spotify Fixes**: fixed Twitch pause/following/spatial audio/promo banners, restored Spotify Podcasts & Audiobooks via Pathfinder GraphQL, fixed dashboard widget padding, and added Job currency settings.
+- **Twitch & Spotify Fixes**: fixed Twitch pause/following/spatial audio and restored Spotify Podcasts & Audiobooks.
+- **UI Polish**: fixed dashboard widget spacing and added Job currency selection.
 
 ## 2.4.1 (2026-11-17)
 - Liquid Glass, as on iOS 26: the sidebar, the Dashboard's widgets, Apple Music's bar, buttons, mini player and
