@@ -1,0 +1,74 @@
+---
+trigger: always_on
+description: MarkPlay CI build/test safety rules, historical failure archive, and self-updating rulebook.
+---
+
+# MarkPlay CI 編譯與測試防呆規則（持續累積版）
+
+> 本規則檔由 MarkPlay 專案維護，目標是在「本機不裝 Rust／Node、全靠 GitHub Actions 雲端編譯」的開發模式下，確保每次推送**一次綠燈**，避免重編與浪費 token。
+
+## 規則 0：持續歸檔新地雷（強制執行）
+- **凡是日後 GitHub Actions 編譯或測試失敗並找出真實程式碼／CI 根因後，必須立刻將該次原因與防呆規則追加記錄到本檔案（`.agents/rules/markplay-ci-safety.md`），作為往後所有對話的永久規則。**
+- 本倉庫為公開專案，本檔案與所有提交中**嚴禁出現本機絕對路徑或任何私鑰／Token**。
+
+---
+
+## 核心開發與發版鐵則
+
+### 1. 前端單元測試跑在 Node 環境（無 `window` / DOM）
+- **歷史原因**：`ui/src/cabin/apps/job/jobTracker.test.ts` 匯入到模組載入階段就呼叫 `isInHost()`（讀取 `window.chrome?.webview`）的檔案，導致 Vitest 報 `ReferenceError: window is not defined`。
+- **防呆規則**：
+  - 純計算／轉換／語系邏輯必須抽成獨立純 `.ts` 檔（例如 `ui/src/cabin/apps/twitch/language.ts`、`ui/src/companion/update.ts`），不要與 Zustand store 或 `isInHost()` 混在同一層測試。
+  - 任何在模組頂層可能執行的瀏覽器檢查一律加 `typeof window !== 'undefined'` 保護。
+
+### 2. TypeScript 嚴格型別與路徑邊界（`tsc -b`）
+- **歷史原因**：
+  - `Wallpaper.tsx` 誤用不存在的 `s.navigation.view`（實際欄位是 `s.navigation.route`）。
+  - `ui/tsconfig.app.json` 設定 `"include": ["src"]`，從 `ui/src/` 跨出目錄匯入 `../../../package.json` 會直接編譯失敗。
+  - Zustand v5 `persist` 的 `migrate` 必須回傳完整 Store 型別（不能只回傳 `Partial<Store>`）。
+- **防呆規則**：
+  - 修改 `.ts` / `.tsx` 前必先讀目標型別與介面定義，不可猜測屬性名。
+  - 讀取目前版本號一律使用編譯期常數 `__WESTPLAY_VERSION__` 或 `appVersion()`。
+  - Zustand `persist` 的 `migrate` 回傳值明確轉型為完整 Store 型別（例如 `as TwitchStore`）。
+
+### 3. 伴生視窗 43 語系鍵值一致性測試（`words.test.ts`）
+- **歷史原因**：`ui/src/companion/pages/words/words.test.ts` 會強制比對全部 **43 個語系檔**，確保每個檔的 key 結構、非空字串與 `{placeholder}` 佔位符與 `en_us.ts` 完全一致。
+- **防呆規則**：
+  - 修改既有 key 的翻譯字串是安全的。
+  - 如需新增顯示標籤，若非同步補齊全部 43 份語系檔，請改寫成 locale helper 函式並以既有 key 作為回退（例如 `checkUpdateLabel(locale, cw.update.row)`）。
+
+### 4. Rust 測試在 `--release` 最佳化下的行為差異
+- **歷史原因**：CI 為了消除 Debug 重複編譯與加速，統一執行 `cargo test --release`。`crates/shared/src/crash.rs` 的 `tells_the_calls_that_led_somewhere` 在 Debug 正常，但在 `--release` 下因 `callers()` 被內聯、且 `found[1]` 仍落在測試函式內部不同行號而連續失敗兩次。
+- **防呆規則**：
+  - 撰寫任何 Rust 單元測試（特別是堆疊追蹤、時間、最佳化行為、`cfg!(debug_assertions)`）都必須保證在 `--release` 模式下 100% 穩定通過。
+  - 堆疊相關函式加上 `#[inline(never)]`，測試比對基準應取執行緒呼叫堆疊最外層（例如 `found[found.len() - 2]`），絕不依賴測試函式內部的行號回傳位址。
+
+### 5. 版本號四處同步與解耦規則（`app/tests/version.rs`）
+- **歷史原因**：`app/tests/version.rs` 強制要求 `app/Cargo.toml`、`app/tauri.conf.json`、`ui/package.json` 版本號完全一致，且 `CHANGELOG.md` 必須已有對應的 `## X.Y.Z (...)` 區段。
+- **防呆規則**：
+  - 每次正式發版必須同步更新：`app/Cargo.toml`、`app/tauri.conf.json`、`ui/package.json`、`ui/package-lock.json`（兩處 `version`）與 `CHANGELOG.md`（附 `### [zh-TW]` / `[zh-CN]` / `[ja]` / `[en]`）。
+  - **版號解耦**：純前端 UI 更新**不要動根目錄 `Cargo.toml`** 的 `[workspace.package] version`，讓底層 7 個 Rust crate 100% 命中快取；只有改到遊戲插件／地圖引擎／主機協議需要更新 `westplay.dll` 或 MOD 版本時才同步升根目錄 `Cargo.toml`。
+
+### 6. GitHub Actions 的 PowerShell（`pwsh`）退出碼與陣列展開
+- **歷史原因**：在 `.github/workflows/build.yml` 中呼叫 `gh release view` 或 `gh api` 查無目標時，會留下 `$LASTEXITCODE = 1`；即使設定 `$ErrorActionPreference = 'Continue'`，若未在腳本尾端歸零，Actions 仍會判整個步驟失敗。另外在 PowerShell 裡將多個旗標拼成單一字串傳給 `cargo` 會被當成單一參數而失敗。
+- **防呆規則**：
+  - 凡允許外部 CLI 回傳非零狀態的 `pwsh` 步驟，結束前務必加上 `$global:LASTEXITCODE = 0` 與 `exit 0`。
+  - 動態參數（如 `-p crate1 -p crate2`）一律組成 PowerShell 陣列並用 `@pkgArgs` 展開（splatting）。
+
+### 7. Rust 內部 API 簽章與 Clippy 安全規則
+- **歷史原因**：`westplay-mapdata` 的 `Archive::list()` 回傳 `Result<Option<Listing>, ArchiveError>`（清單在 `listing.files`），不是 `Vec<String>`；根目錄 `Cargo.toml` 啟用了 `undocumented_unsafe_blocks` 與 `missing_safety_doc`。
+- **防呆規則**：
+  - 呼叫 workspace 內其他 crate 的函式前必先閱讀原始定義。
+  - 所有 `unsafe` 區塊必補 `// SAFETY:` 說明；`unsafe fn` 必補 `# Safety` 文件註解。
+
+### 8. Tauri 簽章設定與不浪費編譯的提交習慣
+- **歷史原因**：Tauri 內建簽章器遇到無密碼 Minisign 私鑰會報 `incorrect updater private key password: Key is not encrypted`。
+- **防呆規則**：
+  - 保持 `app/tauri.release.conf.json` 的 `"createUpdaterArtifacts": false`，由 `.github/workflows/build.yml` 使用獨立 `minisign.exe` 簽章並以 `app/tauri.conf.json` 的 `pubkey` 自我驗證後產生 `latest.json`。
+  - 只修改規格書或規則檔（例如 `MARKPLAY_SPEC.md`、`.agents/rules/*.md`）時，commit 訊息務必帶上 `[skip ci]`；修改 `README.md` 與 `docs/readme/**` 已由 `paths-ignore` 自動跳過編譯。
+  - **編譯設定原則**：維持 `Cargo.toml` 的 `debug = false`、`strip = "symbols"`、`lto = false`、`codegen-units = 64`、`opt-level = 2`，不隨意改換 `lld-link` 以避免 `WebView2LoaderStatic.lib` 的 `/GL` 連結相容風險。
+
+---
+
+## 日後新增失敗紀錄區（依日期追加）
+- *(日後若有新的編譯／測試失敗並定位根因，請按「日期｜版本／檔案｜原因｜新規則」格式直接追加於此。)*
