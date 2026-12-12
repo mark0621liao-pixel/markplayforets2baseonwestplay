@@ -24,6 +24,72 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed areas
+        id: changes
+        shell: pwsh
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          $uiChanged = $false
+          $rustScope = 'none'
+          $crates = [System.Collections.Generic.HashSet[string]]::new()
+
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $uiChanged = $true
+            $rustScope = 'workspace'
+          } else {
+            $ErrorActionPreference = 'Continue'
+            $base = $env:BEFORE_SHA
+            $files = @()
+            if ($base -and $base -ne '0000000000000000000000000000000000000000') {
+              $files = @(git diff --name-only "$base" HEAD 2>$null)
+            }
+            if ($LASTEXITCODE -ne 0 -or $files.Count -eq 0) {
+              $files = @(git diff --name-only HEAD~1 HEAD 2>$null)
+            }
+            $diffOk = ($LASTEXITCODE -eq 0 -and $files.Count -gt 0)
+            $ErrorActionPreference = 'Stop'
+
+            if (-not $diffOk) {
+              $uiChanged = $true
+              $rustScope = 'workspace'
+            } else {
+              foreach ($f in $files) {
+                if ($f -like 'ui/*' -or $f -eq 'package.json' -or $f -eq 'package-lock.json') {
+                  $uiChanged = $true
+                }
+                if ($f -eq 'Cargo.toml' -or $f -eq 'Cargo.lock' -or $f -eq '.github/workflows/build.yml' -or $f -like 'crates/shared/*') {
+                  $rustScope = 'workspace'
+                } elseif ($f -like 'crates/mapdata/*') {
+                  foreach ($c in @('westplay-mapdata', 'westplay-setup', 'westplay-host', 'westplay-maps')) { $null = $crates.Add($c) }
+                } elseif ($f -like 'crates/setup/*') {
+                  foreach ($c in @('westplay-setup', 'westplay-host', 'westplay-maps', 'westplay-app')) { $null = $crates.Add($c) }
+                } elseif ($f -like 'crates/host/*') {
+                  foreach ($c in @('westplay-host', 'westplay-app')) { $null = $crates.Add($c) }
+                } elseif ($f -like 'crates/plugin/*') {
+                  $null = $crates.Add('westplay-plugin')
+                } elseif ($f -like 'crates/probe/*') {
+                  $null = $crates.Add('westplay-probe')
+                } elseif ($f -like 'crates/maps/*') {
+                  $null = $crates.Add('westplay-maps')
+                } elseif ($f -like 'app/src/*' -or $f -eq 'app/build.rs') {
+                  $null = $crates.Add('westplay-app')
+                }
+              }
+              if ($rustScope -ne 'workspace' -and $crates.Count -gt 0) {
+                $rustScope = 'crates'
+              }
+            }
+          }
+
+          $crateList = ($crates | Sort-Object) -join ','
+          "ui=$($uiChanged.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "rust_scope=$rustScope" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "rust_crates=$crateList" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Changed areas -> ui=$uiChanged, rust_scope=$rustScope, rust_crates=$crateList"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -57,6 +123,7 @@ jobs:
           npm --prefix ui ci
 
       - name: Run UI unit tests
+        if: steps.changes.outputs.ui == 'true'
         shell: pwsh
         run: npm --prefix ui test
 
@@ -68,9 +135,24 @@ jobs:
         shell: pwsh
         run: npx tauri build --config app/tauri.release.conf.json
 
-      - name: Run Rust workspace unit tests (release, reuses compiled artifacts)
+      - name: Run Rust unit tests (changed crates only, release cache)
+        if: steps.changes.outputs.rust_scope != 'none'
         shell: pwsh
-        run: cargo test --workspace --release --lib --bins --tests -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
+        env:
+          RUST_SCOPE: ${{ steps.changes.outputs.rust_scope }}
+          RUST_CRATES: ${{ steps.changes.outputs.rust_crates }}
+        run: |
+          if ($env:RUST_SCOPE -eq 'workspace') {
+            cargo test --workspace --release --lib --bins --tests -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
+          } else {
+            $pkgArgs = @()
+            foreach ($c in ($env:RUST_CRATES -split ',' | Where-Object { $_ })) {
+              $pkgArgs += '-p'
+              $pkgArgs += $c
+            }
+            Write-Host "Running targeted Rust tests: $pkgArgs"
+            cargo test @pkgArgs --release --lib --bins --tests -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
+          }
 
       - name: Publish signed MarkPlay-Setup.exe & auto-updater feed
         shell: pwsh

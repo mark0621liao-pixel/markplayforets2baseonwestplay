@@ -78,8 +78,10 @@ function devMap(): Plugin {
 
 // Two pages: the companion window (index.html, shown by Tauri) and the in-cabin screen
 // (cabin.html, rendered offscreen by the WestPlay host and streamed onto the truck's GPS screen).
-/** WestPlay's version: the workspace's (Cargo.toml), for the page outside the app (the preview). */
-const VERSION = /^version = "([^"]+)"/m.exec(readFileSync(resolve(import.meta.dirname, '../Cargo.toml'), 'utf8'))?.[1]
+/** MarkPlay's version from app/tauri.conf.json (kept in sync with app/Cargo.toml for UI-only releases). */
+const VERSION =
+  (JSON.parse(readFileSync(resolve(import.meta.dirname, '../app/tauri.conf.json'), 'utf8')) as { version?: string })
+    .version ?? ''
 
 export default defineConfig({
   define: { __WESTPLAY_VERSION__: JSON.stringify(VERSION ?? '') },
