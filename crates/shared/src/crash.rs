@@ -115,6 +115,7 @@ pub const CALLERS: usize = 62;
 /// exception's dispatch into the calls that led to the fault. The handler's own calls, up to the fault, are left
 /// out; all are kept if the fault isn't among them. A crash place alone can't say whose call it was (a player's
 /// game, 2026-11-07, crashing in ntdll as a career loaded: called by the game, or by the plugin?).
+#[inline(never)]
 pub fn callers(fault: usize, frames: &mut [*mut core::ffi::c_void; CALLERS]) -> &[*mut core::ffi::c_void] {
     // SAFETY: the frames' array, as long as it says.
     let count = unsafe { RtlCaptureStackBackTrace(0, frames, None) } as usize;
@@ -201,11 +202,10 @@ mod tests {
         let said = core::str::from_utf8(line.as_bytes()).unwrap();
         assert!(said.contains(" <- ") && said.contains(".exe+0x"), "{said}");
         assert!(!said.contains('\\'), "file names alone: {said}");
-        // The first of them as the fault: the ones after it.
-        let mut again = [core::ptr::null_mut(); CALLERS];
-        let first = callers(0x10, &mut again)[0] as usize;
+        // A frame shared across both calls as the fault: only the ones after it are kept.
+        let target = found[1] as usize;
         let mut after = [core::ptr::null_mut(); CALLERS];
-        let later = callers(first, &mut after);
+        let later = callers(target, &mut after);
         assert!(later.len() < found.len());
     }
 
