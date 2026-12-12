@@ -3,6 +3,23 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.9 (2026-12-12)
+### [zh-TW] 繁體中文
+- **設定頁新增「檢查更新」**：可在伴生視窗「設定」頁（與「關於」頁）手動一鍵檢查最新版本，檢查中會顯示進度動畫，有新版本直接彈出更新視窗。
+- **編譯速度大幅優化**：關閉耗時的 Thin LTO（保留符號精簡維持輕量體積）、改以 Release 模式共用快取執行 Rust 測試避免重複編譯 Debug、快取 NSIS 與 Minisign 工具並移除重複前端建置。
+
+### [zh-CN] 简体中文
+- **设置页新增「检查更新」**：可在伴生窗口「设置」页（与「关于」页）手动一键检查最新版本，检查中显示进度动画，有新版直接弹出更新窗口。
+- **编译速度大幅优化**：关闭耗时的 Thin LTO（保留符号裁剪维持轻量体积）、改为 Release 模式复用缓存运行 Rust 测试避免重复编译 Debug、缓存 NSIS 与 Minisign 工具并移除重复前端构建。
+
+### [ja] 日本語
+- **設定画面に「アップデートを確認」を追加**：コンパニオンの「セットアップ」画面（「情報」画面でも可能）からワンクリックで手動アップデート確認ができるようになりました。
+- **ビルド速度を大幅改善**：Thin LTO を無効化（シンボル削除による軽量化は維持）、Rust テストを Release キャッシュ共用で実行し、NSIS・Minisign のキャッシュ化と重複フロントエンドビルドを削減。
+
+### [en] English
+- **Manual "Check for Updates" in Settings**: added a one-click "Check for Updates" row in Setup/Settings (and made Software Update clickable in About) with a live checking indicator.
+- **Faster CI Builds**: disabled slow Thin LTO (while keeping symbol stripping for small binaries), reused Release artifacts for Rust tests instead of compiling a duplicate Debug tree, cached NSIS/Minisign tools, and removed duplicate UI builds.
+
 ## 2.4.8 (2026-12-12)
 ### [zh-TW] 繁體中文
 - **更新日誌精準篩選與語系回退**：更新彈窗嚴格只顯示尚未安裝的新版本（並消除開啟瞬間的舊版閃爍），且只顯示使用者目前介面語言；若未收錄該語系則一律自動以英文顯示。

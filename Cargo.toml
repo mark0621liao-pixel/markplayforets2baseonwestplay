@@ -3,7 +3,7 @@ resolver = "3"
 members = ["app", "crates/host", "crates/mapdata", "crates/maps", "crates/plugin", "crates/probe", "crates/setup", "crates/shared"]
 
 [workspace.package]
-version = "2.4.8"
+version = "2.4.9"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
@@ -17,7 +17,7 @@ missing_safety_doc = "warn"
 [profile.release]
 debug = false
 strip = "symbols"
-lto = "thin"
+lto = false
 
 # Debug builds keep line numbers (panics, backtraces) but not full debug symbols: Windows' .pdb files, kept
 # for every kind of build (tauri dev, tests, clippy, examples), grew target/ past 40 GB. Third-party crates

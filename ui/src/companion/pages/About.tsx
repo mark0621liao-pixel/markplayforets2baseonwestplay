@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { appVersion } from '../bridge'
-import { Button, Group, Panel, Row } from '../room/parts'
+import { Button, Checking, Group, Panel, Row } from '../room/parts'
 import { banner } from '../room/room'
 import { GLOW, useScreenAt } from '../room/screen'
 import { lookForUpdate } from '../update'
@@ -24,16 +24,36 @@ export function About({ status, setup, cw, update, showUpdate }: PageProps) {
   const [copied, setCopied] = useState(false)
   // Whether there's an update: the one found, or none after looking again.
   const [looked, setLooked] = useState(false)
+  const [checkingUpdate, setCheckingUpdate] = useState(false)
+  const mounted = useRef(true)
   // Where this run's app.log is; null if it couldn't be made anywhere.
   const [appLog, setAppLog] = useState<string | null>(null)
   useEffect(() => {
+    mounted.current = true
     appVersion().then(setVersion, () => setVersion(''))
     appLogPlace().then(setAppLog, () => setAppLog(null))
     lookForUpdate().then(
-      () => setLooked(true),
-      () => setLooked(true),
+      () => mounted.current && setLooked(true),
+      () => mounted.current && setLooked(true),
     )
+    return () => {
+      mounted.current = false
+    }
   }, [])
+
+  const recheckUpdate = async () => {
+    setCheckingUpdate(true)
+    try {
+      const found = await lookForUpdate()
+      if (!mounted.current) return
+      setLooked(true)
+      if (found) showUpdate()
+    } catch {
+      if (mounted.current) setLooked(true)
+    } finally {
+      if (mounted.current) setCheckingUpdate(false)
+    }
+  }
   useEffect(() => {
     if (!copied) return
     const timer = window.setTimeout(() => setCopied(false), COPIED_MS)
@@ -70,7 +90,13 @@ export function About({ status, setup, cw, update, showUpdate }: PageProps) {
             onClick={showUpdate}
           />
         ) : (
-          <Row title={cw.update.row} value={looked ? cw.update.upToDate : undefined} />
+          <Row
+            title={cw.update.row}
+            value={checkingUpdate ? undefined : looked ? cw.update.upToDate : undefined}
+            accessory={checkingUpdate ? <Checking /> : undefined}
+            link={!checkingUpdate}
+            onClick={checkingUpdate ? undefined : () => void recheckUpdate()}
+          />
         )}
       </Group>
       <Group title={w.diagnostics} place={5}>

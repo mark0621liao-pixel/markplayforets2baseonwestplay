@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { compareVersions, noteLines, noteSections, versionHeading } from './update'
+import { checkUpdateLabel, compareVersions, noteLines, noteSections, versionHeading } from './update'
 
 // The app's line isn't there in a test (bridge.ts reads the page's address as it loads).
 vi.mock('./bridge', () => ({ call: vi.fn(), on: vi.fn() }))
@@ -91,5 +91,14 @@ describe('localized & multi-version noteSections', () => {
     expect(versionHeading('2.4.7', 'ja-JP')).toBe('v2.4.7 の更新内容')
     expect(versionHeading('2.4.7', 'en-US')).toBe('v2.4.7')
     expect(versionHeading('2.4.7', 'de-DE')).toBe('v2.4.7')
+  })
+
+  it('provides localized Check for Updates labels with fallback', () => {
+    expect(checkUpdateLabel('zh-TW', 'Software Update')).toBe('檢查更新')
+    expect(checkUpdateLabel('zh-CN', 'Software Update')).toBe('检查更新')
+    expect(checkUpdateLabel('ja-JP', 'Software Update')).toBe('アップデートを確認')
+    expect(checkUpdateLabel('ko-KR', 'Software Update')).toBe('업데이트 확인')
+    expect(checkUpdateLabel('en-US', 'Software Update')).toBe('Check for Updates')
+    expect(checkUpdateLabel('de-DE', 'Softwareupdate')).toBe('Softwareupdate')
   })
 })

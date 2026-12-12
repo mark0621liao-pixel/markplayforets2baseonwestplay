@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Checking, Group, Note, Panel, Row, Status, Tick } from '../room/parts'
 import { banner, explain, gameSummary, useGameRunning, useWords } from '../room/room'
 import { ownName } from '../languages'
 import { GLOW, useScreen, useScreenAt } from '../room/screen'
 import { checkGame, GAME_KINDS, GAME_NAMES, type GameInfo, type InstallReport, installIntoGame } from '../setup'
+import { checkUpdateLabel, lookForUpdate } from '../update'
 import { allChecked, type PageProps, useGameCheck } from './page'
 
 /**
@@ -13,13 +14,22 @@ import { allChecked, type PageProps, useGameCheck } from './page'
  * screen, the checks' scan while the games are looked at, and WestPlay booting again after a reinstall.
  */
 export function Setup(props: PageProps) {
-  const { setup, refreshSetup, cw, checked, uninstall, tutorial, chooseLanguage, settings } = props
+  const { setup, refreshSetup, cw, checked, uninstall, tutorial, chooseLanguage, settings, update, showUpdate } = props
   const screen = useScreen()
   const words = useWords()
   const w = cw.setup
   const error = useGameCheck(props)
   const running = useGameRunning()
   const [installing, setInstalling] = useState(false)
+  // Manual update check state inside Settings (`idle` → `checking` → `upToDate` / `failed`).
+  const [updateCheck, setUpdateCheck] = useState<'idle' | 'checking' | 'upToDate' | 'failed'>('idle')
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   // What reinstalling did in each game, by its folder.
   const [reports, setReports] = useState<Record<string, InstallReport>>({})
   const [installError, setInstallError] = useState<string | null>(null)
@@ -78,6 +88,26 @@ export function Setup(props: PageProps) {
       setInstallError(explain(words, e))
     } finally {
       setInstalling(false)
+    }
+  }
+
+  const checkForUpdates = async () => {
+    if (update) {
+      showUpdate()
+      return
+    }
+    setUpdateCheck('checking')
+    try {
+      const found = await lookForUpdate()
+      if (!mounted.current) return
+      if (found) {
+        setUpdateCheck('idle')
+        showUpdate()
+      } else {
+        setUpdateCheck('upToDate')
+      }
+    } catch {
+      if (mounted.current) setUpdateCheck('failed')
     }
   }
 
@@ -156,6 +186,21 @@ export function Setup(props: PageProps) {
           value={settings.settings?.language ? ownName(settings.settings.language) : w.languageAutomatic}
           link
           onClick={chooseLanguage}
+        />
+        <Row
+          title={checkUpdateLabel(words.locale, cw.update.row)}
+          value={
+            update
+              ? cw.update.available.replace('{version}', update.version)
+              : updateCheck === 'upToDate'
+                ? cw.update.upToDate
+                : updateCheck === 'failed'
+                  ? cw.values.failed
+                  : undefined
+          }
+          accessory={updateCheck === 'checking' ? <Checking /> : undefined}
+          link={updateCheck !== 'checking'}
+          onClick={updateCheck === 'checking' ? undefined : () => void checkForUpdates()}
         />
         <Row title={w.tutorial} link onClick={tutorial} />
         <Row title={cw.uninstall.row} danger onClick={uninstall} />

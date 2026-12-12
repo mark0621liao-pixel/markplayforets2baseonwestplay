@@ -18,6 +18,8 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+    env:
+      CARGO_INCREMENTAL: 0
 
     steps:
       - name: Checkout repository
@@ -37,6 +39,16 @@ jobs:
 
       - name: Cache Cargo & Rust build artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Cache Tauri NSIS & Minisign tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/tauri
+            ~/AppData/Local/markplay-tools
+          key: windows-tools-nsis-3.11-minisign-2.0.1
 
       - name: Install Node dependencies
         shell: pwsh
@@ -48,14 +60,6 @@ jobs:
         shell: pwsh
         run: npm --prefix ui test
 
-      - name: Type-check and build UI (release)
-        shell: pwsh
-        run: npm --prefix ui run build:release
-
-      - name: Run Rust workspace unit tests
-        shell: pwsh
-        run: cargo test --workspace --lib --bins --tests -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
-
       - name: Build Rust helper binaries & SCS plugin (release)
         shell: pwsh
         run: cargo build --release -p westplay-plugin -p westplay-probe -p westplay-maps
@@ -63,6 +67,10 @@ jobs:
       - name: Build MarkPlay Windows NSIS installer
         shell: pwsh
         run: npx tauri build --config app/tauri.release.conf.json
+
+      - name: Run Rust workspace unit tests (release, reuses compiled artifacts)
+        shell: pwsh
+        run: cargo test --workspace --release --lib --bins --tests -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
 
       - name: Publish signed MarkPlay-Setup.exe & auto-updater feed
         shell: pwsh
@@ -108,11 +116,17 @@ jobs:
 
           # 1. Sign MarkPlay-Setup.exe with Minisign & generate Tauri v2 auto-updater latest.json
           if ($env:TAURI_SIGNING_PRIVATE_KEY) {
-            $msZip = Join-Path $env:RUNNER_TEMP 'minisign.zip'
-            $msDir = Join-Path $env:RUNNER_TEMP 'minisign'
-            Invoke-WebRequest -Uri 'https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip' -OutFile $msZip
-            Expand-Archive -Path $msZip -DestinationPath $msDir -Force
-            $minisign = Get-ChildItem -Path $msDir -Recurse -Filter 'minisign.exe' | Where-Object { $_.FullName -match 'x86_64' } | Select-Object -First 1
+            $msDir = Join-Path $env:LOCALAPPDATA 'markplay-tools\minisign'
+            $minisign = if (Test-Path $msDir) {
+              Get-ChildItem -Path $msDir -Recurse -Filter 'minisign.exe' | Where-Object { $_.FullName -match 'x86_64' } | Select-Object -First 1
+            } else { $null }
+            if (-not $minisign) {
+              New-Item -ItemType Directory -Path $msDir -Force | Out-Null
+              $msZip = Join-Path $env:RUNNER_TEMP 'minisign.zip'
+              Invoke-WebRequest -Uri 'https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip' -OutFile $msZip
+              Expand-Archive -Path $msZip -DestinationPath $msDir -Force
+              $minisign = Get-ChildItem -Path $msDir -Recurse -Filter 'minisign.exe' | Where-Object { $_.FullName -match 'x86_64' } | Select-Object -First 1
+            }
             if (-not $minisign) { throw 'minisign.exe (x86_64) not found in archive' }
 
             $keyPath = Join-Path $env:RUNNER_TEMP 'markplay.key'

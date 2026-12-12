@@ -184,3 +184,18 @@ export function versionHeading(version: string, locale?: string): string {
   }
   return `v${version}`
 }
+
+/** Localized label for the manual "Check for Updates" action in Settings. */
+export function checkUpdateLabel(locale: string | undefined, fallback: string): string {
+  const tag = normalizeLocale(locale ?? 'en')
+  if (tag.startsWith('zh-hant') || tag.includes('-tw') || tag.includes('-hk') || tag.includes('-mo')) {
+    return '檢查更新'
+  }
+  if (tag.startsWith('zh-hans') || tag.includes('-cn') || tag.includes('-sg')) {
+    return '检查更新'
+  }
+  if (tag.startsWith('ja')) return 'アップデートを確認'
+  if (tag.startsWith('ko')) return '업데이트 확인'
+  if (tag.startsWith('en')) return 'Check for Updates'
+  return fallback
+}
