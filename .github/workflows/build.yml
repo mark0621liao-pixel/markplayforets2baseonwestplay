@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         run: npx tauri build --config app/tauri.release.conf.json
 
-      - name: Publish direct MarkPlay-Setup.exe & auto-updater feed
+      - name: Publish signed MarkPlay-Setup.exe & auto-updater feed
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,21 +76,13 @@ jobs:
           $version = $conf.version
           $tag = "v$version"
           $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+          $repo = $env:GITHUB_REPOSITORY
+          $assets = @('MarkPlay-Setup.exe')
+          $sig = $null
+          $pubDate = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 
-          # 1. Update rolling `latest` direct download in this private repo
-          $ErrorActionPreference = 'Continue'
-          gh release view latest 2>&1 | Out-Null
-          $exists = ($LASTEXITCODE -eq 0)
-          $ErrorActionPreference = 'Stop'
-          if ($exists) {
-            gh release upload latest MarkPlay-Setup.exe --clobber
-            gh release edit latest --title "MarkPlay $version ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha."
-          } else {
-            gh release create latest MarkPlay-Setup.exe --title "MarkPlay $version ($shortSha)" --notes "Direct Windows installer (.exe) built from commit $shortSha." --latest
-          }
-
-          # 2. Sign MarkPlay-Setup.exe with Minisign & publish auto-update feed to public `markplay-releases`
-          if ($env:RELEASES_TOKEN -and $env:TAURI_SIGNING_PRIVATE_KEY) {
+          # 1. Sign MarkPlay-Setup.exe with Minisign & generate Tauri v2 auto-updater latest.json
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) {
             $msZip = Join-Path $env:RUNNER_TEMP 'minisign.zip'
             $msDir = Join-Path $env:RUNNER_TEMP 'minisign'
             Invoke-WebRequest -Uri 'https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip' -OutFile $msZip
@@ -118,38 +110,84 @@ jobs:
             $sigText = ((Get-Content -Raw $sigPath) -replace "`r`n", "`n").TrimEnd() + "`n"
             $sig = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sigText))
 
-            $pubRepo = 'mark0621liao-pixel/markplay-releases'
             $manifest = [ordered]@{
               version   = $version
               notes     = "- MarkPlay $version ($shortSha)"
-              pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+              pub_date  = $pubDate
               platforms = [ordered]@{
                 'windows-x86_64' = [ordered]@{
                   signature = $sig
-                  url       = "https://github.com/$pubRepo/releases/download/$tag/MarkPlay-Setup.exe"
+                  url       = "https://github.com/$repo/releases/download/$tag/MarkPlay-Setup.exe"
                 }
               }
             } | ConvertTo-Json -Depth 6
             Set-Content -Path 'latest.json' -Value $manifest -Encoding utf8NoBOM
+            $assets += 'latest.json'
+          } else {
+            Write-Host 'TAURI_SIGNING_PRIVATE_KEY not set; publishing unsigned MarkPlay-Setup.exe without latest.json.'
+          }
 
+          # 2. Publish versioned release ($tag) directly to this repository as Latest
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag 2>&1 | Out-Null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = 'Stop'
+          if ($exists) {
+            gh release upload $tag @assets --clobber
+            gh release edit $tag --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+          } else {
+            gh release create $tag @assets --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+          }
+
+          # Remove legacy rolling `latest` tag if present so Releases only lists versioned tags
+          $ErrorActionPreference = 'Continue'
+          gh release view latest 2>&1 | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release delete latest --yes --cleanup-tag
+          }
+          $ErrorActionPreference = 'Stop'
+
+          # 3. Optional transition mirror to legacy `markplay-releases` so older installs (v2.4.1-v2.4.3)
+          #    auto-update to this version and migrate seamlessly to the main repo endpoint.
+          #    Automatically skips without error once RELEASES_TOKEN or the legacy repo is removed.
+          if ($env:RELEASES_TOKEN -and $sig) {
+            $mirrorRepo = 'mark0621liao-pixel/markplay-releases'
             $env:GH_TOKEN = $env:RELEASES_TOKEN
             $ErrorActionPreference = 'Continue'
-            gh api "repos/$pubRepo/commits?per_page=1" 2>&1 | Out-Null
-            if ($LASTEXITCODE -ne 0) {
-              $readmeB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("# MarkPlay Releases`n`nPublic release binaries and auto-updater feed for MarkPlay.`n"))
-              gh api -X PUT "repos/$pubRepo/contents/README.md" -f message="init releases repo" -f content="$readmeB64" | Out-Null
-            }
-            gh release view $tag --repo $pubRepo 2>&1 | Out-Null
-            $pubExists = ($LASTEXITCODE -eq 0)
-            $ErrorActionPreference = 'Stop'
-            if ($pubExists) {
-              gh release upload $tag MarkPlay-Setup.exe latest.json --repo $pubRepo --clobber
-              gh release edit $tag --repo $pubRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+            gh api "repos/$mirrorRepo" 2>&1 | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+              $mirrorDir = Join-Path $env:RUNNER_TEMP 'mirror-feed'
+              New-Item -ItemType Directory -Path $mirrorDir -Force | Out-Null
+              $mirrorJson = Join-Path $mirrorDir 'latest.json'
+              $mirrorManifest = [ordered]@{
+                version   = $version
+                notes     = "- MarkPlay $version ($shortSha)"
+                pub_date  = $pubDate
+                platforms = [ordered]@{
+                  'windows-x86_64' = [ordered]@{
+                    signature = $sig
+                    url       = "https://github.com/$mirrorRepo/releases/download/$tag/MarkPlay-Setup.exe"
+                  }
+                }
+              } | ConvertTo-Json -Depth 6
+              Set-Content -Path $mirrorJson -Value $mirrorManifest -Encoding utf8NoBOM
+
+              gh release view $tag --repo $mirrorRepo 2>&1 | Out-Null
+              if ($LASTEXITCODE -eq 0) {
+                gh release upload $tag MarkPlay-Setup.exe $mirrorJson --repo $mirrorRepo --clobber
+                gh release edit $tag --repo $mirrorRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+              } else {
+                gh release create $tag MarkPlay-Setup.exe $mirrorJson --repo $mirrorRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+              }
+              if ($LASTEXITCODE -ne 0) {
+                Write-Warning "Optional mirror to $mirrorRepo returned exit code $LASTEXITCODE; continuing."
+              }
             } else {
-              gh release create $tag MarkPlay-Setup.exe latest.json --repo $pubRepo --title "MarkPlay $version" --notes "MarkPlay $version ($shortSha)" --latest
+              Write-Host "Legacy mirror repo $mirrorRepo unavailable or token revoked; skipping optional mirror."
             }
+            $ErrorActionPreference = 'Stop'
           } else {
-            Write-Host 'Skipping public auto-update publish (RELEASES_TOKEN or TAURI_SIGNING_PRIVATE_KEY not set).'
+            Write-Host 'RELEASES_TOKEN not set; skipping optional legacy markplay-releases mirror.'
           }
 
       - name: Upload MarkPlay Windows Installer

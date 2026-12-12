@@ -1,5 +1,5 @@
 //! MarkPlay auto-updater powered by `tauri-plugin-updater` v2.
-//! Checks the public `markplay-releases` GitHub Release feed (`latest.json`), verifies Ed25519
+//! Checks the main repository's GitHub Release feed (`latest.json`), verifies Ed25519
 //! Minisign signatures using the embedded public key, streams download progress to the companion UI,
 //! stops the WebView2 host cleanly before launching the installer, and restarts MarkPlay.
 

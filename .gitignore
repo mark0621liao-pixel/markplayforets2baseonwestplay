@@ -24,8 +24,11 @@ dist/
 # Local Claude Code settings
 /.claude/
 
-# Signing keys (the updater's private key stays with its owner, outside the repository)
+# Signing keys & local secrets (never commit or ship)
 *.key
+*.pem
+.env
+.env.*
 
 # Real CarPlay photos the owner took, for reference only: Apple's UI in someone's car, never committed or shipped
 /reference/

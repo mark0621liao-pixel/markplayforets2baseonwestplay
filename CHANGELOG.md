@@ -3,6 +3,10 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.4 (2026-12-12)
+- Auto-Updater Migration: migrated the signed release & auto-updater feed directly to the main public MarkPlay repository (`mark0621liao-pixel/markplayforets2baseonwestplay`), with an optional legacy mirror during transition so existing installations update seamlessly without reinstalling.
+- Public Release Cleanup: removed local developer paths from project documentation & Git history, updated GPL-3.0-or-later and WestPlay v2.4.1 attribution, and added direct installer download links in README.
+
 ## 2.4.3 (2026-12-12)
 - Companion Window: removed the native Windows title bar for a seamless unified frosted-glass frame with draggable top bar and minimalist Minimize / Close buttons only.
 - Twitch: align the video WebView2 directly to `.tw-stage`'s measured bounds so opening the live chat drawer never leaves a gap or overlap on scaled truck screens.
