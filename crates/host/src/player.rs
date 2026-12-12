@@ -7,14 +7,18 @@
 //! speakers come with its parts, the speakers of the parts the save has on it (fitted.rs), found again when the
 //! truck or its parts change.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime};
 
+use westplay_mapdata::archive::Archive;
+use westplay_mapdata::files::{GameFiles, Mount};
 use westplay_mapdata::locale;
 use westplay_mapdata::save::{self, Garages};
+use westplay_mapdata::sii::{self, Unit};
 use westplay_setup::game::Kind;
 use westplay_setup::profiles::{self, find_mod, is_hvt_map};
 use westplay_setup::{game, places};
@@ -25,6 +29,30 @@ use crate::speakers::{self, Speaker};
 
 /// How often to look for a newer save.
 const CHECK_EVERY: Duration = Duration::from_secs(10);
+
+/// The profile's active currency definition resolved from `def/economy_data.sii` (active mods over
+/// base `def.scs`) using `g_currency` (defaulting to index `0`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct GameCurrency {
+    /// Zero-based index inside `economy_data.sii`.
+    pub index: u32,
+    /// Currency code (`"EUR"`, `"JPY"`, `"USD"`, `"TWD"`, ...).
+    pub code: String,
+    /// Multiplier relative to the game's internal base currency (`EUR` in ETS2, `USD` in ATS).
+    pub ratio: f64,
+    /// Prefix symbol (`currency_sign1` + `currency_sign2`, e.g. `"€"`, `"¥"`, `"NT$"`).
+    pub prefix: String,
+    /// Suffix symbol (`currency_sign3`, e.g. `" 円"`, `" zł"`, `" Kč"`).
+    pub suffix: String,
+}
+
+/// What `uset g_currency "..."` in a profile config specifies: normally a 0-based integer index,
+/// occasionally a currency code string.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum CurrencySpec {
+    Index(u32),
+    Code(String),
+}
 
 /// What each newer save says.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -42,6 +70,8 @@ pub struct Player {
     pub mph: Option<bool>,
     /// The profile's displayed currency index (`uset g_currency "<n>"`); `None` when not written.
     pub currency: Option<u32>,
+    /// The active currency's code, exchange ratio, and prefix/suffix from `def/economy_data.sii`.
+    pub currency_info: Option<GameCurrency>,
 }
 
 /// The speakers of the parts of the truck the SDK names (`None`: not found in the save, or no part with any).
@@ -75,7 +105,9 @@ impl PlayerWatch {
             let mut kind = Kind::Ets2;
             let mut documents = places::game_documents(kind);
             let mut game = game::find(kind).into_iter().next();
-            let mut last: Option<(PathBuf, SystemTime, Option<SystemTime>)> = None;
+            let mut last: Option<(PathBuf, SystemTime, Vec<(PathBuf, SystemTime)>, Option<SystemTime>)> = None;
+            // Cached `def/economy_data.sii` currency table for the current `(game_dir, mod_files)`.
+            let mut economy_cache: Option<(PathBuf, Vec<PathBuf>, Vec<GameCurrency>)> = None;
             // The truck the player is in, the save's trucks and the profile's mods' files (in load order), and
             // what the parts' speakers were last found from.
             let mut truck: Option<TruckInfo> = None;
@@ -90,7 +122,7 @@ impl PlayerWatch {
                     documents = places::game_documents(kind);
                     game = game::find(kind).into_iter().next();
                     // Its saves, its trucks and its mods, from the start.
-                    (last, saved, mod_files, found_from) = (None, Vec::new(), Vec::new(), None);
+                    (last, economy_cache, saved, mod_files, found_from) = (None, None, Vec::new(), Vec::new(), None);
                     log!("player: {} ({:?})", kind.name(), documents.as_deref().map(Path::display));
                 }
                 // The newest save of the profile the game has selected (its log), else the newest of all: of the
@@ -106,11 +138,18 @@ impl PlayerWatch {
                     of_selected.or_else(|| save::latest(dir, userdata.as_deref(), kind.steam_app()))
                 });
                 let stamped = latest.and_then(|path| Some((std::fs::metadata(&path).ok()?.modified().ok()?, path)));
-                // The profile's options (its time zones) are saved apart from its saves.
-                let options = stamped.as_ref().and_then(|(_, path)| profile_config(path));
-                let options_written = options.as_deref().and_then(|file| std::fs::metadata(file).ok()?.modified().ok());
+                // The profile's options (`config.cfg` & `config_local.cfg`, including Steam Cloud local config)
+                // are saved apart from its saves.
+                let config_paths = stamped
+                    .as_ref()
+                    .map(|(_, path)| profile_configs(path, documents.as_deref()))
+                    .unwrap_or_default();
+                let options_stamp = stamped_configs(&config_paths);
+                let global_config_path = documents.as_deref().map(|dir| dir.join("config.cfg"));
+                let global_written =
+                    global_config_path.as_deref().and_then(|file| std::fs::metadata(file).ok()?.modified().ok());
                 if let Some((modified, path)) = stamped
-                    && last.as_ref() != Some(&(path.clone(), modified, options_written))
+                    && last.as_ref() != Some(&(path.clone(), modified, options_stamp.clone(), global_written))
                 {
                     match read_units(&path) {
                         Ok(units) => {
@@ -126,14 +165,62 @@ impl PlayerWatch {
                                 mods.iter().zip(&found).any(|(listed, m)| is_hvt_map(listed) || m.is_hvt_map());
                             saved = fitted::saved_trucks(&units);
                             mod_files = found.into_iter().filter_map(|m| m.files).collect();
-                            let config = options.as_deref().and_then(|file| std::fs::read_to_string(file).ok());
+                            let config_texts: Vec<String> = options_stamp
+                                .iter()
+                                .filter_map(|(file, _)| std::fs::read_to_string(file).ok())
+                                .collect();
+                            let global_text = global_config_path
+                                .as_deref()
+                                .and_then(|file| std::fs::read_to_string(file).ok());
+                            let currency_spec = config_texts
+                                .iter()
+                                .find_map(|text| currency_spec(text))
+                                .or_else(|| global_text.as_deref().and_then(currency_spec));
+                            let economy_table = match game.as_ref() {
+                                Some(installed) => {
+                                    let needs_reload = match economy_cache.as_ref() {
+                                        Some((dir, cached_mods, _)) => {
+                                            dir != &installed.dir || cached_mods != &mod_files
+                                        }
+                                        None => true,
+                                    };
+                                    if needs_reload {
+                                        let parsed = load_economy_currencies(&installed.dir, &mod_files);
+                                        economy_cache = Some((installed.dir.clone(), mod_files.clone(), parsed));
+                                    }
+                                    economy_cache.as_ref().map(|(_, _, table)| table.as_slice()).unwrap_or(&[])
+                                }
+                                None => &[],
+                            };
+                            let currency_info = resolve_game_currency(economy_table, currency_spec.as_ref());
+                            let currency_idx = currency_info
+                                .as_ref()
+                                .map(|info| info.index)
+                                .or_else(|| match currency_spec {
+                                    Some(CurrencySpec::Index(idx)) => Some(idx),
+                                    _ => None,
+                                });
+                            if let Some(info) = &currency_info {
+                                log!(
+                                    "player: currency #{} {} (ratio {}, prefix {:?}, suffix {:?})",
+                                    info.index,
+                                    info.code,
+                                    info.ratio,
+                                    info.prefix,
+                                    info.suffix
+                                );
+                            }
                             let player = Player {
                                 garages: save::garages(&units),
                                 hvt_map,
-                                language: documents.as_deref().and_then(game_language),
-                                time_zones: config.as_deref().is_some_and(time_zones),
-                                mph: config.as_deref().and_then(mph),
-                                currency: config.as_deref().and_then(currency),
+                                language: global_text.as_deref().and_then(locale::game_language),
+                                time_zones: config_texts
+                                    .iter()
+                                    .find(|text| text.contains("g_time_zones"))
+                                    .is_some_and(|text| time_zones(text)),
+                                mph: config_texts.iter().find_map(|text| mph(text)),
+                                currency: currency_idx,
+                                currency_info,
                             };
                             if sender.send(player).is_err() {
                                 return;
@@ -141,7 +228,7 @@ impl PlayerWatch {
                         }
                         Err(error) => log!("save {}: {error}", path.display()),
                     }
-                    last = Some((path, modified, options_written));
+                    last = Some((path, modified, options_stamp, global_written));
                 }
                 // The speakers of the truck's parts, found again when the truck, its parts or the mods change.
                 if let (Some(truck), Some(game)) = (truck, game.as_ref())
@@ -211,14 +298,48 @@ fn read_units(path: &Path) -> Result<Vec<westplay_mapdata::sii::Unit>, String> {
     save::read(&data).map_err(|e| e.to_string())
 }
 
-/// The game's language, from its config (`uset g_lang_init "tr_tr"`).
-fn game_language(game_documents: &Path) -> Option<String> {
-    locale::game_language(&std::fs::read_to_string(game_documents.join("config.cfg")).ok()?)
-}
-
 /// The options file of a save's profile (`profiles/<profile>/config.cfg`).
 fn profile_config(save: &Path) -> Option<PathBuf> {
     Some(save::profile_of(save)?.parent()?.join("config.cfg"))
+}
+
+/// All candidate profile config files (`config.cfg` and `config_local.cfg`, including Steam Cloud's
+/// local mirror under `Documents/<Game>/steam_profiles/<hex>/`).
+fn profile_configs(save: &Path, documents: Option<&Path>) -> Vec<PathBuf> {
+    let Some(primary) = profile_config(save) else {
+        return Vec::new();
+    };
+    let Some(profile_dir) = primary.parent() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    let mut push = |path: PathBuf| {
+        if seen.insert(path.clone()) {
+            out.push(path);
+        }
+    };
+    push(primary.clone());
+    push(profile_dir.join("config_local.cfg"));
+    if let (Some(doc), Some(folder)) = (documents, profile_dir.file_name()) {
+        for root in ["steam_profiles", "profiles"] {
+            let dir = doc.join(root).join(folder);
+            push(dir.join("config_local.cfg"));
+            push(dir.join("config.cfg"));
+        }
+    }
+    out
+}
+
+/// Existing candidate config files sorted newest-modified first so whichever file the game last
+/// wrote (`config.cfg` vs `config_local.cfg`) takes precedence.
+fn stamped_configs(paths: &[PathBuf]) -> Vec<(PathBuf, SystemTime)> {
+    let mut stamped: Vec<(PathBuf, SystemTime)> = paths
+        .iter()
+        .filter_map(|path| Some((path.clone(), std::fs::metadata(path).ok()?.modified().ok()?)))
+        .collect();
+    stamped.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    stamped
 }
 
 /// Whether a profile's options (its `config.cfg`) are in miles: `uset g_mph "1"` (the game's UK and USA regional
@@ -243,25 +364,178 @@ fn time_zones(config: &str) -> bool {
     })
 }
 
-/// The profile's displayed currency index (`uset g_currency "0"` for EUR, `"3"` for GBP, etc.).
-fn currency(config: &str) -> Option<u32> {
+/// The profile's displayed currency setting (`uset g_currency "0"` for index 0, `"13"` for index 13,
+/// or a code like `"JPY"`).
+fn currency_spec(config: &str) -> Option<CurrencySpec> {
     config.lines().find_map(|line| {
         let mut words = line.split_whitespace();
-        (words.next() == Some("uset") && words.next() == Some("g_currency"))
-            .then(|| words.next().and_then(|value| value.trim_matches('"').parse::<u32>().ok()))
-            .flatten()
+        if words.next() != Some("uset") || words.next() != Some("g_currency") {
+            return None;
+        }
+        let raw = words.next()?.trim_matches('"').trim();
+        if raw.is_empty() {
+            return None;
+        }
+        if let Ok(idx) = raw.parse::<u32>() {
+            Some(CurrencySpec::Index(idx))
+        } else {
+            Some(CurrencySpec::Code(raw.to_ascii_uppercase()))
+        }
     })
+}
+
+/// Loads `def/economy_data.sii` from the game's `def.scs` overlaid by any active mods that touch
+/// `def/economy_data*`, returning every currency defined in exact index order.
+fn load_economy_currencies(game_dir: &Path, mod_files: &[PathBuf]) -> Vec<GameCurrency> {
+    let mut mounts = Vec::new();
+    for base in ["def", "base_cfg"] {
+        let scs = game_dir.join(format!("{base}.scs"));
+        if scs.is_file() {
+            if let Ok(archive) = Archive::open(&scs) {
+                mounts.push(Mount::Archive(archive));
+            }
+        } else if game_dir.join(base).is_dir() {
+            mounts.push(Mount::Folder(game_dir.join(base)));
+        }
+    }
+    for path in mod_files {
+        if path.is_dir() {
+            let def_dir = path.join("def");
+            let touches_economy = def_dir.join("economy_data.sii").is_file()
+                || std::fs::read_dir(&def_dir).ok().into_iter().flatten().flatten().any(|entry| {
+                    entry.file_name().to_str().is_some_and(|n| n.to_ascii_lowercase().starts_with("economy_data"))
+                });
+            if touches_economy {
+                mounts.push(Mount::Folder(path.clone()));
+            }
+            continue;
+        }
+        let Ok(archive) = Archive::open(path) else { continue };
+        let touches_economy = archive.contains("def/economy_data.sii")
+            || archive.list("def").ok().flatten().is_some_and(|listing| {
+                listing.files.iter().any(|n| n.to_ascii_lowercase().starts_with("economy_data"))
+            });
+        if touches_economy {
+            mounts.push(Mount::Archive(archive));
+        }
+    }
+    if mounts.is_empty() {
+        return Vec::new();
+    }
+    let files = GameFiles::new(mounts);
+    match sii::read_units(&files, "def/economy_data.sii") {
+        Ok(units) => parse_economy_currencies(&units),
+        Err(error) => {
+            log!("player: couldn't read def/economy_data.sii: {error}");
+            Vec::new()
+        }
+    }
+}
+
+/// Parses `currency_code`, `currency_ratio`, `currency_sign1..3` arrays from `economy_data` units.
+fn parse_economy_currencies(units: &[Unit]) -> Vec<GameCurrency> {
+    let Some(economy) = units.iter().find(|u| u.class == "economy_data") else {
+        return Vec::new();
+    };
+    let codes: Vec<&str> = economy.all("currency_code").collect();
+    let ratios: Vec<&str> = economy.all("currency_ratio").collect();
+    let sign1: Vec<&str> = economy.all("currency_sign1").collect();
+    let sign2: Vec<&str> = economy.all("currency_sign2").collect();
+    let sign3: Vec<&str> = economy.all("currency_sign3").collect();
+    codes
+        .into_iter()
+        .enumerate()
+        .map(|(i, code)| {
+            let ratio = ratios
+                .get(i)
+                .and_then(|v| v.trim().parse::<f64>().ok())
+                .filter(|r| r.is_finite() && *r > 0.0)
+                .unwrap_or(1.0);
+            let s1 = sign1.get(i).copied().unwrap_or("");
+            let s2 = sign2.get(i).copied().unwrap_or("");
+            let s3 = sign3.get(i).copied().unwrap_or("");
+            GameCurrency {
+                index: i as u32,
+                code: code.trim().to_ascii_uppercase(),
+                ratio,
+                prefix: format!("{s1}{s2}"),
+                suffix: s3.to_owned(),
+            }
+        })
+        .collect()
+}
+
+fn resolve_game_currency(table: &[GameCurrency], spec: Option<&CurrencySpec>) -> Option<GameCurrency> {
+    if table.is_empty() {
+        return None;
+    }
+    match spec {
+        Some(CurrencySpec::Index(idx)) => table.get(*idx as usize).or_else(|| table.first()).cloned(),
+        Some(CurrencySpec::Code(code)) => table.iter().find(|c| c.code.eq_ignore_ascii_case(code)).cloned(),
+        None => table.first().cloned(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
 
+    use super::{CurrencySpec, GameCurrency};
+
     #[test]
-    fn reads_the_profiles_currency_index() {
-        assert_eq!(super::currency("uset g_currency \"3\"\n"), Some(3));
-        assert_eq!(super::currency("uset g_currency \"0\"\r\n"), Some(0));
-        assert_eq!(super::currency("uset g_mph \"1\"\n"), None);
+    fn reads_the_profiles_currency_setting() {
+        assert_eq!(super::currency_spec("uset g_currency \"3\"\n"), Some(CurrencySpec::Index(3)));
+        assert_eq!(super::currency_spec("uset g_currency \"13\"\r\n"), Some(CurrencySpec::Index(13)));
+        assert_eq!(super::currency_spec("uset g_currency \"JPY\"\n"), Some(CurrencySpec::Code("JPY".into())));
+        assert_eq!(super::currency_spec("uset g_mph \"1\"\n"), None);
+    }
+
+    #[test]
+    fn parses_economy_data_currencies_including_mods_and_utf8_signs() {
+        let text = r#"
+SiiNunit
+{
+economy_data : economy.data.storage
+{
+    currency_code[]: "EUR"
+    currency_ratio[]: 1
+    currency_sign1[]: ""
+    currency_sign2[]: "\xe2\x82\xac"
+    currency_sign3[]: ""
+
+    currency_code[]: "JPY"
+    currency_ratio[]: 160.0
+    currency_sign1[]: ""
+    currency_sign2[]: "\xc2\xa5"
+    currency_sign3[]: ""
+
+    currency_code[]: "TWD"
+    currency_ratio[]: 35
+    currency_sign1[]: ""
+    currency_sign2[]: "NT$"
+    currency_sign3[]: ""
+}
+}
+"#;
+        let units = westplay_mapdata::sii::parse(text);
+        let table = super::parse_economy_currencies(&units);
+        assert_eq!(
+            table,
+            vec![
+                GameCurrency { index: 0, code: "EUR".into(), ratio: 1.0, prefix: "€".into(), suffix: "".into() },
+                GameCurrency { index: 1, code: "JPY".into(), ratio: 160.0, prefix: "¥".into(), suffix: "".into() },
+                GameCurrency { index: 2, code: "TWD".into(), ratio: 35.0, prefix: "NT$".into(), suffix: "".into() },
+            ]
+        );
+        assert_eq!(
+            super::resolve_game_currency(&table, Some(&CurrencySpec::Index(1))).map(|c| c.code),
+            Some("JPY".into())
+        );
+        assert_eq!(
+            super::resolve_game_currency(&table, Some(&CurrencySpec::Code("TWD".into()))).map(|c| c.ratio),
+            Some(35.0)
+        );
+        assert_eq!(super::resolve_game_currency(&table, None).map(|c| c.code), Some("EUR".into()));
     }
 
     #[test]

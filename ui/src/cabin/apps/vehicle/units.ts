@@ -1,3 +1,5 @@
+import type { GameCurrencyInfo } from '../../../shared/host'
+
 /**
  * Metric / Imperial unit formatting & wear severity helpers for Job and Vehicle screens.
  * Follows the game profile's `mph` flag (`g_mph` in ETS2/ATS).
@@ -171,14 +173,34 @@ export function isCurrencySetting(value: unknown): value is CurrencySetting {
   return value === 'auto' || (typeof value === 'string' && value in CURRENCY_INFO)
 }
 
-export function currencyOptionLabel(setting: CurrencySetting, isZh: boolean): string {
-  if (setting === 'auto') return isZh ? '自動（跟隨遊戲設定）' : 'Automatic (Game)'
+export function currencyOptionLabel(
+  setting: CurrencySetting,
+  isZh: boolean,
+  detected?: GameCurrencyInfo | null,
+): string {
+  if (setting === 'auto') {
+    if (detected?.code) {
+      const sign = (detected.prefix || detected.suffix).trim()
+      const tag = sign ? `${sign} ${detected.code}` : detected.code
+      return isZh ? `自動（跟隨遊戲設定：${tag}）` : `Automatic (Game: ${tag})`
+    }
+    return isZh ? '自動（跟隨遊戲設定）' : 'Automatic (Game)'
+  }
   const info = CURRENCY_INFO[setting]
   return `${info.symbol.trim()}  ${isZh ? info.zh : info.en}`
 }
 
-export function currencyShortLabel(setting: CurrencySetting, isZh: boolean): string {
-  if (setting === 'auto') return isZh ? '自動' : 'Auto'
+export function currencyShortLabel(
+  setting: CurrencySetting,
+  isZh: boolean,
+  detected?: GameCurrencyInfo | null,
+): string {
+  if (setting === 'auto') {
+    if (detected?.code) {
+      return isZh ? `自動 (${detected.code})` : `Auto (${detected.code})`
+    }
+    return isZh ? '自動' : 'Auto'
+  }
   return `${CURRENCY_INFO[setting].symbol.trim()} ${setting}`
 }
 
@@ -203,8 +225,28 @@ export function formatIncome(
   locale: string,
   currencySetting: CurrencySetting = 'auto',
   gameCurrencyIndex: number | null = null,
+  gameCurrencyInfo: GameCurrencyInfo | null = null,
 ): string {
   if (!Number.isFinite(amount) || amount <= 0) return '—'
+  if (
+    currencySetting === 'auto' &&
+    gameCurrencyInfo &&
+    Number.isFinite(gameCurrencyInfo.ratio) &&
+    gameCurrencyInfo.ratio > 0
+  ) {
+    const converted = Math.round(amount * gameCurrencyInfo.ratio)
+    const formatted = converted.toLocaleString(locale)
+    const prefix = gameCurrencyInfo.prefix ?? ''
+    const suffix = gameCurrencyInfo.suffix ?? ''
+    if (prefix.trim() || suffix.trim()) {
+      return `${prefix}${formatted}${suffix}`
+    }
+    if (gameCurrencyInfo.code in CURRENCY_INFO) {
+      const known = CURRENCY_INFO[gameCurrencyInfo.code as CurrencyCode]
+      return known.suffix ? `${formatted}${known.symbol}` : `${known.symbol}${formatted}`
+    }
+    return `${gameCurrencyInfo.code} ${formatted}`
+  }
   const code = resolveCurrency(currencySetting, mph, isAts, gameCurrencyIndex)
   const info = CURRENCY_INFO[code]
   const basePerEur = isAts ? CURRENCY_INFO.USD.perEur : 1

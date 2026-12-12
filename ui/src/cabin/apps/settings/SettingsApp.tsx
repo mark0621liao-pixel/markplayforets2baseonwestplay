@@ -105,6 +105,7 @@ function ListPage() {
   const safariIcon = useAppIcon('safari')
   const mode = useCabin((state) => state.appearanceMode)
   const currency = useCabin((state) => state.currency)
+  const gameCurrencyInfo = useLive((state) => state.gameCurrencyInfo)
   const isZh = text.locale.toLowerCase().startsWith('zh')
   const wanted = useWantedAppearance()
   return (
@@ -157,7 +158,7 @@ function ListPage() {
           tile="var(--apple-green)"
           icon={<CurrencyGlyph />}
           label={isZh ? '幣別' : 'Currency'}
-          value={currencyShortLabel(currency, isZh)}
+          value={currencyShortLabel(currency, isZh, gameCurrencyInfo)}
           onOpen={() => open('currency')}
         />
       </Group>
@@ -809,19 +810,20 @@ function CurrencyPage() {
   const isZh = text.locale.toLowerCase().startsWith('zh')
   const currency = useCabin((state) => state.currency)
   const setCurrency = useCabin((state) => state.setCurrency)
+  const gameCurrencyInfo = useLive((state) => state.gameCurrencyInfo)
   return (
     <Page title={isZh ? '幣別' : 'Currency'}>
       <Group
         footer={
           isZh
-            ? '「自動」會嘗試跟隨遊戲設定檔幣別；若遊玩 Project Japan 等模組地圖，可直接在此切換成日圓 (JPY) 或新台幣 (TWD)。'
-            : 'Automatic follows your game profile currency; switch manually for map mods like Project Japan.'
+            ? '「自動」會直接讀取遊戲與模組（含 Project Japan 等）的經濟設定檔幣別與匯率；也可在此手動固定指定幣別。'
+            : 'Automatic reads the active currency and rate directly from your game profile and mods (economy_data.sii); or pick one manually.'
         }
       >
         {CURRENCY_SETTINGS.map((option) => (
           <CheckRow
             key={option}
-            label={currencyOptionLabel(option, isZh)}
+            label={currencyOptionLabel(option, isZh, gameCurrencyInfo)}
             on={currency === option}
             onPick={() => setCurrency(option)}
           />

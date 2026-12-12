@@ -3,6 +3,9 @@
 What changed in each release of WestPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.4.5 (2026-12-12)
+- Job Computer Currency Auto-Detection: read the active currency code, exact exchange rate, and prefix/suffix symbols directly from `def/economy_data.sii` across base game `def.scs` and active mods (such as Project Japan JPY), and watch both `config.cfg` and `config_local.cfg` (including Steam Cloud `steam_profiles`) so Automatic currency matches the game automatically.
+
 ## 2.4.4 (2026-12-12)
 - Auto-Updater Migration: migrated the signed release & auto-updater feed directly to the main public MarkPlay repository (`mark0621liao-pixel/markplayforets2baseonwestplay`), with an optional legacy mirror during transition so existing installations update seamlessly without reinstalling.
 - Public Release Cleanup: removed local developer paths from project documentation & Git history, updated GPL-3.0-or-later and WestPlay v2.4.1 attribution, and added direct installer download links in README.

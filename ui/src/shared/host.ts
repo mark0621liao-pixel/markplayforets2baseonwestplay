@@ -6,6 +6,14 @@ import type { CustomWallpaper, IconSet } from './customize'
  * (an id from crates/shared/screen_layouts.txt), and the app's dev commands.
  */
 
+export interface GameCurrencyInfo {
+  index: number
+  code: string
+  ratio: number
+  prefix: string
+  suffix: string
+}
+
 export interface Telemetry {
   x: number
   y: number
@@ -218,8 +226,8 @@ export type HostMessage =
   /** Whether the player's profile has the game's time zones on (its clock the time where the truck is). */
   | { type: 'timeZones'; on: boolean }
   /** The player's profile's units (its `g_mph`): miles and mph (`true`), or kilometres and km/h; `null` when its
-   * options don't say; optional `currency` index from `g_currency`. */
-  | { type: 'units'; mph: boolean | null; currency?: number | null }
+   * options don't say; optional `currency` index from `g_currency` and resolved `currencyInfo` from `economy_data.sii`. */
+  | { type: 'units'; mph: boolean | null; currency?: number | null; currencyInfo?: GameCurrencyInfo | null }
   /** The game's GPS route: its map nodes in order, `[x, z, forward x, forward z, distance left, height]` (metres;
    * the road's direction, either way along it; the distance left from the node to the destination, as the
    * game counts distances). `null` without a route. */

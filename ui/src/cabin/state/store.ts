@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import {
   type Equalizer,
   FLAT,
+  type GameCurrencyInfo,
   type HostMessage,
   type GameWeather,
   hasTruck,
@@ -375,6 +376,8 @@ export interface LiveState {
   mph: boolean
   /** The player's profile currency index from `g_currency` (`null` when not written). */
   gameCurrency: number | null
+  /** Active currency definition resolved from `def/economy_data.sii` (base game + active mods). */
+  gameCurrencyInfo: GameCurrencyInfo | null
   /** How far the clock where the truck is runs from the game's time, minutes: its country's time zone with
    * the profile's time zones on, else 0 (state/timeZone.ts). Every clock shown adds it (`cabClock`). */
   clockShift: number
@@ -440,6 +443,7 @@ export const useLive = create<LiveState>()(() => ({
   timeZones: false,
   mph: false,
   gameCurrency: null,
+  gameCurrencyInfo: null,
   clockShift: 0,
   route: null,
   routeNext: 0,
@@ -564,6 +568,8 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         useLive.setState((state) => ({
           mph: message.mph !== null ? message.mph : state.mph,
           gameCurrency: typeof message.currency === 'number' ? message.currency : state.gameCurrency,
+          gameCurrencyInfo:
+            message.currencyInfo !== undefined ? message.currencyInfo : state.gameCurrencyInfo,
         }))
         break
       case 'route':

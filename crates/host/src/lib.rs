@@ -2645,10 +2645,18 @@ fn parse_page_message(message: &str) -> Option<PageMessage> {
 /// units are miles and mph; `null`: its options don't say).
 fn player_messages_for(player: &Player) -> Vec<String> {
     let garages = &player.garages;
-    let units = match player.currency {
-        Some(currency) => serde_json::json!({ "type": "units", "mph": player.mph, "currency": currency }),
-        None => serde_json::json!({ "type": "units", "mph": player.mph }),
-    };
+    let mut units = serde_json::Map::new();
+    units.insert("type".into(), serde_json::Value::from("units"));
+    units.insert("mph".into(), serde_json::to_value(player.mph).unwrap_or(serde_json::Value::Null));
+    if let Some(currency) = player.currency {
+        units.insert("currency".into(), serde_json::Value::from(currency));
+    }
+    if let Some(info) = &player.currency_info
+        && let Ok(value) = serde_json::to_value(info)
+    {
+        units.insert("currencyInfo".into(), value);
+    }
+    let units = serde_json::Value::Object(units);
     vec![
         serde_json::json!({ "type": "garages", "owned": garages.owned, "headquarters": garages.headquarters })
             .to_string(),
@@ -3116,6 +3124,7 @@ mod tests {
             time_zones: true,
             mph: Some(true),
             currency: None,
+            currency_info: None,
         };
         assert_eq!(
             super::player_messages_for(&player),
