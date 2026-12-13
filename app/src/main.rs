@@ -249,13 +249,23 @@ fn get_settings(store: State<SettingsStore>) -> Settings {
     store.shared.get()
 }
 
+/// Whether the user has opted in to Beta pre-release update notifications.
+pub(crate) fn receive_beta_updates(app: &AppHandle) -> bool {
+    app.try_state::<SettingsStore>()
+        .is_some_and(|store| store.shared.get().receive_beta_updates)
+}
+
 /// Saves new settings and applies them. Values are corrected on the way in (see `westplay_host::settings`);
 /// the settings as saved are returned and announced to every window (`settings-changed`).
 #[tauri::command]
 fn update_settings(settings: Settings, store: State<SettingsStore>, app: AppHandle) -> Result<Settings, String> {
+    let beta_changed = store.shared.get().receive_beta_updates != settings.receive_beta_updates;
     store.file.save(&settings).map_err(|e| format!("Couldn't save the settings: {e}"))?;
     store.shared.set(settings.clone());
     let _ = app.emit("settings-changed", &settings);
+    if beta_changed {
+        update::recheck_in_background(&app);
+    }
     Ok(settings)
 }
 

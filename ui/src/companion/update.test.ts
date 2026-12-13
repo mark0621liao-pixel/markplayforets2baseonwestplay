@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { checkUpdateLabel, compareVersions, noteLines, noteSections, versionHeading } from './update'
+import { betaUpdatesCopy, checkUpdateLabel, compareVersions, noteLines, noteSections, versionHeading } from './update'
 
 // The app's line isn't there in a test (bridge.ts reads the page's address as it loads).
 vi.mock('./bridge', () => ({ call: vi.fn(), on: vi.fn() }))
@@ -100,6 +100,15 @@ describe('localized & multi-version noteSections', () => {
     expect(checkUpdateLabel('ko-KR', 'Software Update')).toBe('업데이트 확인')
     expect(checkUpdateLabel('en-US', 'Software Update')).toBe('Check for Updates')
     expect(checkUpdateLabel('de-DE', 'Softwareupdate')).toBe('Softwareupdate')
+  })
+
+  it('provides localized Receive Beta updates labels', () => {
+    expect(betaUpdatesCopy('zh-TW').title).toBe('接收 Beta 測試版更新')
+    expect(betaUpdatesCopy('zh-CN').title).toBe('接收 Beta 测试版更新')
+    expect(betaUpdatesCopy('ja-JP').title).toBe('Beta 版アップデートを受け取る')
+    expect(betaUpdatesCopy('ko-KR').title).toBe('Beta 테스트 버전 업데이트 받기')
+    expect(betaUpdatesCopy('en-US').title).toBe('Receive Beta updates')
+    expect(betaUpdatesCopy('de-DE').title).toBe('Receive Beta updates')
   })
 
   it('orders SemVer prereleases and extracts beta changelog sections', () => {

@@ -586,7 +586,29 @@
   }
 
   // Clean fullscreen video isolation on channel pages: hides ALL Twitch chrome, recap/promo banners, and overlays.
+  // Also breaks every ancestor containing block / clip (e.g. Twitch's inline `.persistent-player` `transform: scale(1)`
+  // + `overflow: hidden`) so `position: fixed` video always fills the entire viewport without being shrunk or cropped.
   const STYLE_ID = 'markplay-twitch-style'
+  const BREAK_CONTAINING_BLOCK = [
+    ['transform', 'none'],
+    ['translate', 'none'],
+    ['scale', 'none'],
+    ['rotate', 'none'],
+    ['perspective', 'none'],
+    ['filter', 'none'],
+    ['backdrop-filter', 'none'],
+    ['contain', 'none'],
+    ['container-type', 'normal'],
+    ['will-change', 'auto'],
+    ['clip-path', 'none'],
+    ['clip', 'auto'],
+    ['mask', 'none'],
+    ['-webkit-mask', 'none'],
+    ['overflow', 'visible'],
+    ['transition', 'none'],
+    ['zoom', '1'],
+  ]
+
   function ensurePlayerCss() {
     if (!pageChannel() || document.getElementById(STYLE_ID)) return
     const style = document.createElement('style')
@@ -597,24 +619,127 @@
         overflow: hidden !important;
         margin: 0 !important;
         padding: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        transform: none !important;
+        contain: none !important;
+        filter: none !important;
+        perspective: none !important;
+        zoom: 1 !important;
       }
       body * {
         visibility: hidden !important;
       }
-      video {
-        visibility: visible !important;
+      body *:has(video),
+      .persistent-player,
+      .video-player,
+      .video-player__container,
+      [data-a-target="video-player"],
+      [data-a-target="video-ref"] {
+        transform: none !important;
+        translate: none !important;
+        scale: none !important;
+        rotate: none !important;
+        perspective: none !important;
+        filter: none !important;
+        backdrop-filter: none !important;
+        contain: none !important;
+        container-type: normal !important;
+        will-change: auto !important;
+        clip-path: none !important;
+        clip: auto !important;
+        mask: none !important;
+        -webkit-mask: none !important;
+        overflow: visible !important;
+        transition: none !important;
+        zoom: 1 !important;
+      }
+      .persistent-player,
+      .video-player,
+      .video-player__container,
+      [data-a-target="video-player"],
+      [data-a-target="video-ref"] {
         position: fixed !important;
         inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
         width: 100vw !important;
         height: 100vh !important;
+        min-width: 100vw !important;
+        min-height: 100vh !important;
         max-width: none !important;
         max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        z-index: 2147483646 !important;
+      }
+      video {
+        visibility: visible !important;
+        display: block !important;
+        position: fixed !important;
+        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        min-width: 100vw !important;
+        min-height: 100vh !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
+        translate: none !important;
+        scale: none !important;
+        rotate: none !important;
+        clip-path: none !important;
+        clip: auto !important;
         object-fit: contain !important;
         background: #000 !important;
+        z-index: 2147483646 !important;
+      }
+      video.markplay-active-video {
         z-index: 2147483647 !important;
       }
     `
     ;(document.head || document.documentElement).appendChild(style)
+  }
+
+  function ensureVideoFullscreen(video) {
+    if (!video) return
+    for (const el of document.querySelectorAll('video.markplay-active-video')) {
+      if (el !== video) el.classList.remove('markplay-active-video')
+    }
+    if (!video.classList.contains('markplay-active-video')) {
+      video.classList.add('markplay-active-video')
+    }
+    let el = video.parentElement
+    while (el && el !== document.body && el !== document.documentElement) {
+      const cs = getComputedStyle(el)
+      const trapped =
+        (cs.transform && cs.transform !== 'none') ||
+        (cs.translate && cs.translate !== 'none') ||
+        (cs.scale && cs.scale !== 'none') ||
+        (cs.rotate && cs.rotate !== 'none') ||
+        (cs.perspective && cs.perspective !== 'none') ||
+        (cs.filter && cs.filter !== 'none') ||
+        (cs.backdropFilter && cs.backdropFilter !== 'none') ||
+        (cs.contain && cs.contain !== 'none') ||
+        (cs.containerType && cs.containerType !== 'normal') ||
+        (cs.clipPath && cs.clipPath !== 'none') ||
+        (cs.overflowX && cs.overflowX !== 'visible') ||
+        (cs.overflowY && cs.overflowY !== 'visible')
+      if (trapped) {
+        for (const [prop, val] of BREAK_CONTAINING_BLOCK) {
+          el.style.setProperty(prop, val, 'important')
+        }
+      }
+      el = el.parentElement
+    }
   }
 
   const knownMedia = new Set()
@@ -688,6 +813,7 @@
     const channel = pageChannel()
     const video = activeVideo()
     if (!channel) {
+      document.getElementById(STYLE_ID)?.remove()
       // Idle page (/directory): never let any background preview play audio or video.
       for (const el of document.querySelectorAll('video')) {
         if (!el.paused) el.pause()
@@ -706,6 +832,7 @@
       document.querySelector('[data-a-target="video-ad-label"], [data-a-target="video-ad-countdown"]'),
     )
     if (video) {
+      ensureVideoFullscreen(video)
       guardVideo(video)
       if (Math.abs(video.volume - wantedVolume) > 0.01) video.volume = wantedVolume
       if (userPaused) {

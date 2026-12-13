@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.0 (2026-12-13)
+### [zh-TW] 繁體中文
+- **Twitch 全螢幕播放修正**：修正 Twitch 網頁容器改版導致的畫面縮小與右下方裁切問題，恢復滿版顯示與正常自動畫質。
+- **Beta 更新通道開關**：於伴生視窗「設定」與「關於」新增「接收 Beta 測試版更新」開關（預設關閉，僅推送正式版；開啟後才會收到 Beta 測試版通知）。
+- **2.5.0 正式版整合**：正式推出 Convoy 原生聯運顯示、真實車道線與智慧放大、30 / 60 FPS 幀率切換、6×4 自由桌面網格、去背導航疊層與訊息 App（遊戲信箱＋唯讀 IMAP）。
+
+### [zh-CN] 简体中文
+- **Twitch 全屏播放修复**：修复 Twitch 网页容器改版导致的画面缩小与右下方裁切问题，恢复满屏显示与正常自动画质。
+- **Beta 更新通道开关**：在伴生窗口「设置」与「关于」新增「接收 Beta 测试版更新」开关（默认关闭，仅推送正式版；开启后才会收到 Beta 测试版通知）。
+- **2.5.0 正式版整合**：正式推出 Convoy 原生联运显示、真实车道线与智慧放大、30 / 60 FPS 帧率切换、6×4 自由桌面网格、去背导航叠层与信息 App（游戏信箱＋只读 IMAP）。
+
+### [ja] 日本語
+- **Twitch 全画面再生の修正**：Twitch のページ仕様変更による映像縮小・右下切れを修正し、全画面表示と適切な自動画質を復元。
+- **Beta アップデート受信切替**：コンパニオン画面の「セットアップ」「情報」に「Beta 版アップデートを受け取る」スイッチを追加（既定オフ：正式版のみ通知、オン時のみ Beta 先行版を通知）。
+- **2.5.0 正式リリース**：Convoy マルチプレイ表示、リアル車線ライン・スマート自動ズーム、30 / 60 FPS 上限切替、6×4 自由グリッド、透過ナビ案内、メッセージ App（ゲーム内メール＋読み取り専用 IMAP）を正式版として統合。
+
+### [en] English
+- **Twitch Fullscreen Playback Fix**: Fixed shrunk and cropped Twitch streams caused by Twitch's `.persistent-player` transform/overflow change, restoring true edge-to-edge playback and proper Auto quality.
+- **Beta Update Channel Toggle**: Added a "Receive Beta updates" switch in the companion window's Settings and About pages (off by default for stable-only updates; enable to opt in to Beta preview notifications).
+- **2.5.0 Stable Release**: Graduates Convoy peer display, true lane lines & smart zoom, 30 / 60 FPS cap, 6×4 free dashboard grid, transparent turn-by-turn overlay, and Messages app (game mail + read-only IMAP) to stable.
+
 ## 2.5.0-beta.2 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **Beta 搶先版（6×4 自由桌面網格）**：首頁改為全畫面 6×4 響應式網格，地圖與小卡皆可自由調整尺寸（地圖 `4×4`/`3×4`/`6×3`/`6×4` 與靠左／靠右／上／下；小卡 `S`/`M`/`L`/`XL`、排序與細項開關），並支援一鍵還原預設版面。

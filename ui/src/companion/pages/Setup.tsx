@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Checking, Group, Note, Panel, Row, Status, Tick } from '../room/parts'
+import { Button, Checking, Group, Note, Panel, Row, Status, Switch, Tick } from '../room/parts'
 import { banner, explain, gameSummary, useGameRunning, useWords } from '../room/room'
 import { ownName } from '../languages'
 import { GLOW, useScreen, useScreenAt } from '../room/screen'
 import { checkGame, GAME_KINDS, GAME_NAMES, GAME_SHORT_NAMES, type GameInfo, type InstallReport, installIntoGame } from '../setup'
-import { checkUpdateLabel, lookForUpdate } from '../update'
+import { betaUpdatesCopy, checkUpdateLabel, lookForUpdate } from '../update'
 import { allChecked, type PageProps, useGameCheck } from './page'
 
 /**
@@ -111,6 +111,8 @@ export function Setup(props: PageProps) {
     }
   }
 
+  const currentSettings = settings.settings
+  const betaCopy = betaUpdatesCopy(words.locale)
   // The report that says what to do now: the first game's not done.
   const waiting =
     [...games, ...notSetUp].map((game) => reports[game.dir]).find((report) => report && !report.done) ?? null
@@ -202,6 +204,22 @@ export function Setup(props: PageProps) {
           link={updateCheck !== 'checking'}
           onClick={updateCheck === 'checking' ? undefined : () => void checkForUpdates()}
         />
+        {currentSettings && (
+          <Row
+            title={betaCopy.title}
+            detail={betaCopy.detail}
+            accessory={
+              <Switch
+                on={currentSettings.receiveBetaUpdates}
+                label={betaCopy.title}
+                change={(receiveBetaUpdates) => {
+                  setUpdateCheck('idle')
+                  void settings.update({ ...currentSettings, receiveBetaUpdates })
+                }}
+              />
+            }
+          />
+        )}
         <Row title={w.tutorial} link onClick={tutorial} />
         <Row title={cw.uninstall.row} danger onClick={uninstall} />
       </Group>

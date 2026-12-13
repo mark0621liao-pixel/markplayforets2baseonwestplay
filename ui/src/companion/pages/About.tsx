@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { appVersion } from '../bridge'
-import { Button, Checking, Group, Panel, Row } from '../room/parts'
-import { banner } from '../room/room'
+import { Button, Checking, Group, Panel, Row, Switch } from '../room/parts'
+import { banner, useWords } from '../room/room'
 import { GLOW, useScreenAt } from '../room/screen'
-import { lookForUpdate } from '../update'
+import { betaUpdatesCopy, lookForUpdate } from '../update'
 import { GAME_NAMES, type GameInfo } from '../setup'
 import { appLogPlace, type HostStatus } from '../useHostStatus'
 import { type PageProps, screenState } from './page'
@@ -18,8 +18,11 @@ const COPIED_MS = 3200
  * folder where Documents refused it). On the room's screen, the Dashboard; a banner says when the report's
  * copied.
  */
-export function About({ status, setup, cw, update, showUpdate }: PageProps) {
+export function About({ status, setup, cw, settings, update, showUpdate }: PageProps) {
+  const words = useWords()
   const w = cw.about
+  const currentSettings = settings.settings
+  const betaCopy = betaUpdatesCopy(words.locale)
   const [version, setVersion] = useState('')
   const [copied, setCopied] = useState(false)
   // Whether there's an update: the one found, or none after looking again.
@@ -96,6 +99,22 @@ export function About({ status, setup, cw, update, showUpdate }: PageProps) {
             accessory={checkingUpdate ? <Checking /> : undefined}
             link={!checkingUpdate}
             onClick={checkingUpdate ? undefined : () => void recheckUpdate()}
+          />
+        )}
+        {currentSettings && (
+          <Row
+            title={betaCopy.title}
+            detail={betaCopy.detail}
+            accessory={
+              <Switch
+                on={currentSettings.receiveBetaUpdates}
+                label={betaCopy.title}
+                change={(receiveBetaUpdates) => {
+                  setLooked(false)
+                  void settings.update({ ...currentSettings, receiveBetaUpdates })
+                }}
+              />
+            }
           />
         )}
       </Group>

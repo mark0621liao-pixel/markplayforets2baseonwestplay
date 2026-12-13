@@ -39,6 +39,9 @@ pub struct Settings {
     /// game's, by its code (`tr_tr`), or `None`: the game's own (owner 2026-11-03).
     #[serde(deserialize_with = "lenient")]
     pub language: Option<LanguageCode>,
+    /// Receive Beta pre-release update notifications in addition to stable releases (off by default).
+    #[serde(deserialize_with = "lenient")]
+    pub receive_beta_updates: bool,
 }
 
 /// One of the game's language codes, as its `config.cfg` writes them (`tr_tr`, `pt_br`): two letters, `_`, two.
@@ -568,6 +571,7 @@ mod tests {
                 target_fps: 30,
             },
             language: LanguageCode::new("pt_br"),
+            receive_beta_updates: true,
         };
         let json = to_json(&settings);
         assert!(json.contains("\"coach\": \"passengers\""), "{json}");
@@ -576,6 +580,7 @@ mod tests {
         assert!(json.contains("\"mode\": \"toggle\""), "{json}");
         assert!(json.contains("\"truckStrip\": \"off\""), "{json}");
         assert!(json.contains("\"language\": \"pt_br\""), "{json}");
+        assert!(json.contains("\"receiveBetaUpdates\": true"), "{json}");
         assert_eq!(parse(&json).unwrap(), settings);
     }
 

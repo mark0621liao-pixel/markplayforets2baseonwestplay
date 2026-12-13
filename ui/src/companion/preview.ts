@@ -95,6 +95,7 @@ let settings: Settings = {
     targetFps: 60,
   },
   language: null,
+  receiveBetaUpdates: false,
 }
 
 // The player's own, made up from WestPlay's files (the preview's address: `FILES_BASE` is `/` here).

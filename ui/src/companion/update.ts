@@ -28,13 +28,14 @@ export function useUpdateOffer(): Offer | null {
   const [offer, setOffer] = useState<Offer | null>(null)
   useEffect(() => {
     let live = true
-    const take = (found: Offer | null) => live && found && setOffer(found)
-    call<Offer | null>('update_offer').then(take, () => {})
-    lookForUpdate().then(take, () => {})
-    const stop = on<Offer>('update-found', setOffer)
+    call<Offer | null>('update_offer').then((found) => live && found && setOffer(found), () => {})
+    lookForUpdate().then((found) => live && setOffer(found), () => {})
+    const stopFound = on<Offer>('update-found', (found) => live && setOffer(found))
+    const stopCleared = on<unknown>('update-cleared', () => live && setOffer(null))
     return () => {
       live = false
-      stop()
+      stopFound()
+      stopCleared()
     }
   }, [])
   return offer
@@ -229,4 +230,37 @@ export function checkUpdateLabel(locale: string | undefined, fallback: string): 
   if (tag.startsWith('ko')) return '업데이트 확인'
   if (tag.startsWith('en')) return 'Check for Updates'
   return fallback
+}
+
+/** Localized title and description for the "Receive Beta updates" opt-in toggle. */
+export function betaUpdatesCopy(locale: string | undefined): { title: string; detail: string } {
+  const tag = normalizeLocale(locale ?? 'en')
+  if (tag.startsWith('zh-hant') || tag.includes('-tw') || tag.includes('-hk') || tag.includes('-mo')) {
+    return {
+      title: '接收 Beta 測試版更新',
+      detail: '開啟後有 Beta 測試版時會跳出更新通知；關閉時僅推送正式版更新。',
+    }
+  }
+  if (tag.startsWith('zh-hans') || tag.includes('-cn') || tag.includes('-sg')) {
+    return {
+      title: '接收 Beta 测试版更新',
+      detail: '开启后有 Beta 测试版时会弹出更新通知；关闭时仅推送正式版更新。',
+    }
+  }
+  if (tag.startsWith('ja')) {
+    return {
+      title: 'Beta 版アップデートを受け取る',
+      detail: 'オンにすると Beta 先行版の更新通知が届きます。オフの場合は正式版のみ通知されます。',
+    }
+  }
+  if (tag.startsWith('ko')) {
+    return {
+      title: 'Beta 테스트 버전 업데이트 받기',
+      detail: '켜면 Beta 프리뷰 업데이트 알림을 받습니다. 끄면 정식 버전 업데이트만 안내합니다.',
+    }
+  }
+  return {
+    title: 'Receive Beta updates',
+    detail: 'Get notified when Beta preview releases are available; turn off for stable releases only.',
+  }
 }

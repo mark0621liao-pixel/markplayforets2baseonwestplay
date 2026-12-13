@@ -52,6 +52,8 @@ export interface Settings {
   }
   /** The language WestPlay speaks in the cab and here: one of the game's (`de_de`), or `null`: the game's. */
   language: string | null
+  /** Receive Beta pre-release update notifications in addition to stable releases (default: false). */
+  receiveBetaUpdates: boolean
 }
 
 /** Mirrors `westplay_host::settings::CoachSpeakers`: a coach plays through its driver's pair, or through every

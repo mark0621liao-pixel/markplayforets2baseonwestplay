@@ -235,6 +235,7 @@ jobs:
             $sigText = ((Get-Content -Raw $sigPath) -replace "`r`n", "`n").TrimEnd() + "`n"
             $sig = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sigText))
 
+            $isPrerelease = ($version -match '-')
             $manifest = [ordered]@{
               version   = $version
               notes     = $updaterNotes
@@ -247,21 +248,47 @@ jobs:
               }
             } | ConvertTo-Json -Depth 6
             Set-Content -Path 'latest.json' -Value $manifest -Encoding utf8NoBOM
+            Set-Content -Path 'beta.json' -Value $manifest -Encoding utf8NoBOM
             $assets += 'latest.json'
+            if (-not $isPrerelease) {
+              $assets += 'beta.json'
+            }
           } else {
             Write-Host 'TAURI_SIGNING_PRIVATE_KEY not set; publishing unsigned MarkPlay-Setup.exe without latest.json.'
           }
 
-          # 2. Publish versioned release ($tag) directly to this repository as Latest
+          # 2. Publish versioned release ($tag):
+          #    - Stable versions (no `-prerelease` suffix) become Latest (updating both latest.json and beta.json).
+          #    - Prerelease versions (`-beta.N`, etc.) publish as Pre-release (leaving Latest on the newest stable)
+          #      and upload `beta.json` onto the current Latest stable release so Beta-opted-in users receive it.
+          $isPrerelease = ($version -match '-')
           $ErrorActionPreference = 'Continue'
           gh release view $tag 2>&1 | Out-Null
           $exists = ($LASTEXITCODE -eq 0)
           $ErrorActionPreference = 'Stop'
-          if ($exists) {
-            gh release upload $tag @assets --clobber
-            gh release edit $tag --title "MarkPlay $version" --notes-file $notesFile --latest
+          if ($isPrerelease) {
+            if ($exists) {
+              gh release upload $tag @assets --clobber
+              gh release edit $tag --title "MarkPlay $version" --notes-file $notesFile --prerelease
+            } else {
+              gh release create $tag @assets --title "MarkPlay $version" --notes-file $notesFile --prerelease
+            }
+            if (Test-Path 'beta.json') {
+              $ErrorActionPreference = 'Continue'
+              $stableTag = (gh release view --json tagName --jq '.tagName' 2>$null | Out-String).Trim()
+              if ($LASTEXITCODE -eq 0 -and $stableTag) {
+                gh release upload $stableTag 'beta.json' --clobber
+              }
+              $global:LASTEXITCODE = 0
+              $ErrorActionPreference = 'Stop'
+            }
           } else {
-            gh release create $tag @assets --title "MarkPlay $version" --notes-file $notesFile --latest
+            if ($exists) {
+              gh release upload $tag @assets --clobber
+              gh release edit $tag --title "MarkPlay $version" --notes-file $notesFile --latest
+            } else {
+              gh release create $tag @assets --title "MarkPlay $version" --notes-file $notesFile --latest
+            }
           }
 
           # Remove legacy rolling `latest` tag if present so Releases only lists versioned tags
