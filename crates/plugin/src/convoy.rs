@@ -27,7 +27,7 @@ const MAX_PLAYERS_CAP: usize = 512;
 const MAX_WORLD_COORD: f64 = 500_000.0;
 const MIN_USER_ADDR: usize = 0x1_0000;
 const MAX_USER_ADDR: usize = 0x7FFF_FFFF_FFFF;
-const MOVE_HEADING_SQ: f64 = 0.04; // (0.2 m)^2 before updating velocity heading
+const MOVE_HEADING_SQ: f64 = 0.25; // (0.5 m)^2 before updating velocity heading fallback
 const LOCAL_SELF_SQ: f64 = 0.09; // (0.3 m)^2 to ignore local player if listed in array
 const READABLE_PAGE_FLAGS: PAGE_PROTECTION_FLAGS = PAGE_PROTECTION_FLAGS(
     PAGE_READONLY.0
@@ -157,6 +157,116 @@ fn read_u64(addr: usize) -> Option<u64> {
     }
     // SAFETY: `is_readable` verified all virtual pages covering `addr..addr+8` are committed & readable.
     Some(unsafe { (addr as *const u64).read_unaligned() })
+}
+
+fn read_bytes(addr: usize, len: usize) -> Option<Vec<u8>> {
+    if len == 0 || !is_readable(addr, len) {
+        return None;
+    }
+    let mut out = vec![0u8; len];
+    // SAFETY: `is_readable` verified all virtual pages covering `addr..addr+len` are committed & readable.
+    unsafe {
+        std::ptr::copy_nonoverlapping(addr as *const u8, out.as_mut_ptr(), len);
+    }
+    Some(out)
+}
+
+fn read_cstr_bounded(addr: usize, max_len: usize) -> Option<String> {
+    if addr < MIN_USER_ADDR || addr > MAX_USER_ADDR {
+        return None;
+    }
+    let bytes = read_bytes(addr, max_len).or_else(|| read_bytes(addr, 16))?;
+    let nul = bytes.iter().position(|&b| b == 0)?;
+    if nul == 0 {
+        return None;
+    }
+    std::str::from_utf8(&bytes[..nul]).ok().map(str::to_owned)
+}
+
+fn is_plausible_player_name(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 95 {
+        return false;
+    }
+    let has_non_ascii = trimmed.chars().any(|c| !c.is_ascii());
+    if !has_non_ascii && trimmed.chars().count() < 2 {
+        return false;
+    }
+    if trimmed.chars().any(|c| c.is_control() || c == '\u{FFFD}') {
+        return false;
+    }
+    if trimmed.contains('/') || trimmed.contains('\\') || trimmed.contains("::") {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    for bad in ["mp_", "scs_", "vehicle.", "chassis.", "cabin.", ".pmg", ".sii", ".dds", ".pmd", ".tobj", ".mat"] {
+        if lower.contains(bad) {
+            return false;
+        }
+    }
+    trimmed.chars().any(|c| c.is_alphanumeric())
+}
+
+fn probe_struct_name(base_ptr: usize, skip_ptr: usize, tag: &str, emit_diag: bool, idx: usize) -> Option<String> {
+    if base_ptr < MIN_USER_ADDR || base_ptr > MAX_USER_ADDR {
+        return None;
+    }
+    let mut found: Option<String> = None;
+    let mut logged = 0usize;
+    let mut off = 0x18usize;
+    while off <= 0x1B0 {
+        let mut candidate: Option<String> = None;
+        // 1. Check MSVC std::string layout (`+0x00`: buf/ptr, `+0x10`: size, `+0x18`: capacity).
+        if let (Some(len), Some(cap)) = (read_usize(base_ptr + off + 0x10), read_usize(base_ptr + off + 0x18))
+            && (2..=95).contains(&len)
+            && cap >= len
+            && cap <= 512
+        {
+            let bytes = if cap < 16 {
+                read_bytes(base_ptr + off, len)
+            } else {
+                read_usize(base_ptr + off).and_then(|ptr| read_bytes(ptr, len))
+            };
+            if let Some(b) = bytes
+                && let Ok(s) = std::str::from_utf8(&b)
+                && is_plausible_player_name(s)
+            {
+                candidate = Some(s.trim().to_owned());
+            }
+        }
+        // 2. Check `prism::string` / direct `*const c_char` pointer.
+        if candidate.is_none()
+            && let Some(ptr) = read_usize(base_ptr + off)
+            && ptr != skip_ptr
+            && ptr >= MIN_USER_ADDR
+            && ptr <= MAX_USER_ADDR
+            && let Some(s) = read_cstr_bounded(ptr, 96)
+            && is_plausible_player_name(&s)
+        {
+            candidate = Some(s.trim().to_owned());
+        }
+        if let Some(name) = candidate {
+            if emit_diag && idx < 2 && logged < 4 {
+                log!("Convoy: diag slot[{idx}] {tag} name candidate +{off:#x} = {:?}", name);
+                logged += 1;
+            }
+            if found.is_none() {
+                found = Some(name);
+                if !emit_diag || idx >= 2 {
+                    break;
+                }
+            }
+        }
+        off += 8;
+    }
+    found
+}
+
+/// Safely probes `mp_player_info_t` (and its `unit_ptr` fallback) for the peer's Convoy/Steam display name.
+/// Every memory access is bounded by `VirtualQuery` (`is_readable`).
+fn read_peer_name(player_ptr: usize, unit_ptr: usize, emit_diag: bool, idx: usize) -> Option<String> {
+    probe_struct_name(player_ptr, unit_ptr, "player", emit_diag, idx)
+        .or_else(|| probe_struct_name(unit_ptr, player_ptr, "unit", emit_diag, idx))
 }
 
 fn plausible_pos(raw_x: f32, raw_z: f32) -> Option<(f64, f64)> {
@@ -326,8 +436,14 @@ pub fn tick(local_x: f64, local_z: f64) {
 
         if emit_diag && idx < 4 {
             let ts = read_u64(player_ptr + 0x20).unwrap_or(0);
+            let f_a8 = read_f32(player_ptr + 0xA8);
+            let f_ac = read_f32(player_ptr + 0xAC);
+            let f_b8 = read_f32(player_ptr + 0xB8);
+            let f_bc = read_f32(player_ptr + 0xBC);
+            let f_c0 = read_f32(player_ptr + 0xC0);
+            let f_c4 = read_f32(player_ptr + 0xC4);
             log!(
-                "Convoy: diag slot[{idx}] ptr={player_ptr:#x} unit={unit_ptr:#x} tags=({unit_tag:?},{player_tag:?}) ts={ts} p_pos={p_pos:?} u_pos={u_pos:?}"
+                "Convoy: diag slot[{idx}] ptr={player_ptr:#x} unit={unit_ptr:#x} tags=({unit_tag:?},{player_tag:?}) ts={ts} p_pos={p_pos:?} u_pos={u_pos:?} near=({f_a8:?},{f_ac:?}|b8={f_b8:?},bc={f_bc:?},c0={f_c0:?},c4={f_c4:?})"
             );
         }
 
@@ -363,13 +479,15 @@ pub fn tick(local_x: f64, local_z: f64) {
         }
         seen.push(player_ptr);
 
+        let peer_name = read_peer_name(player_ptr, unit_ptr, emit_diag, idx)
+            .unwrap_or_else(|| format!("Convoy #{slot_label}"));
         let id = ((player_ptr >> 3) & 0x7FFF_FFFF) as i32;
         nearby.players[nearby.count as usize] = NearbyPlayer {
             id: id.max(1),
             heading: peer.heading,
             x: px,
             z: pz,
-            name: FixedStr::new(&format!("Convoy #{slot_label}")),
+            name: FixedStr::new(&peer_name),
         };
         nearby.count += 1;
         slot_label += 1;

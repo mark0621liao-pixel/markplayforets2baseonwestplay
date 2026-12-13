@@ -705,7 +705,7 @@ function syncPlayerLabels(
 
   const boxes = visible.map((p) => ({
     x: p.x,
-    y: p.y - 20,
+    y: p.y - 26,
     width: Math.min(168, Math.max(48, p.name.length * 9.5 * scale + 18)),
     height: 24 * scale + 6,
   }))
@@ -728,7 +728,7 @@ function syncPlayerLabels(
       el.textContent = p.name
       const marker = new maplibregl.Marker({
         element: el,
-        offset: [0, -20],
+        offset: [0, -26],
         pitchAlignment: 'viewport',
         rotationAlignment: 'viewport',
       })

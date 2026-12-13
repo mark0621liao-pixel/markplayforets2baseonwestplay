@@ -817,7 +817,7 @@ function playerLayers(appearance: Appearance): LayerSpecification[] {
       source: PLAYERS_SOURCE,
       layout: {
         'icon-image': playerIconId(appearance),
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.28, 13, 0.42, 16, 0.65, 18, 0.92],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.45, 13, 0.68, 16, 0.96, 18, 1.28],
         'icon-rotate': ['coalesce', ['to-number', ['get', 'bearing']], 0] as ExpressionSpecification,
         'icon-rotation-alignment': 'map',
         'icon-pitch-alignment': 'map',

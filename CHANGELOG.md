@@ -3,6 +3,19 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.5 (2026-12-13)
+### [zh-TW] 繁體中文
+- **2.5.4 fix（聯運水滴圖示放大高對比＋真實玩家名稱讀取）**：修正淺色／深色地圖水滴圖示反差過低問題（淺色改為深墨黑＋白外框、深色改為純白＋深外框），放大圖示約 1.5 倍並上移名稱標籤；同步於 Convoy 聯運讀取隊友真實玩家名稱（讀不到才回退 `Convoy #N`）。
+
+### [zh-CN] 简体中文
+- **2.5.4 fix（联运水滴图标放大高对比＋真实玩家名称读取）**：修复浅色／深色地图水滴图标反差过低问题（浅色改为深墨黑＋白外框、深色改为纯白＋深外框），放大图标约 1.5 倍并上移名称标签；同步在 Convoy 联运读取队友真实玩家名称（读不到才回退 `Convoy #N`）。
+
+### [ja] 日本語
+- **2.5.4 fix（マルチプレイ水滴アイコンの拡大・高コントラスト化＆プレイヤー名表示）**：ライト／ダーク地図での視認性を改善（ライト時は濃色＋白縁取り、ダーク時は白＋濃色縁取り）して約 1.5 倍に拡大；Convoy 仲間の実プレイヤー名読み取りにも対応。
+
+### [en] English
+- **2.5.4 fix (High-Contrast Larger Peer Teardrops & Real Convoy Names)**: Flipped and enlarged the hollow teardrop peer markers (~1.5× bigger, dark-charcoal with white halo on light maps and white with dark halo on dark maps), and added safe memory reading of teammates' real Convoy display names (falling back to `Convoy #N`).
+
 ## 2.5.4 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **2.5.3 fix（Convoy 聯運隊友讀取修正）**：修正 Convoy 隊友在 `unit_ptr` 為空或座標落於子單位指標時被過濾導致地圖未顯示隊友圖示的問題，並新增執行期一次性診斷紀錄（更新後請依提示重新覆蓋遊戲外掛）。
