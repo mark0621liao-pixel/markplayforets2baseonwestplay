@@ -302,17 +302,35 @@ pub struct MailTemplate {
     pub body: String,
 }
 
-/// Loads `mail_text` templates from `def.scs` (plus active mods) and locale strings from `locale.scs`.
+/// Loads `mail_text` templates from `def.scs`, all `dlc_*.scs`, and active mods, plus locale strings.
 pub fn load_game_mail_assets(
     game_dir: &Path,
     mod_files: &[PathBuf],
     language: Option<&str>,
 ) -> (HashMap<String, MailTemplate>, Option<locale::Strings>) {
     let mut mounts = Vec::new();
-    for name in ["def.scs", "locale.scs"] {
+    for name in ["base_cfg.scs", "core.scs", "def.scs", "locale.scs"] {
         let path = game_dir.join(name);
         if let Ok(archive) = Archive::open(&path) {
             mounts.push(Mount::Archive(archive));
+        }
+    }
+    if let Ok(entries) = std::fs::read_dir(game_dir) {
+        let mut dlcs: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_file()
+                    && p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.starts_with("dlc_") && n.ends_with(".scs"))
+            })
+            .collect();
+        dlcs.sort();
+        for dlc in dlcs {
+            if let Ok(archive) = Archive::open(&dlc) {
+                mounts.push(Mount::Archive(archive));
+            }
         }
     }
     for mod_path in mod_files {
@@ -324,24 +342,84 @@ pub fn load_game_mail_assets(
     }
     let files = GameFiles::new(mounts);
     let mut templates = HashMap::new();
-    for base in ["mail", "mail_text", "mail_data"] {
+    let mut collect_units = |units: Vec<Unit>| {
+        for unit in units {
+            let sender = unit
+                .get("sender")
+                .or_else(|| unit.get("from"))
+                .or_else(|| unit.get("author"))
+                .unwrap_or("")
+                .to_string();
+            let subject = unit
+                .get("subject")
+                .or_else(|| unit.get("title"))
+                .or_else(|| unit.get("caption"))
+                .unwrap_or("")
+                .to_string();
+            let body = collect_unit_body(&unit);
+            if !sender.is_empty() || !subject.is_empty() || !body.is_empty() {
+                let tpl = MailTemplate { sender, subject, body };
+                if let Some(stripped) = unit.name.strip_prefix('.') {
+                    templates.insert(stripped.to_string(), tpl.clone());
+                }
+                templates.insert(unit.name.clone(), tpl);
+            }
+        }
+    };
+    for base in ["mail", "mail_text", "mail_data", "mail_ctrl"] {
         if let Ok(units) = sii::read_family(&files, "/def", base) {
-            for unit in units {
-                let sender = unit.get("sender").or_else(|| unit.get("from")).unwrap_or("").to_string();
-                let subject = unit.get("subject").or_else(|| unit.get("title")).unwrap_or("").to_string();
-                let body = unit.get("text").or_else(|| unit.get("body")).unwrap_or("").to_string();
-                if !sender.is_empty() || !subject.is_empty() || !body.is_empty() {
-                    templates.insert(unit.name.clone(), MailTemplate { sender, subject, body });
+            collect_units(units);
+        }
+    }
+    for dir in ["/def/mail", "/def/mail_text"] {
+        if let Ok(entries) = files.list(dir) {
+            for name in entries {
+                if name.ends_with(".sii")
+                    && let Ok(units) = sii::read_units(&files, &format!("{dir}/{name}"))
+                {
+                    collect_units(units);
                 }
             }
         }
     }
     let lang = language.unwrap_or("en_us");
-    let strings = locale::Strings::load(&files, lang)
-        .ok()
-        .filter(|s| !s.is_empty())
-        .or_else(|| locale::Strings::load(&files, "en_us").ok().filter(|s| !s.is_empty()));
+    let strings = load_locale_strings(&files, lang).or_else(|| load_locale_strings(&files, "en_us"));
     (templates, strings)
+}
+
+fn collect_unit_body(unit: &Unit) -> String {
+    for key in ["body", "text", "message"] {
+        let parts: Vec<&str> = unit
+            .all(key)
+            .filter(|v| {
+                let t = v.trim();
+                !t.is_empty() && !t.chars().all(|c| c.is_ascii_digit())
+            })
+            .collect();
+        if !parts.is_empty() {
+            return parts.join("\n");
+        }
+    }
+    String::new()
+}
+
+fn load_locale_strings(files: &GameFiles, lang: &str) -> Option<locale::Strings> {
+    let mut pairs: HashMap<String, String> = HashMap::new();
+    let dir = format!("/locale/{lang}");
+    for base in ["local", "local_module"] {
+        if let Ok(units) = sii::read_family(files, &dir, base) {
+            for unit in units {
+                for (k, v) in unit.all("key").zip(unit.all("val")) {
+                    pairs.insert(k.to_owned(), v.to_owned());
+                }
+            }
+        }
+    }
+    if pairs.is_empty() {
+        locale::Strings::load(files, lang).ok().filter(|s| !s.is_empty())
+    } else {
+        Some(pairs.into_iter().collect())
+    }
 }
 
 /// Parses ETS2 / ATS `mail_ctrl` & `mail_def` units from decrypted `game.sii` units.
@@ -349,6 +427,7 @@ pub fn parse_game_mails(
     units: &[Unit],
     templates: &HashMap<String, MailTemplate>,
     strings: Option<&locale::Strings>,
+    language: Option<&str>,
 ) -> Vec<MailItem> {
     let mut defs_by_name: HashMap<&str, &Unit> = HashMap::new();
     let mut all_defs: Vec<&Unit> = Vec::new();
@@ -387,7 +466,7 @@ pub fn parse_game_mails(
     let mut items: Vec<MailItem> = ordered_defs
         .into_iter()
         .enumerate()
-        .map(|(idx, unit)| build_game_mail_item(unit, idx, templates, strings))
+        .map(|(idx, unit)| build_game_mail_item(unit, idx, templates, strings, language))
         .collect();
 
     // Newest messages (highest numeric id) first.
@@ -401,6 +480,7 @@ fn build_game_mail_item(
     fallback_idx: usize,
     templates: &HashMap<String, MailTemplate>,
     strings: Option<&locale::Strings>,
+    language: Option<&str>,
 ) -> MailItem {
     let raw_id = unit.get("id").unwrap_or("").trim();
     let numeric_id = raw_id.parse::<i64>().unwrap_or(fallback_idx as i64 + 1);
@@ -410,7 +490,11 @@ fn build_game_mail_item(
     let keys: Vec<&str> = unit.all("param_keys").collect();
     let values: Vec<String> = unit.all("param_values").map(|v| resolve_scs_tokens(v, strings)).collect();
 
-    let template = templates.get(mail_ref);
+    let builtin = builtin_game_mail_template(mail_ref, language);
+    let template = templates
+        .get(mail_ref)
+        .or_else(|| mail_ref.strip_prefix("mailtext.").and_then(|k| templates.get(k)))
+        .or(builtin.as_ref());
     let mut sender = unit
         .get("sender")
         .or_else(|| template.map(|t| t.sender.as_str()))
@@ -437,14 +521,15 @@ fn build_game_mail_item(
     body = strip_scs_markup(&body).trim().to_string();
 
     if sender.is_empty() {
-        sender = infer_game_sender(mail_ref);
+        sender = infer_game_sender(mail_ref, language);
     }
     if subject.is_empty() {
         subject = prettify_mail_ref(mail_ref, numeric_id);
     }
     if body.is_empty() {
-        if !values.is_empty() {
-            body = values.iter().filter(|v| !v.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+        let non_empty: Vec<String> = values.iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
+        if !non_empty.is_empty() {
+            body = non_empty.join(" · ");
         } else {
             body = subject.clone();
         }
@@ -462,6 +547,184 @@ fn build_game_mail_item(
         timestamp: numeric_id,
         unread: !read,
     }
+}
+
+/// Built-in localized fallback templates for standard ETS2 / ATS career emails when `.sii` templates
+/// are packaged in binary/localized-only game modules.
+fn builtin_game_mail_template(mail_ref: &str, language: Option<&str>) -> Option<MailTemplate> {
+    let lang = language.unwrap_or("en_us").to_ascii_lowercase();
+    let zh_tw = lang.starts_with("zh_tw") || lang.starts_with("zh-tw") || lang.starts_with("zh_hk");
+    let zh_cn = !zh_tw && lang.starts_with("zh");
+    let ja = lang.starts_with("ja");
+    let key = mail_ref.to_ascii_lowercase();
+
+    let make = |s: &str, subj: &str, body: &str| {
+        Some(MailTemplate { sender: s.into(), subject: subj.into(), body: body.into() })
+    };
+
+    if key.contains("ovs.upd_routes") || key.contains("ovs_upd_routes") {
+        return if zh_tw {
+            make(
+                "特種運輸部門",
+                "特種運輸新路線開放通知",
+                "全新的特種運輸（Special Transport）護送路線已開放，歡迎前往工作市場承接超重／超寬貨物任務。\n$CITIES$",
+            )
+        } else if zh_cn {
+            make(
+                "特种运输部门",
+                "特种运输新路线开放通知",
+                "全新的特种运输（Special Transport）护送路线已开放，欢迎前往工作市场承接超重／超宽货物任务。\n$CITIES$",
+            )
+        } else if ja {
+            make(
+                "特殊輸送部門",
+                "特殊輸送の新ルート開放のお知らせ",
+                "新しい特殊輸送（Special Transport）ルートが開放されました。ジョブマーケットから確認できます。\n$CITIES$",
+            )
+        } else {
+            make(
+                "Special Transport",
+                "New Special Transport Routes Available",
+                "New Special Transport escort routes are now available in the Job Market.\n$CITIES$",
+            )
+        };
+    }
+    if key.contains("real_estate") {
+        return if zh_tw {
+            make(
+                "車庫房地產仲介",
+                "線上購買車庫服務已開啟",
+                "恭喜您的公司不斷壯大！您現在可以直接透過線上購買各地車庫，無須親自開車前往即可擴充車隊規模。",
+            )
+        } else if zh_cn {
+            make(
+                "车库房地产中介",
+                "在线购买车库服务已开启",
+                "恭喜您的公司不断壮大！您现在可以直接在线购买各地车库，无需亲自驾车前往即可扩充车队规模。",
+            )
+        } else if ja {
+            make(
+                "ガレージ不動産",
+                "オンラインでのガレージ購入が可能になりました",
+                "会社の成長おめでとうございます！オンラインから直接各地のガレージを購入できるようになりました。",
+            )
+        } else {
+            make(
+                "Real Estate Agency",
+                "Online Garage Purchase Unlocked",
+                "Congratulations on expanding your company! You can now purchase garages online directly from the Garage Manager.",
+            )
+        };
+    }
+    if key.contains("bank.credit") {
+        return if zh_tw {
+            make(
+                "商業銀行",
+                "銀行貸款額度提升通知",
+                "感謝您的良好信用紀錄！本行已為您提高最高貸款額度，目前可申請最高 $AMOUNT$ 的營業貸款，隨時可於銀行介面辦理。",
+            )
+        } else if zh_cn {
+            make(
+                "商业银行",
+                "银行贷款额度提升通知",
+                "感谢您的良好信用记录！本行已为您提高最高贷款额度，目前可申请最高 $AMOUNT$ 的营业贷款，随时可在银行界面办理。",
+            )
+        } else if ja {
+            make(
+                "銀行",
+                "融資上限引き上げのお知らせ",
+                "日頃の良好な取引実績により、最大 $AMOUNT$ までのビジネスローンをご利用いただけるようになりました。",
+            )
+        } else {
+            make(
+                "Bank",
+                "Increased Credit Line Available",
+                "Based on your company’s credit history, you are now eligible for a business loan of up to $AMOUNT$.",
+            )
+        };
+    }
+    if key.contains("bank.start") {
+        return if zh_tw {
+            make(
+                "商業銀行",
+                "歡迎開立企業貸款帳戶",
+                "歡迎加入運輸業！如果您需要添購第一輛卡車或擴建車庫，本行提供多種彈性商業貸款方案供您隨時申請。",
+            )
+        } else if zh_cn {
+            make(
+                "商业银行",
+                "欢迎开立企业贷款账户",
+                "欢迎加入运输业！如果您需要添购第一辆卡车或扩建车库，本行提供多种灵活商业贷款方案供您随时申请。",
+            )
+        } else if ja {
+            make(
+                "銀行",
+                "ビジネスローン口座開設のご案内",
+                "運送業のスタートおめでとうございます！トラック購入やガレージ拡張のための各種ローンをご用意しています。",
+            )
+        } else {
+            make(
+                "Bank",
+                "Welcome — Business Loans Available",
+                "Welcome to the trucking business! Whenever you are ready to buy your first truck or expand, visit the Bank for flexible loan options.",
+            )
+        };
+    }
+    if key.contains("comp_teaser") {
+        return if zh_tw {
+            make(
+                "物流產業快訊",
+                "公司擴張與車隊經營提示",
+                "您的公司 $COMPANY_NAME$（總部：$CITY_NAME$）發展順利！建議善用目前資金（$MONEY$）招募司機與擴建車庫，持續提升車隊收益。",
+            )
+        } else if zh_cn {
+            make(
+                "物流产业快讯",
+                "公司扩张与车队经营提示",
+                "您的公司 $COMPANY_NAME$（总部：$CITY_NAME$）发展顺利！建议善用当前资金（$MONEY$）招募司机与扩建车库，持续提升车队收益。",
+            )
+        } else if ja {
+            make(
+                "物流ニュース",
+                "会社拡張とフリート運営のご案内",
+                "あなたの会社は順調に成長しています！資金を活用してガレージ拡張やドライバー雇用を進めましょう。",
+            )
+        } else {
+            make(
+                "Logistics Update",
+                "Grow Your Trucking Company",
+                "Your company is off to a great start! Consider expanding your garage and hiring drivers to grow your fleet income.",
+            )
+        };
+    }
+    if key.contains("used_teaser") {
+        return if zh_tw {
+            make(
+                "二手卡車經銷商",
+                "二手卡車市場精選車輛上線",
+                "想以更實惠的價格入手卡車嗎？歡迎瀏覽「二手卡車經銷商」，每天都有不同里程與車況的特價卡車可供挑選。",
+            )
+        } else if zh_cn {
+            make(
+                "二手卡车经销商",
+                "二手卡车市场精选车辆上线",
+                "想以更实惠的价格入手卡车吗？欢迎浏览「二手卡车经销商」，每天都有不同里程与车况的特价卡车可供挑选。",
+            )
+        } else if ja {
+            make(
+                "中古トラック販売店",
+                "中古トラック市場のご案内",
+                "お得な価格でトラックを探していませんか？中古トラック販売店では毎日さまざまな車両が入荷しています。",
+            )
+        } else {
+            make(
+                "Used Truck Dealer",
+                "Used Truck Deals Available",
+                "Looking for a more affordable truck? Check out the Used Truck Dealer for rotating offers every day.",
+            )
+        };
+    }
+    None
 }
 
 fn resolve_scs_tokens(input: &str, strings: Option<&locale::Strings>) -> String {
@@ -493,6 +756,17 @@ fn substitute_params(text: &str, keys: &[&str], values: &[String]) -> String {
     for (k, v) in keys.iter().zip(values.iter()) {
         if !k.is_empty() {
             out = out.replace(k, v);
+        }
+    }
+    // Clean any unreplaced `$PLACEHOLDER$` tokens if a fallback template mentions a param not in this save unit.
+    while let Some(start) = out.find('$') {
+        let rest = &out[start + 1..];
+        let Some(end) = rest.find('$') else { break };
+        let token = &rest[..end];
+        if !token.is_empty() && token.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') {
+            out.replace_range(start..=start + 1 + end, "");
+        } else {
+            break;
         }
     }
     out
@@ -528,16 +802,19 @@ fn strip_scs_markup(input: &str) -> String {
     out.replace("\\n", "\n")
 }
 
-fn infer_game_sender(mail_ref: &str) -> String {
+fn infer_game_sender(mail_ref: &str, language: Option<&str>) -> String {
+    let lang = language.unwrap_or("en_us").to_ascii_lowercase();
+    let zh_tw = lang.starts_with("zh_tw") || lang.starts_with("zh-tw") || lang.starts_with("zh_hk");
+    let zh_cn = !zh_tw && lang.starts_with("zh");
     let lower = mail_ref.to_ascii_lowercase();
     if lower.contains("bank") || lower.contains("loan") {
-        "Bank".into()
+        if zh_tw { "商業銀行" } else if zh_cn { "商业银行" } else { "Bank" }.into()
     } else if lower.contains("agency") || lower.contains("driver") {
-        "Recruitment Agency".into()
-    } else if lower.contains("dealer") || lower.contains("truck") {
-        "Truck Dealer".into()
+        if zh_tw { "人力仲介" } else if zh_cn { "人力中介" } else { "Recruitment Agency" }.into()
+    } else if lower.contains("dealer") || lower.contains("truck") || lower.contains("used") {
+        if zh_tw { "卡車經銷商" } else if zh_cn { "卡车经销商" } else { "Truck Dealer" }.into()
     } else if lower.contains("ovs") || lower.contains("special") {
-        "Special Transport".into()
+        if zh_tw { "特種運輸部門" } else if zh_cn { "特种运输部门" } else { "Special Transport" }.into()
     } else {
         "SCS Mail".into()
     }
@@ -712,7 +989,7 @@ pub fn fetch_imap_inbox(
     }
     let start = total.saturating_sub(limit - 1).max(1);
     let fetch_cmd = format!(
-        "FETCH {start}:{total} (UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.2048>)"
+        "FETCH {start}:{total} (UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.8192>)"
     );
     let (_, fetch_records) = conn.command(&fetch_cmd)?;
     conn.logout();
@@ -1005,19 +1282,10 @@ pub fn decode_quoted_printable(input: &[u8], header_mode: bool) -> Vec<u8> {
     out
 }
 
-/// Extracts readable plain text from an IMAP `BODY[TEXT]` slice (handles multipart, Base64, QP, and HTML).
+/// Extracts readable plain text from an IMAP `BODY[TEXT]` slice (handles nested multipart, Base64, QP, and HTML).
 pub fn extract_readable_body(raw: &[u8], content_type: &str, transfer_encoding: &str) -> String {
-    let ct_lower = content_type.to_ascii_lowercase();
-    let (segment_bytes, seg_ct, seg_enc) = if ct_lower.contains("multipart/") {
-        if let Some(boundary) = extract_boundary(content_type) {
-            pick_multipart_part(raw, &boundary)
-                .unwrap_or_else(|| (raw.to_vec(), content_type.to_string(), transfer_encoding.to_string()))
-        } else {
-            (raw.to_vec(), content_type.to_string(), transfer_encoding.to_string())
-        }
-    } else {
-        (raw.to_vec(), content_type.to_string(), transfer_encoding.to_string())
-    };
+    let (segment_bytes, seg_ct, seg_enc) =
+        resolve_mime_part(raw, content_type, transfer_encoding, 0);
 
     let enc_lower = seg_enc.to_ascii_lowercase();
     let decoded_bytes = if enc_lower.contains("base64") {
@@ -1028,13 +1296,53 @@ pub fn extract_readable_body(raw: &[u8], content_type: &str, transfer_encoding: 
         segment_bytes
     };
 
-    let text = String::from_utf8_lossy(&decoded_bytes).into_owned();
+    let clean_utf8 = trim_incomplete_utf8_tail(&decoded_bytes);
+    let text = String::from_utf8_lossy(clean_utf8).into_owned();
     let cleaned = if seg_ct.to_ascii_lowercase().contains("text/html") || looks_like_html(&text) {
         strip_html(&text)
     } else {
         text
     };
     normalize_body_lines(&cleaned)
+}
+
+fn resolve_mime_part(
+    raw: &[u8],
+    content_type: &str,
+    transfer_encoding: &str,
+    depth: u8,
+) -> (Vec<u8>, String, String) {
+    if depth < 3 && content_type.to_ascii_lowercase().contains("multipart/")
+        && let Some(boundary) = extract_boundary(content_type)
+        && let Some((part_bytes, part_ct, part_enc)) = pick_multipart_part(raw, &boundary, depth)
+    {
+        return (part_bytes, part_ct, part_enc);
+    }
+    (raw.to_vec(), content_type.to_string(), transfer_encoding.to_string())
+}
+
+fn trim_incomplete_utf8_tail(bytes: &[u8]) -> &[u8] {
+    let len = bytes.len();
+    for back in 1..=3.min(len) {
+        let b = bytes[len - back];
+        if (b & 0b1100_0000) == 0b1000_0000 {
+            continue;
+        }
+        let expected = if b & 0b1111_1000 == 0b1111_0000 {
+            4
+        } else if b & 0b1111_0000 == 0b1110_0000 {
+            3
+        } else if b & 0b1110_0000 == 0b1100_0000 {
+            2
+        } else {
+            return bytes;
+        };
+        if back < expected {
+            return &bytes[..len - back];
+        }
+        return bytes;
+    }
+    bytes
 }
 
 fn extract_boundary(content_type: &str) -> Option<String> {
@@ -1050,7 +1358,7 @@ fn extract_boundary(content_type: &str) -> Option<String> {
     }
 }
 
-fn pick_multipart_part(raw: &[u8], boundary: &str) -> Option<(Vec<u8>, String, String)> {
+fn pick_multipart_part(raw: &[u8], boundary: &str, depth: u8) -> Option<(Vec<u8>, String, String)> {
     let text = String::from_utf8_lossy(raw);
     let marker = format!("--{boundary}");
     let mut best_html: Option<(Vec<u8>, String, String)> = None;
@@ -1069,6 +1377,18 @@ fn pick_multipart_part(raw: &[u8], boundary: &str) -> Option<(Vec<u8>, String, S
         let ct = hdrs.get("content-type").cloned().unwrap_or_default();
         let enc = hdrs.get("content-transfer-encoding").cloned().unwrap_or_default();
         let ct_lower = ct.to_ascii_lowercase();
+        if ct_lower.contains("multipart/") && depth < 3
+            && let Some(nested_boundary) = extract_boundary(&ct)
+            && let Some(nested) = pick_multipart_part(body.as_bytes(), &nested_boundary, depth + 1)
+        {
+            if nested.1.to_ascii_lowercase().contains("text/plain") {
+                return Some(nested);
+            }
+            if best_html.is_none() {
+                best_html = Some(nested);
+            }
+            continue;
+        }
         if ct_lower.contains("text/plain") || ct_lower.is_empty() {
             return Some((body.as_bytes().to_vec(), ct, enc));
         }
@@ -1449,13 +1769,35 @@ mail_def : _nameless.m2 {
                 body: "<color value=FF00FF00>Available in</color><br>$CITIES$".into(),
             },
         );
-        let items = parse_game_mails(&units, &templates, None);
+        let items = parse_game_mails(&units, &templates, None, Some("en_us"));
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].subject, "New Routes");
         assert_eq!(items[0].body, "Available in\nBerlin, Hamburg");
         assert!(items[0].unread);
         assert_eq!(items[1].sender, "Bank");
         assert!(!items[1].unread);
+
+        // Built-in localized fallback when `.sii` templates are absent and `param_values` are empty.
+        let zh_items = parse_game_mails(&units, &HashMap::new(), None, Some("zh_tw"));
+        assert_eq!(zh_items[0].sender, "特種運輸部門");
+        assert_eq!(zh_items[0].subject, "特種運輸新路線開放通知");
+        assert!(zh_items[0].body.contains("Berlin, Hamburg"));
+    }
+
+    #[test]
+    fn decodes_nested_multipart_mixed_alternative_base64_body() {
+        let raw = concat!(
+            "--outer\r\n",
+            "Content-Type: multipart/alternative; boundary=\"inner\"\r\n\r\n",
+            "--inner\r\n",
+            "Content-Type: text/plain; charset=utf-8\r\n",
+            "Content-Transfer-Encoding: base64\r\n\r\n",
+            "5pu05paw6YCa55+l\r\n",
+            "--inner--\r\n",
+            "--outer--\r\n"
+        );
+        let text = extract_readable_body(raw.as_bytes(), "multipart/mixed; boundary=\"outer\"", "7bit");
+        assert_eq!(text, "更新通知");
     }
 
     #[test]

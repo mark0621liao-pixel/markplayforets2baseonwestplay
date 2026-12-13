@@ -247,12 +247,12 @@ impl PlayerWatch {
                                         ));
                                     }
                                     if let Some((_, _, _, templates, strings)) = mail_assets_cache.as_ref() {
-                                        crate::mail::parse_game_mails(&units, templates, strings.as_ref())
+                                        crate::mail::parse_game_mails(&units, templates, strings.as_ref(), language.as_deref())
                                     } else {
-                                        crate::mail::parse_game_mails(&units, &std::collections::HashMap::new(), None)
+                                        crate::mail::parse_game_mails(&units, &std::collections::HashMap::new(), None, language.as_deref())
                                     }
                                 }
-                                None => crate::mail::parse_game_mails(&units, &std::collections::HashMap::new(), None),
+                                None => crate::mail::parse_game_mails(&units, &std::collections::HashMap::new(), None, language.as_deref()),
                             };
                             let player = Player {
                                 garages: save::garages(&units),
