@@ -18,6 +18,7 @@ const data: MapData = {
   places: null,
   countries: null,
   scale: 19,
+  interchanges: [],
 }
 
 describe('the map style', () => {

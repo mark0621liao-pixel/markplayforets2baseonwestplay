@@ -205,6 +205,15 @@ describe('connectHost', () => {
     webview.send({ type: 'nearby', server: 4, local: 113, players: [] })
     webview.send({ type: 'truckersmp', on: false })
     expect(useLive.getState().nearby).toBeNull()
+    // Convoy peers (server 0) stay intact when TruckersMP is inactive.
+    webview.send({ type: 'nearby', server: 0, local: 0, players: [[1, 100, 200, 0.5, 'Convoy #1']] })
+    webview.send({ type: 'truckersmp', on: false })
+    expect(useLive.getState().nearby).toEqual({
+      server: 0,
+      local: 0,
+      players: [[1, 100, 200, 0.5, 'Convoy #1']],
+      at: 5,
+    })
     disconnect()
   })
 

@@ -352,7 +352,8 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
 fn check_convoy_exe(game: &Game, inner: &Inner) -> Option<ConvoyCheck> {
     let exe_path = game.dir.join(game.kind.executable());
     let fp = westplay_shared::convoy::read_pe_fingerprint(&exe_path).ok()?;
-    if let Some(cached) = inner.record().convoy_health(&game.dir)
+    let record = inner.record();
+    if let Some(cached) = record.convoy_health(&game.dir)
         && cached.fingerprint == fp
     {
         return Some(ConvoyCheck {

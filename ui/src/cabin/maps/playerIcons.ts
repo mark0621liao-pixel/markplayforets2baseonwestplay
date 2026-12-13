@@ -38,7 +38,7 @@ function traceCutout(ctx: CanvasRenderingContext2D, anticlockwise: boolean) {
  * - Light mode: white teardrop with subtle dark stroke and soft shadow.
  * - Dark mode: black teardrop with light/white stroke so it stands out on dark roads.
  */
-export function drawPlayerIcon(appearance: Appearance): ImageData {
+export function drawPlayerIcon(appearance: Appearance): { width: number; height: number; data: Uint8Array } {
   const canvas = document.createElement('canvas')
   canvas.width = SIZE
   canvas.height = SIZE
@@ -75,5 +75,6 @@ export function drawPlayerIcon(appearance: Appearance): ImageData {
   traceCutout(ctx, false)
   ctx.stroke()
 
-  return ctx.getImageData(0, 0, SIZE, SIZE)
+  const image = ctx.getImageData(0, 0, SIZE, SIZE)
+  return { width: SIZE, height: SIZE, data: new Uint8Array(image.data.buffer) }
 }

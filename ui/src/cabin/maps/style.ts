@@ -818,7 +818,7 @@ function playerLayers(appearance: Appearance): LayerSpecification[] {
       layout: {
         'icon-image': playerIconId(appearance),
         'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.28, 13, 0.42, 16, 0.65, 18, 0.92],
-        'icon-rotate': ['get', 'bearing'] as ExpressionSpecification,
+        'icon-rotate': ['coalesce', ['to-number', ['get', 'bearing']], 0] as ExpressionSpecification,
         'icon-rotation-alignment': 'map',
         'icon-pitch-alignment': 'map',
         'icon-allow-overlap': true,

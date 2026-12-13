@@ -63,7 +63,7 @@ export interface MapData {
    * map's own (ETS2's 19, ATS's 20), ETS2's for a map built before WestPlay read it. */
   scale: number
   /** Complex multi-ramp interchange hotspots `[worldX, worldZ, radiusMetres]` detected during map export. */
-  interchanges: [number, number, number][]
+  interchanges?: [number, number, number][]
 }
 
 /** How far past the map's edges the camera may go, degrees (about 111 km each, a screen and a half from the widest

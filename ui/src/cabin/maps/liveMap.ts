@@ -1245,7 +1245,7 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
     self: { x: truck.x, z: truck.z, heading: truck.heading, speedMps: truck.speed },
     peers: target.currentPeers,
     guidance: activeGuidance,
-    interchanges: target.data.interchanges,
+    interchanges: target.data.interchanges ?? [],
   })
   target.smartZoom = smart.state
   const baseZoom = baseFollowZoom(truck.speed)

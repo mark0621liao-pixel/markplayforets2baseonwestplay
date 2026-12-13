@@ -708,10 +708,11 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         useLive.setState((live) => ({ keybind: { action: message.action, count: (live.keybind?.count ?? 0) + 1 } }))
         break
       case 'truckersmp':
-        useLive.setState({
+        useLive.setState((live) => ({
           truckersmp: message.on,
           truckersmpGame: message.game ?? null,
-        })
+          ...(message.on || live.nearby?.server === 0 ? {} : { nearby: null }),
+        }))
         break
       case 'nearby':
         useLive.setState({

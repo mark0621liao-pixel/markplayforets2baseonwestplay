@@ -73,4 +73,11 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
 ---
 
 ## 日後新增失敗紀錄區（依日期追加）
-- *(日後若有新的編譯／測試失敗並定位根因，請按「日期｜版本／檔案｜原因｜新規則」格式直接追加於此。)*
+- **2026-12-13｜`2.5.0-beta.1`（`store.ts` / `connectHost.test.ts` / `style.test.ts` / `style.ts`）**：
+  - **原因**：
+    1. PowerShell 5.1 的 `Select-String -Path ui\src\**\*.ts` 不會遞迴深層目錄，漏掃了 `ui/src/cabin/state/connectHost.test.ts`（該測試驗證 `truckersmp: false` 會清掉 `server > 0` 的 TMP `nearby`）與 `ui/src/cabin/maps/style.test.ts`（測試物件缺少新增的必填欄位 `interchanges`）。
+    2. MapLibre `validateStyleMin` 對 `icon-rotate` 嚴格要求 `number` 型別，直接寫 `['get', 'bearing']` 會因回傳 `value` 而失敗。
+  - **新規則**：
+    - Windows PowerShell 搜尋全倉庫引用一律改用 `Get-ChildItem -Recurse | Select-String`，禁用 `**` 單層萬用字元。
+    - 修改 `store.ts` `truckersmp` / `nearby` 邏輯時，必須區分 `server === 0`（Convoy）與 `server !== 0`（TruckersMP）並同步確認 `connectHost.test.ts`。
+    - 擴充 `MapData` 欄位盡量宣告為可選（`?`）並同步更新 `style.test.ts`；MapLibre 數值型 layout/paint 屬性讀取 feature property 時一律包上 `['coalesce', ['to-number', ['get', ...]], 0]`。
