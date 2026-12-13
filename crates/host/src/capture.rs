@@ -40,6 +40,7 @@ use crate::gpu::{Gpu, Lock, SharedFrame};
 
 /// Frames per second published to the game by default. Chromium renders at the monitor's refresh rate.
 pub const MAX_FPS: u32 = 60;
+#[cfg(test)]
 const FRAME_INTERVAL: Duration = Duration::from_micros(1_000_000 / MAX_FPS as u64);
 
 /// Clamps any user/config FPS value to a supported capture rate (`30` or `60`).

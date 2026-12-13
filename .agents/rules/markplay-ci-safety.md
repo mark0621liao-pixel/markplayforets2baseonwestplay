@@ -91,3 +91,6 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
 - **2026-12-13｜`2.5.0-beta.1`（`crates/host/src/capture.rs`）**：
   - **原因**：`Mailbox::set_fps` 只更新了 `AtomicU32`，未同步依最新週期重算已排程的 `slot.due`；在 30 FPS 發送完一幀後立即切回 60 FPS 時，`slot.due` 仍停留在 `+33.3 ms`，導致 `switching_fps_cap_updates_pacing_immediately` 在 `+18 ms` 呼叫 `flush()` 回傳 `None` 而失敗。
   - **新規則**：凡動態調整定時／節流週期（如 `set_fps`），必須在狀態內保留基準時間點（`last_grid`）並於變更當下重算下次到期時間 `due`，撰寫單元測試前務必手工逐步演練時間軸數值。
+- **2026-12-13｜`2.5.0`（`crates/mapdata/src/surface/mod.rs`）**：
+  - **原因**：測試閉包 `|lanes_left, lanes_right, offset|` 未標註參數型別，直接對 `(lanes_left + lanes_right).max(1)` 呼叫方法觸發 `E0282: type annotations needed`（前次 `2.5.0-beta.1` 測試因 `capture.rs` 先中斷未走到 `mapdata` 編譯測試）。
+  - **新規則**：Rust 測試輔助閉包只要參數會參與算術運算後呼叫方法（如 `.max()`、`.min()`、`.abs()`），一律明確標註參數型別（例如 `|lanes_left: u32, lanes_right: u32, offset: f32|`）；僅供測試使用的常數加 `#[cfg(test)]`。

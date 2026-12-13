@@ -2241,7 +2241,7 @@ mod tests {
 
     #[test]
     fn lane_markings_handle_all_symmetries_and_one_way_roads() {
-        let base_look = |lanes_left, lanes_right, offset| RoadLook {
+        let base_look = |lanes_left: u32, lanes_right: u32, offset: f32| RoadLook {
             class: RoadClass::Local,
             lanes: (lanes_left + lanes_right).max(1),
             lanes_left,
