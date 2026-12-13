@@ -3,6 +3,23 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.3 (2026-12-13)
+### [zh-TW] 繁體中文
+- **2.5.2 fix（訊息小卡摘要開關修正）**：關閉「訊息：主旨與內文摘要」時一併隱藏主旨與內文，在 `S` 等小尺寸卡片上也能即時生效。
+- **螢幕四角卡片貼合與淺色對比修正**：位於螢幕四角的卡片自動貼合螢幕大圓角並留出安全內距，避免未讀徽章或圖示貼邊被切；同步調深淺色模式「車輛狀態」磨損徽章字色以提升辨識度。
+
+### [zh-CN] 简体中文
+- **2.5.2 fix（消息小卡摘要开关修复）**：关闭「信息：主题与正文摘要」时同步隐藏主题与正文，在 `S` 等小尺寸卡片上也能即时生效。
+- **屏幕四角卡片贴合与浅色对比度修复**：位于屏幕四角的卡片自动贴合屏幕大圆角并预留安全内距，避免未读徽章或图标贴边被裁；同步加深浅色模式「车辆状态」磨损徽章字色以提升清晰度。
+
+### [ja] 日本語
+- **2.5.2 fix（メッセージカード要約切替の修正）**：「メッセージ：件名と本文プレビュー」をオフにした際、件名と本文の両方を非表示にし、`S` サイズカードでも確実に反映。
+- **画面四隅の角丸フィット＆ライトモード視認性改善**：画面四隅に配置されたカードの外角をディスプレイ角丸へ自然に合わせ、バッジやアイコンの切れを防止；ライトモードの車両摩耗バッジ配色も高コントラスト化。
+
+### [en] English
+- **2.5.2 fix (Messages Preview Toggle)**: Turning off "Messages: Subject & Preview" now hides both subject and preview across all card sizes including `1×1` (`S`).
+- **Bezel Corner Fit & Light-Mode Badge Contrast**: Cards touching the outer screen corners now concentrically match the bezel radius with extra safe inset, and Vehicle Status wear badges use deeper high-contrast colors in Light Mode.
+
 ## 2.5.2 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **首頁小卡直覺編輯**：改為跟 App 圖示一樣在首頁**長按任一張小卡**即可拖曳換位、現場直接點選 `S / M / L / XL` 調整大小、隱藏／加回小卡與切換地圖比例，並將設定頁面精簡。

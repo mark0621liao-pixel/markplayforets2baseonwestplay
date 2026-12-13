@@ -560,7 +560,7 @@ function DashboardPage() {
     { key: 'vehicleFuelBar', label: isZh ? '車輛狀態：油量條' : 'Vehicle Status: Fuel Bar' },
     { key: 'vehicleEconomy', label: isZh ? '車輛狀態：平均油耗' : 'Vehicle Status: Fuel Economy' },
     { key: 'weatherLocation', label: isZh ? '天氣：所在城市' : 'Weather: Nearest City' },
-    { key: 'messagesPreview', label: isZh ? '訊息：內文摘要' : 'Messages: Message Preview' },
+    { key: 'messagesPreview', label: isZh ? '訊息：主旨與內文摘要' : 'Messages: Subject & Preview' },
   ]
 
   return (

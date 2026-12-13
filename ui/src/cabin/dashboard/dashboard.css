@@ -69,6 +69,53 @@
   --card-radius: min(var(--panel-radius), 34px);
 }
 
+/* Match the screen bezel's outer rounded corners seamlessly for cards touching a corner of the 6×4 grid. */
+.dashboard-card-cell.corner-tl,
+.dashboard-card-cell.corner-tl > .widget {
+  border-top-left-radius: var(--panel-radius);
+}
+
+.dashboard-card-cell.corner-tr,
+.dashboard-card-cell.corner-tr > .widget {
+  border-top-right-radius: var(--panel-radius);
+}
+
+.dashboard-card-cell.corner-bl,
+.dashboard-card-cell.corner-bl > .widget {
+  border-bottom-left-radius: var(--panel-radius);
+}
+
+.dashboard-card-cell.corner-br,
+.dashboard-card-cell.corner-br > .widget {
+  border-bottom-right-radius: var(--panel-radius);
+}
+
+/* Keep badges and icons clear of the concentric outer screen corner curve on 1×1 corner cards. */
+.dashboard-card-cell.corner-tr.size-s > .widget {
+  padding-top: 18px;
+  padding-right: 18px;
+}
+
+.dashboard-card-cell.corner-tl.size-s > .widget {
+  padding-top: 18px;
+  padding-left: 18px;
+}
+
+.dashboard-card-cell.corner-br.size-s > .widget {
+  padding-bottom: 18px;
+  padding-right: 18px;
+}
+
+.dashboard-card-cell.corner-bl.size-s > .widget {
+  padding-bottom: 18px;
+  padding-left: 18px;
+}
+
+.dashboard-card-cell.corner-br.size-s .weather .weather-glyph {
+  right: 18px;
+  bottom: 16px;
+}
+
 .dashboard.map-grown .dashboard-card-cell {
   opacity: 0;
   pointer-events: none;
@@ -421,6 +468,21 @@
 .vehicle-widget .vw-badge.critical {
   background: rgb(255 69 58 / 0.24);
   color: #ff453a;
+}
+
+.appearance-light .vehicle-widget .vw-badge.good {
+  background: rgb(22 163 74 / 0.16);
+  color: #15803d;
+}
+
+.appearance-light .vehicle-widget .vw-badge.fair {
+  background: rgb(217 119 6 / 0.16);
+  color: #b45309;
+}
+
+.appearance-light .vehicle-widget .vw-badge.critical {
+  background: rgb(220 38 38 / 0.15);
+  color: #b91c1c;
 }
 
 .vehicle-widget .vw-main {

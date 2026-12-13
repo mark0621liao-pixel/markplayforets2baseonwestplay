@@ -480,7 +480,7 @@ export function MessagesWidget({ size = 'S' }: WidgetProps) {
       {latest ? (
         <>
           <div className="mw-sender">{latest.sender}</div>
-          <div className="mw-subject">{latest.subject}</div>
+          {details.messagesPreview && <div className="mw-subject">{latest.subject}</div>}
           {details.messagesPreview && latest.preview && <div className="mw-preview">{latest.preview}</div>}
         </>
       ) : (

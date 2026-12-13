@@ -400,9 +400,17 @@ export function Dashboard() {
         const isPicked = picked === card.id
         const requestedSize = layout.sizes[card.id]
         const jiggleDelay = (idx * 65) % 240
+        const atTop = card.rect.row === 1
+        const atBottom = card.rect.row + card.rect.rowSpan - 1 === GRID_ROWS
+        const atLeft = card.rect.col === 1
+        const atRight = card.rect.col + card.rect.colSpan - 1 === GRID_COLS
         const cellClasses = [
           'dashboard-card-cell',
           `size-${card.effectiveSize.toLowerCase()}`,
+          atTop && atLeft ? 'corner-tl' : '',
+          atTop && atRight ? 'corner-tr' : '',
+          atBottom && atLeft ? 'corner-bl' : '',
+          atBottom && atRight ? 'corner-br' : '',
           editing ? 'jiggle' : '',
           isPicked ? 'picked' : '',
           isDraggingThis ? 'ghost' : '',
