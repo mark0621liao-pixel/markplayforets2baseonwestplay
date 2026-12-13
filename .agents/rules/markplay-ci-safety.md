@@ -46,7 +46,7 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
 ### 5. 版本號四處同步與解耦規則（`app/tests/version.rs`）
 - **歷史原因**：`app/tests/version.rs` 強制要求 `app/Cargo.toml`、`app/tauri.conf.json`、`ui/package.json` 版本號完全一致，且 `CHANGELOG.md` 必須已有對應的 `## X.Y.Z (...)` 區段。
 - **防呆規則**：
-  - 每次正式發版必須同步更新：`app/Cargo.toml`、`app/tauri.conf.json`、`ui/package.json`、`ui/package-lock.json`（兩處 `version`）與 `CHANGELOG.md`（附 `### [zh-TW]` / `[zh-CN]` / `[ja]` / `[en]`）。
+  - 每次正式發版必須同步更新：`app/Cargo.toml`、`app/tauri.conf.json`、`ui/package.json`、`ui/package-lock.json`（兩處 `version`）、`CHANGELOG.md`（附 `### [zh-TW]` / `[zh-CN]` / `[ja]` / `[en]`），並**同步將該正式版更新日誌寫入 `README.md` 與 `docs/readme/README.*.md`**（若該版含重大新功能亦同步更新核心特色區塊），確保 GitHub 首頁與最新版本一致。
   - **版號解耦**：純前端 UI 更新**不要動根目錄 `Cargo.toml`** 的 `[workspace.package] version`，讓底層 7 個 Rust crate 100% 命中快取；只有改到遊戲插件／地圖引擎／主機協議需要更新 `westplay.dll` 或 MOD 版本時才同步升根目錄 `Cargo.toml`。
   - **更新日誌撰寫規範**：`CHANGELOG.md` 與各語系 `README` 的更新日誌**只保留使用者有感的功能與 UI 重點**，簡短條列即可；**不要寫入** CI 編譯加速、程式減肥、GitHub 文件／倉庫遷移、或更新日誌系統本身等內部開發優化項目。
   - **Beta 通道與日誌標註規範**：未來發佈 Beta 版（`X.Y.Z-beta.N`）同樣必須在 `CHANGELOG.md` 寫入四語更新日誌，且條目必須明確標註為 **Beta 版**（例如 `Beta 測試版` / `Beta 测试版` / `Beta 先行版` / `Beta Preview`）；CI 會自動以 GitHub Pre-release 發布並只更新 `beta.json`，確保僅開啟「接收 Beta 測試版更新」的用戶收到通知。

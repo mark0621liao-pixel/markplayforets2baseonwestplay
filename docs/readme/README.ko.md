@@ -2,7 +2,7 @@
   <img src="../../ui/public/markplay.png" width="120" alt="MarkPlay Logo" />
   <h1>MarkPlay</h1>
   <p><strong>Euro Truck Simulator 2 &amp; American Truck Simulator 전용 커스텀 차량 인포테인먼트 시스템</strong></p>
-  <p>실시간 내비게이션, 배송/차량 트립 컴퓨터, Spotify(팟캐스트·오디오북 지원), 네이티브 Twitch(채팅·광고 차단), 모드 트럭 지원 3D 공간 오디오, TruckersMP 플레이어 이름 표시를 통합합니다.</p>
+  <p>실시간 내비게이션(실제 차선·스마트 줌), 6×4 자유 대시보드, 메시지 앱, 배송/차량 컴퓨터, Spotify, 네이티브 Twitch, 모드 트럭 3D 공간 오디오, Convoy/TruckersMP 플레이어 표시를 통합합니다.</p>
 
   <p>
     <a href="../../README.md"><img alt="繁體中文" src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-334155?style=for-the-badge" /></a>
@@ -46,10 +46,11 @@
 ## 주요 기능
 
 - **배송 및 차량 컴퓨터**: 화물 진행 바, 연료 도달 예측, WoT 외부 계약 요약, 차량 마모/계기판 모니터링, 게임 및 모드(`def/economy_data.sii`) 통화·환율 자동 감지.
-- **경량화 및 최대 60 FPS 제한**: 지도 및 화면 캡처를 **최대 60 FPS**로 제한해 GPU 부하를 줄이고, 3분 이상 유휴 상태인 백그라운드 WebView2를 자동 종료해 RAM을 확보합니다.
+- **6×4 자유 대시보드 및 메시지 앱**: 대시보드에서 카드를 길게 눌러 위치 이동·`S / M / L / XL` 크기 변경·지도 비율 조정이 가능하며, 게임 내 메일과 읽기 전용 IMAP 실제 메일을 지원하는 **메시지** 앱을 제공합니다.
+- **내비게이션 고도화·Convoy 멀티플레이·30/60 FPS**: 실제 차선 표시, 투명 회전 안내, 스마트 상대 줌, 모드 맵 교량 도로 수정, Convoy/TruckersMP 고대비 물방울 아이콘과 실제 플레이어 이름 표시, **30 / 60 FPS** 전환 및 3분 유휴 WebView2 자동 메모리 회수 지원.
 - **3D 캐빈 공간 오디오**: 순정 유럽 트럭뿐만 아니라 Fuso 등 좌/우핸들 모드 트럭 및 ATS 트럭 전체에 대칭 2웨이 HRTF 공간 오디오를 지원합니다.
 - **스트리밍 앱**: Spotify(팟캐스트·오디오북 포함), 네이티브 Twitch(**30개 방송 언어 자동 매칭**·채팅·광고 차단), YouTube(광고 차단), YouTube Music, Apple Music, 로컬 음악, Safari.
-- **라이브 배경화면·홈 편집·업데이트 확인**: MP4/WebM/GIF/WebP 라이브 배경화면(16:9 권장 가이드), 홈 앱 정렬 및 숨기기/복원, 설정의 수동 '업데이트 확인'.
+- **라이브 배경화면·홈 편집·업데이트 채널**: MP4/WebM/GIF/WebP 라이브 배경화면(16:9 권장 가이드), 홈 앱 정렬 및 숨기기/복원, 수동 '업데이트 확인' 및 선택형 Beta 업데이트 채널 스위치.
 - **앱 내 43개 언어 지원** (ETS2 / ATS 언어 자동 동기화 또는 설정 › 언어에서 수동 선택):
   > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
@@ -57,6 +58,12 @@
 
 ## 변경 내역
 
+- **v2.5.5 (2026-12-13)**: 2.5.4 fix — 멀티플레이 물방울 아이콘 ~1.5배 확대 및 고대비 개선, Convoy 팀원 실제 플레이어 이름 읽기 지원.
+- **v2.5.4 (2026-12-13)**: 2.5.3 fix — Convoy 팀원이 지도에서 누락되던 필터링 버그 수정.
+- **v2.5.3 (2026-12-13)**: 2.5.2 fix — `S` 크기 메시지 카드 요약 토글, 화면 네 모서리 곡률 맞춤 및 라이트 모드 마모 배지 대비 개선.
+- **v2.5.2 (2026-12-13)**: 대시보드 카드 길게 눌러 직접 편집(이동·`S/M/L/XL`·지도 비율), `1×1` 모서리 잘림 및 Gmail IMAP/게임 메일 수정, 모드 맵 교량 도로 복구 및 스마트 줌 개선.
+- **v2.5.1 (2026-12-13)**: 2.5.0 fix — 컴패니언 창 Google 앱 비밀번호 가이드 버튼 잘림 수정.
+- **v2.5.0 (2026-12-13)**: 6×4 자유 그리드, 투명 내비 오버레이, 메시지 앱(게임 메일+읽기 전용 IMAP), Convoy 멀티플레이 표시, 실제 차선·스마트 줌, 30/60 FPS 전환, Twitch 전체화면 수정 및 Beta 업데이트 채널 스위치 추가.
 - **v2.4.10 (2026-12-12)**: Twitch 30개 방송 언어 자동 매칭 지원.
 - **v2.4.9 (2026-12-12)**: 설정·정보 화면에 '업데이트 확인' 버튼 추가.
 - **v2.4.8 (2026-12-12)**: '후원하기'를 'WestPlay 제작자 후원'으로 변경.

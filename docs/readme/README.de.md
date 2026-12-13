@@ -2,7 +2,7 @@
   <img src="../../ui/public/markplay.png" width="120" alt="MarkPlay Logo" />
   <h1>MarkPlay</h1>
   <p><strong>Individuelles CarPlay-Infotainmentsystem für Euro Truck Simulator 2 &amp; American Truck Simulator</strong></p>
-  <p>Live-Navigation, Auftrags- &amp; Fahrzeugcomputer, Spotify (inkl. Podcasts &amp; Hörbücher), natives Twitch mit Chat &amp; Werbeblocker, 3D-Raumklang für Serien- &amp; Mod-Lkw sowie TruckersMP-Spielernamen.</p>
+  <p>Live-Navigation (echte Fahrspuren &amp; Smart-Zoom), 6×4-Dashboard, Nachrichten-App, Auftrags- &amp; Fahrzeugcomputer, Spotify, natives Twitch mit Chat &amp; AdBlock, 3D-Raumklang sowie Convoy- &amp; TruckersMP-Spielernamen.</p>
 
   <p>
     <a href="../../README.md"><img alt="繁體中文" src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-334155?style=for-the-badge" /></a>
@@ -46,10 +46,11 @@
 ## Hauptfunktionen
 
 - **Auftrags- &amp; Fahrzeugcomputer**: Routen-Fortschrittsbalken, Kraftstoff-Reichweitenprognose, WoT-Lieferübersicht, Verschleißanzeigen und automatische Währungserkennung direkt aus `def/economy_data.sii` (inkl. Map-Mods wie Project Japan).
-- **Ressourcenschonend &amp; max. 60 FPS**: Strikte **≤ 60 FPS**-Begrenzung für Karte und Aufnahme sowie automatisches Schließen inaktiver Hintergrund-WebView2-Player nach 3 Minuten zur RAM-Freigabe.
+- **6×4-Dashboard &amp; Nachrichten-App**: Vollflächiges 6×4-Raster – Widgets direkt per langem Tippen verschieben, auf `S / M / L / XL` ändern oder Kartenanteil anpassen; **Nachrichten**-App für In-Game-Post und optionales schreibgeschütztes IMAP-Postfach.
+- **Navigation, Convoy-Multiplayer &amp; 30 / 60 FPS**: Echte Fahrspurmarkierungen, transparentes Abbiege-Overlay, relativer Smart-Zoom, Brückenstraßen-Fix für Map-Mods, kontrastreiche **Convoy**- &amp; TruckersMP-Marker mit echten Spielernamen, umschaltbares **30 / 60 FPS**-Limit und RAM-Freigabe nach 3 Minuten Inaktivität.
 - **3D-Kabinen-Raumklang**: Realistische Mehrwege-HRTF-Lautsprecherprofile für Serien-Lkw sowie ein symmetrisches 2-Wege-Standardprofil für Mod-Lkw (Fuso, Hino, ATS usw.).
 - **Streaming &amp; Medien**: Spotify (Musik, Podcasts &amp; Hörbücher), natives Twitch (**automatische Auswahl aus 30 Stream-Sprachen** passend zur UI-Sprache, Live-Chat &amp; AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, lokale Musik und Safari.
-- **Live-Hintergründe, flexibler Startbildschirm &amp; Updates**: MP4-/WebM-/GIF-/WebP-Hintergründe (16:9-Hinweis), Apps sortieren/ausblenden/wiederherstellen und „Nach Updates suchen" in den Einstellungen.
+- **Live-Hintergründe, flexibler Startbildschirm &amp; Update-Kanäle**: MP4-/WebM-/GIF-/WebP-Hintergründe (16:9-Hinweis), Apps sortieren/ausblenden/wiederherstellen, manuelle Update-Prüfung und optionaler Beta-Update-Schalter.
 - **43 App-Sprachen** (synchronisiert mit ETS2 / ATS oder manuell unter **Setup › Sprache**):
   > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
@@ -57,6 +58,12 @@
 
 ## Änderungsprotokoll
 
+- **v2.5.5 (2026-12-13)**: 2.5.4 fix — Größere, kontrastreiche Tropfen-Marker (~1,5×) für Hell-/Dunkelmodus und echte Convoy-Spielernamen.
+- **v2.5.4 (2026-12-13)**: 2.5.3 fix — Filterproblem beim Auslesen von Convoy-Mitspielern behoben.
+- **v2.5.3 (2026-12-13)**: 2.5.2 fix — Nachrichten-Vorschau-Schalter auf `S`-Karten, konzentrische Display-Ecken und höherer Kontrast der Verschleiß-Badges im Hellmodus.
+- **v2.5.2 (2026-12-13)**: Direkte Dashboard-Widget-Bearbeitung per langem Tippen (`S/M/L/XL`, Ziehen, Kartengröße), `1×1`-Ecken- &amp; Gmail-IMAP-/In-Game-Mail-Fixes, Brückenstraßen-Fix auf Mod-Karten und verbesserter Smart-Zoom.
+- **v2.5.1 (2026-12-13)**: 2.5.0 fix — Überlauf der Google-App-Passwort-Schaltfläche im Begleitfenster behoben.
+- **v2.5.0 (2026-12-13)**: 6×4-Dashboard-Raster, transparentes Navi-Overlay, Nachrichten-App (In-Game-Mail + schreibgeschütztes IMAP), Convoy-Anzeige, echte Fahrspuren &amp; Smart-Zoom, 30-/60-FPS-Schalter, Twitch-Vollbild-Fix und Beta-Update-Kanal.
 - **v2.4.10 (2026-12-12)**: Automatische Erkennung aller 30 Twitch-Stream-Sprachen passend zur UI-Sprache.
 - **v2.4.9 (2026-12-12)**: Manuelle Update-Prüfung in den Einstellungen &amp; Über-Seite.
 - **v2.4.8 (2026-12-12)**: Umbenennung zu „Support WestPlay Creator".

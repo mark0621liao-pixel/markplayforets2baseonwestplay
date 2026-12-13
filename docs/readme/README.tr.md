@@ -2,7 +2,7 @@
   <img src="../../ui/public/markplay.png" width="120" alt="MarkPlay Logo" />
   <h1>MarkPlay</h1>
   <p><strong>Euro Truck Simulator 2 ve American Truck Simulator için CarPlay Tarzı Kabin İçi Bilgi-Eğlence Sistemi</strong></p>
-  <p>Canlı navigasyon, İş &amp; Araç yol bilgisayarı, Spotify (Podcast ve Sesli Kitap destekli), sohbetli ve reklam engelleyicili yerel Twitch, 3D kabin içi uzamsal ses ve TruckersMP oyuncu isimleri.</p>
+  <p>Canlı navigasyon (gerçek şeritler ve akıllı yakınlaştırma), 6×4 serbest pano, Mesajlar uygulaması, İş &amp; Araç yol bilgisayarı, Spotify, yerel Twitch, 3D kabin sesi ve Convoy / TruckersMP oyuncu işaretçileri.</p>
 
   <p>
     <a href="../../README.md"><img alt="繁體中文" src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-334155?style=for-the-badge" /></a>
@@ -46,10 +46,11 @@
 ## Öne Çıkan Özellikler
 
 - **İş ve Araç Yol Bilgisayarı**: Rota ilerleme çubuğu, yakıt menzili tahmini, WoT teslimat özeti, hasar/gösterge takibi ve `def/economy_data.sii` üzerinden (Project Japan gibi modlar dahil) otomatik para birimi &amp; kur algılama.
-- **Hafif Performans ve 60 FPS Kilidi**: Harita çizimi ve yakalama **en fazla 60 FPS** ile sınırlıdır; 3 dakika boşta kalan arka plan WebView2 oynatıcıları RAM tasarrufu için otomatik kapatılır.
+- **6×4 Serbest Pano ve Mesajlar Uygulaması**: Tam ekran 6×4 ızgara — herhangi bir karta uzun basarak sürükleyin, `S / M / L / XL` boyutlarını ve harita oranını anında değiştirin; oyun içi postalar ve isteğe bağlı salt okunur IMAP gelen kutusu için **Mesajlar** uygulaması dahildir.
+- **Gelişmiş Navigasyon, Convoy ve 30 / 60 FPS**: Gerçek şerit çizgileri, şeffaf dönüş yönlendirmesi, göreli akıllı yakınlaştırma, mod harita köprü düzeltmeleri, gerçek oyuncu isimleriyle yüksek kontrastlı **Convoy** &amp; TruckersMP işaretçileri, seçilebilir **30 / 60 FPS** kilidi ve 3 dakika boşta kalan WebView2'ler için otomatik RAM temizliği.
 - **3D Kabin İçi Uzamsal Ses**: Orijinal Avrupa tırları için özel HRTF profilleri ve mod tırlar (Fuso, Hino, ATS vb.) için simetrik 2 yollu genel ön sahne.
 - **Yayın ve Medya**: Spotify (müzik, Podcast &amp; Sesli Kitap), yerel Twitch (**arayüz dilinize göre 30 yayın dilini otomatik eşleştirme**, sohbet ve AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, yerel müzik ve Safari.
-- **Canlı Duvar Kağıtları, Esnek Ana Ekran ve Güncellemeler**: MP4/WebM/GIF/WebP duvar kağıtları (16:9 rehberi), ana ekranda uygulama gizleme/geri getirme ve Ayarlar'da manuel güncelleme kontrolü.
+- **Canlı Duvar Kağıtları, Esnek Ana Ekran ve Güncellemeler**: MP4/WebM/GIF/WebP duvar kağıtları (16:9 rehberi), uygulama gizleme/geri getirme, manuel güncelleme kontrolü ve isteğe bağlı Beta güncelleme kanalı.
 - **43 Uygulama İçi Dil** (ETS2 / ATS diliyle otomatik eşleşir veya **Kurulum › Dil** üzerinden seçilebilir):
   > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
@@ -57,6 +58,12 @@
 
 ## Değişiklik Günlüğü
 
+- **v2.5.5 (2026-12-13)**: 2.5.4 fix — Daha büyük (~1,5×), yüksek kontrastlı damla işaretçiler ve gerçek Convoy oyuncu adları.
+- **v2.5.4 (2026-12-13)**: 2.5.3 fix — Haritada Convoy takım arkadaşlarının filtrelenme sorunu giderildi.
+- **v2.5.3 (2026-12-13)**: 2.5.2 fix — `S` kartlarda Mesajlar önizleme anahtarı, ekran köşelerine tam uyum ve açık temada aşınma rozeti kontrastı düzeltildi.
+- **v2.5.2 (2026-12-13)**: Uzun basarak doğrudan pano kart düzenleme (`S/M/L/XL`, sürükleme, harita boyutu), `1×1` köşe kesilmesi ve Gmail IMAP / oyun postası düzeltmeleri, mod harita köprü yolları ve geliştirilmiş akıllı yakınlaştırma.
+- **v2.5.1 (2026-12-13)**: 2.5.0 fix — Yardımcı penceredeki Google Uygulama Şifreleri rehber düğmesinin taşması düzeltildi.
+- **v2.5.0 (2026-12-13)**: 6×4 serbest pano, şeffaf navigasyon katmanı, Mesajlar uygulaması (oyun postası + salt okunur IMAP), yerel Convoy desteği, gerçek şeritler ve akıllı yakınlaştırma, 30 / 60 FPS seçimi, Twitch tam ekran düzeltmesi ve Beta kanalı.
 - **v2.4.10 (2026-12-12)**: Arayüz diline göre 30 Twitch yayın dilini otomatik eşleştirme.
 - **v2.4.9 (2026-12-12)**: Kurulum ve Hakkında sayfalarına manuel güncelleme kontrolü eklendi.
 - **v2.4.8 (2026-12-12)**: "Support WestPlay Creator" etiketi güncellendi.

@@ -2,7 +2,7 @@
   <img src="../../ui/public/markplay.png" width="120" alt="MarkPlay Logo" />
   <h1>MarkPlay</h1>
   <p><strong>专为 Euro Truck Simulator 2 与 American Truck Simulator 打造的个性化车机系统</strong></p>
-  <p>集成实时导航地图、工作与车辆行车电脑、Spotify（含播客／有声书）、原生 Twitch 直播、去广告流媒体、通用 3D 车内空间音效与多人联运玩家标注。</p>
+  <p>集成实时导航（真实车道线与智能缩放）、6×4 自由桌面、行车电脑、信息信箱、Spotify（含播客／有声书）、原生 Twitch、通用 3D 空间音效与 Convoy／TruckersMP 多人联运玩家标注。</p>
 
   <p>
     <a href="../../README.md"><img alt="繁體中文" src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-334155?style=for-the-badge" /></a>
@@ -48,10 +48,11 @@
 ## 核心特性
 
 - **工作与车辆行车电脑**：货物／进度条／燃油可达预估／WoT 外部合约交货总结／车辆磨损与仪表监控；自动解析游戏与模组（如 Project Japan）的 `def/economy_data.sii` 币种与汇率，也支持手动切换。
-- **轻量化与 60 FPS 锁帧**：地图与车机画面严格限制最高 **60 FPS**，后台闲置超过 3 分钟的流媒体 WebView2 自动回收释放内存并保留登录状态。
+- **6×4 自由桌面与信息 App**：全画面 6×4 响应式网格，长按小卡即可拖动换位、现场切换 `S / M / L / XL` 尺寸与地图比例；内置「信息」App 支持游戏信箱与可选只读 IMAP 真实邮箱（含 Gmail／Outlook 引导与顶部新邮件通知）。
+- **导航升级、多人联运与 30 / 60 FPS**：支持真实车道线、去背导航叠层、智能相对缩放与模组地图过桥道路修复；支持 Convoy 原生联运与 TruckersMP 高对比玩家水滴图标及真实名称；支持 30 / 60 FPS 切换与后台闲置 3 分钟自动回收内存。
 - **3D 车内空间音效**：覆盖欧卡原厂车型、改装内饰与所有第三方模组卡车（如 Fuso、Hino、ATS 等左右舵对称 2 分频 HRTF 声场）及车外隔音滤波。
 - **全能影音娱乐与本地化内容**：Spotify（含播客与有声书，自动匹配账号地区）、原生 Twitch（**全球 30 语系自动匹配**、聊天室、关注列表与去广告）、YouTube（去广告与多语言）、YouTube Music、Apple Music（自动匹配账号地区）、本地音乐与 Safari。
-- **动态壁纸、自由桌面与检查更新**：支持 MP4／WebM／GIF／WebP 动态壁纸（16:9 推荐提示）、主屏长按排序与隐藏／恢复应用、设置页一键「检查更新」。
+- **动态壁纸、Beta 通道与检查更新**：支持 MP4／WebM／GIF／WebP 动态壁纸（16:9 推荐提示）、主屏长按排序与隐藏／恢复应用、一键「检查更新」与可选 Beta 测试版更新通道。
 - **内置 43 种界面语言**（自动跟随 ETS2 / ATS 游戏语言，也可于「设置 › 语言」手动切换）：
   > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文。
 
@@ -59,6 +60,12 @@
 
 ## 更新日志
 
+- **v2.5.5 (2026-12-13)**：2.5.4 fix — 联运水滴图标放大 1.5 倍并提升深浅色对比度；新增 Convoy 队友真实玩家名称读取。
+- **v2.5.4 (2026-12-13)**：2.5.3 fix — 修复 Convoy 联运队友在特定状态下被过滤未显示的问题。
+- **v2.5.3 (2026-12-13)**：2.5.2 fix — 修复信息小卡摘要开关、`1×1` 屏幕四角圆角贴合与浅色模式磨损徽章对比度。
+- **v2.5.2 (2026-12-13)**：首页小卡长按直觉编辑（拖动、即时切换 `S/M/L/XL` 与地图比例）、修复小卡圆角与 Gmail IMAP／游戏信箱解析、修复模组地图过桥道路消失并升级智能缩放。
+- **v2.5.1 (2026-12-13)**：2.5.0 fix — 修复伴生窗口「真实邮箱」指南按钮排版溢出。
+- **v2.5.0 (2026-12-13)**：6×4 自由桌面网格、去背导航叠层、信息 App（游戏信箱＋只读 IMAP）、Convoy 原生联运、真实车道线与智能缩放、30 / 60 FPS 切换、Twitch 全屏修复与 Beta 更新通道开关。
 - **v2.4.10 (2026-12-12)**：Twitch 支持 30 种直播语言自动匹配当前界面语系。
 - **v2.4.9 (2026-12-12)**：设置页与关于页新增手动「检查更新」。
 - **v2.4.8 (2026-12-12)**：「支持我」更名为「支持 WestPlay 创作者」。

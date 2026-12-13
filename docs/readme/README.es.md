@@ -2,7 +2,7 @@
   <img src="../../ui/public/markplay.png" width="120" alt="MarkPlay Logo" />
   <h1>MarkPlay</h1>
   <p><strong>Sistema de infoentretenimiento estilo CarPlay para Euro Truck Simulator 2 y American Truck Simulator</strong></p>
-  <p>Navegación en vivo, ordenador de trabajos y vehículo, Spotify (con Podcasts y audiolibros), Twitch nativo con chat y bloqueador de anuncios, audio espacial 3D en cabina y nombres de TruckersMP.</p>
+  <p>Navegación en vivo (carriles reales y zoom inteligente), panel libre 6×4, app Mensajes, ordenador de trabajos y vehículo, Spotify, Twitch nativo, audio espacial 3D en cabina y etiquetas de Convoy / TruckersMP.</p>
 
   <p>
     <a href="../../README.md"><img alt="繁體中文" src="https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-334155?style=for-the-badge" /></a>
@@ -46,10 +46,11 @@
 ## Características principales
 
 - **Ordenador de Trabajos y Vehículo**: barra de progreso de ruta, autonomía de combustible, resumen WoT, desgaste/indicadores y detección automática de moneda y tipo de cambio desde `def/economy_data.sii` (incluyendo mods como Project Japan).
-- **Ligero y límite de 60 FPS**: renderizado de mapa y captura limitados estrictamente a **≤ 60 FPS**, y cierre automático de reproductores WebView2 inactivos tras 3 minutos para liberar RAM.
+- **Panel libre 6×4 y app Mensajes**: cuadrícula 6×4 adaptable — mantén pulsado cualquier widget para moverlo, cambiar tamaño (`S / M / L / XL`) o ajustar el mapa; app **Mensajes** para correo del juego y bandeja IMAP de solo lectura opcional.
+- **Navegación avanzada, Convoy y 30 / 60 FPS**: marcas reales de carril, guía transparente, zoom inteligente relativo, corrección de puentes en mods, marcadores de **Convoy** y TruckersMP de alto contraste con nombres reales, límite **30 / 60 FPS** conmutable y liberación de RAM tras 3 min de inactividad.
 - **Audio espacial 3D en cabina**: perfiles HRTF para camiones europeos originales y escena frontal simétrica de 2 vías para camiones mod (Fuso, Hino, ATS, etc.).
 - **Streaming**: Spotify (música, Podcasts y audiolibros), Twitch nativo (**detección automática en 30 idiomas de transmisión** según tu interfaz, chat y AdBlock), YouTube (AdBlock), YouTube Music, Apple Music, música local y Safari.
-- **Fondos animados, inicio personalizable y actualizaciones**: fondos MP4/WebM/GIF/WebP (guía 16:9), ocultar/restaurar apps en Inicio y búsqueda manual de actualizaciones.
+- **Fondos animados, inicio personalizable y actualizaciones**: fondos MP4/WebM/GIF/WebP (guía 16:9), ocultar/restaurar apps, búsqueda manual y canal Beta opcional.
 - **43 idiomas integrados** (sincronizados con ETS2 / ATS o configurables en **Configuración › Idioma**):
   > Български, Català, Čeština, Dansk, Deutsch, Ελληνικά, English (UK), English (US), Español (España), Español (Latinoamérica), Eesti, Euskara, Suomi, Français (Canada), Français (France), Galego, Hrvatski, Magyar, Italiano, 日本語, ქართული, 한국어, Lietuvių, Latviešu, Македонски, Nederlands, Norsk, Polski, Ślōnsko godka, Português (Brasil), Português (Portugal), Română, Русский, Slovenčina, Slovenščina, Srpski (latinica), Српски (ћирилица), Svenska, Türkçe, Українська, Tiếng Việt, 简体中文, 繁體中文.
 
@@ -57,6 +58,12 @@
 
 ## Registro de cambios
 
+- **v2.5.5 (2026-12-13)**: 2.5.4 fix — marcadores gota más grandes (~1,5×) y de alto contraste, más nombres reales de jugadores en Convoy.
+- **v2.5.4 (2026-12-13)**: 2.5.3 fix — corrección del filtrado de compañeros de Convoy en el mapa.
+- **v2.5.3 (2026-12-13)**: 2.5.2 fix — corrección del interruptor de vista previa en tarjetas `S`, ajuste a esquinas de pantalla y contraste de insignias de desgaste en modo claro.
+- **v2.5.2 (2026-12-13)**: edición directa de widgets con pulsación larga (`S/M/L/XL`, arrastrar, tamaño del mapa), correcciones de esquinas `1×1` y correo Gmail IMAP / del juego, puentes en mapas mod y zoom inteligente mejorado.
+- **v2.5.1 (2026-12-13)**: 2.5.0 fix — corrección del desbordamiento del botón Google App Passwords en la guía.
+- **v2.5.0 (2026-12-13)**: cuadrícula libre 6×4, indicaciones transparentes, app Mensajes (correo del juego + IMAP solo lectura), multijugador Convoy, carriles reales y zoom inteligente, selector 30 / 60 FPS, arreglo de pantalla completa en Twitch y canal Beta.
 - **v2.4.10 (2026-12-12)**: compatibilidad automática con 30 idiomas de Twitch según tu interfaz.
 - **v2.4.9 (2026-12-12)**: búsqueda manual de actualizaciones en Configuración y Acerca de.
 - **v2.4.8 (2026-12-12)**: etiqueta actualizada a «Support WestPlay Creator».
