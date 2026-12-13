@@ -47,6 +47,9 @@ struct Runtime {
     last_tick: Instant,
     was_publishing: bool,
     disabled_runtime: bool,
+    diag_logged: bool,
+    empty_mgr_ticks: u32,
+    publish_logged: bool,
     tracked: HashMap<usize, TrackedPeer>,
 }
 
@@ -148,6 +151,27 @@ fn read_f32(addr: usize) -> Option<f32> {
     Some(unsafe { (addr as *const f32).read_unaligned() })
 }
 
+fn read_u64(addr: usize) -> Option<u64> {
+    if !is_readable(addr, size_of::<u64>()) {
+        return None;
+    }
+    // SAFETY: `is_readable` verified all virtual pages covering `addr..addr+8` are committed & readable.
+    Some(unsafe { (addr as *const u64).read_unaligned() })
+}
+
+fn plausible_pos(raw_x: f32, raw_z: f32) -> Option<(f64, f64)> {
+    let (px, pz) = (raw_x as f64, raw_z as f64);
+    if !px.is_finite()
+        || !pz.is_finite()
+        || px.abs() > MAX_WORLD_COORD
+        || pz.abs() > MAX_WORLD_COORD
+        || (px.abs() < 1e-3 && pz.abs() < 1e-3)
+    {
+        return None;
+    }
+    Some((px, pz))
+}
+
 fn velocity_heading(dx: f64, dz: f64) -> f32 {
     let yaw = (-dx).atan2(-dz) as f32;
     (yaw / std::f32::consts::TAU).rem_euclid(1.0)
@@ -182,6 +206,9 @@ pub fn tick(local_x: f64, local_z: f64) {
             last_tick: Instant::now() - TICK_INTERVAL,
             was_publishing: false,
             disabled_runtime: false,
+            diag_logged: false,
+            empty_mgr_ticks: 0,
+            publish_logged: false,
             tracked: HashMap::new(),
         })
     });
@@ -211,6 +238,10 @@ pub fn tick(local_x: f64, local_z: f64) {
         return;
     };
     if mgr == 0 {
+        rt.empty_mgr_ticks = rt.empty_mgr_ticks.saturating_add(1);
+        if rt.empty_mgr_ticks == 100 && !rt.diag_logged {
+            log!("Convoy: diag mgr=0x0 after 5s (not in Convoy session or manager pointer empty)");
+        }
         clear_nearby(&mut rt);
         return;
     }
@@ -222,6 +253,10 @@ pub fn tick(local_x: f64, local_z: f64) {
         return;
     };
     if active_count == 0 {
+        rt.empty_mgr_ticks = rt.empty_mgr_ticks.saturating_add(1);
+        if rt.empty_mgr_ticks == 100 && !rt.diag_logged {
+            log!("Convoy: diag mgr={mgr:#x} active=0 after 5s");
+        }
         clear_nearby(&mut rt);
         return;
     }
@@ -255,6 +290,13 @@ pub fn tick(local_x: f64, local_z: f64) {
 
     let mut seen = Vec::with_capacity(active_count.min(NEARBY_MAX));
     let mut slot_label = 1usize;
+    let emit_diag = !rt.diag_logged;
+    if emit_diag {
+        rt.diag_logged = true;
+        log!(
+            "Convoy: diag mgr={mgr:#x} active={active_count} cap={array_cap} data={array_data:#x} local=({local_x:.1},{local_z:.1})"
+        );
+    }
 
     for idx in 0..active_count {
         if nearby.count as usize >= NEARBY_MAX {
@@ -266,35 +308,44 @@ pub fn tick(local_x: f64, local_z: f64) {
         if player_ptr == 0 {
             continue;
         }
-        // Validate spawned unit tag `[player+0x08] -> [unit+0x48] == [player+0x10]` when unit ptr is present.
-        let Some(unit_ptr) = read_usize(player_ptr + offsets.player_unit_off as usize) else {
-            continue;
+        let unit_ptr = read_usize(player_ptr + offsets.player_unit_off as usize).unwrap_or(0);
+        let player_tag = read_u16(player_ptr + 0x10);
+        let unit_tag = if unit_ptr != 0 { read_u16(unit_ptr + 0x48) } else { None };
+        let unit_valid = unit_ptr != 0 && unit_tag.is_some() && unit_tag == player_tag;
+
+        let p_pos = read_f32(player_ptr + offsets.player_pos_x_off as usize)
+            .zip(read_f32(player_ptr + offsets.player_pos_z_off as usize))
+            .and_then(|(x, z)| plausible_pos(x, z));
+        let u_pos = if unit_valid {
+            read_f32(unit_ptr + offsets.player_pos_x_off as usize)
+                .zip(read_f32(unit_ptr + offsets.player_pos_z_off as usize))
+                .and_then(|(x, z)| plausible_pos(x, z))
+        } else {
+            None
         };
-        if unit_ptr == 0 {
-            continue;
-        }
-        let (Some(unit_tag), Some(player_tag)) = (read_u16(unit_ptr + 0x48), read_u16(player_ptr + 0x10)) else {
-            continue;
-        };
-        if unit_tag != player_tag {
-            continue;
+
+        if emit_diag && idx < 4 {
+            let ts = read_u64(player_ptr + 0x20).unwrap_or(0);
+            log!(
+                "Convoy: diag slot[{idx}] ptr={player_ptr:#x} unit={unit_ptr:#x} tags=({unit_tag:?},{player_tag:?}) ts={ts} p_pos={p_pos:?} u_pos={u_pos:?}"
+            );
         }
 
-        let (Some(raw_x), Some(raw_z)) = (
-            read_f32(player_ptr + offsets.player_pos_x_off as usize),
-            read_f32(player_ptr + offsets.player_pos_z_off as usize),
-        ) else {
+        // Prefer whichever validated candidate (`player_ptr` or `unit_ptr`) yields coordinates closer to the
+        // local truck (allows `unit_ptr == 0` just like the game's `jz +0x0E` guard).
+        let pos = match (p_pos, u_pos) {
+            (Some(p), Some(u)) => {
+                let dp = (p.0 - local_x).powi(2) + (p.1 - local_z).powi(2);
+                let du = (u.0 - local_x).powi(2) + (u.1 - local_z).powi(2);
+                if du < dp { Some(u) } else { Some(p) }
+            }
+            (Some(p), None) => Some(p),
+            (None, Some(u)) => Some(u),
+            (None, None) => None,
+        };
+        let Some((px, pz)) = pos else {
             continue;
         };
-        let (px, pz) = (raw_x as f64, raw_z as f64);
-        if !px.is_finite()
-            || !pz.is_finite()
-            || px.abs() > MAX_WORLD_COORD
-            || pz.abs() > MAX_WORLD_COORD
-            || (px == 0.0 && pz == 0.0)
-        {
-            continue;
-        }
 
         let dself_x = px - local_x;
         let dself_z = pz - local_z;
@@ -326,6 +377,11 @@ pub fn tick(local_x: f64, local_z: f64) {
 
     rt.tracked.retain(|ptr, _| seen.contains(ptr));
     if nearby.count > 0 {
+        if !rt.publish_logged {
+            rt.publish_logged = true;
+            let p0 = &nearby.players[0];
+            log!("Convoy: publishing {} peer(s) (first at {:.1}, {:.1})", nearby.count, p0.x, p0.z);
+        }
         b.plugin.nearby.write(&nearby);
         rt.was_publishing = true;
     } else {

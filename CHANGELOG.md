@@ -3,6 +3,19 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.4 (2026-12-13)
+### [zh-TW] 繁體中文
+- **2.5.3 fix（Convoy 聯運隊友讀取修正）**：修正 Convoy 隊友在 `unit_ptr` 為空或座標落於子單位指標時被過濾導致地圖未顯示隊友圖示的問題，並新增執行期一次性診斷紀錄（更新後請依提示重新覆蓋遊戲外掛）。
+
+### [zh-CN] 简体中文
+- **2.5.3 fix（Convoy 联运队友读取修复）**：修复 Convoy 队友在 `unit_ptr` 为空或坐标位于子单位指针时被过滤导致地图未显示队友图标的问题，并新增运行期一次性诊断日志（更新后请按提示重新覆盖游戏插件）。
+
+### [ja] 日本語
+- **2.5.3 fix（Convoy マルチプレイ読み取り修正）**：Convoy の他プレイヤーが `unit_ptr` 空やサブユニット座標のため除外されていた不具合を修正し、1回限りの実行時診断ログを追加（更新後は案内どおりプラグインを再導入してください）。
+
+### [en] English
+- **2.5.3 fix (Convoy Peer Reader Fix)**: Fixed Convoy teammates being filtered out when `unit_ptr` is null or coordinates live on the validated spawned unit, and added one-shot runtime diagnostics in `plugin.log` (reinstall the updated plugin when prompted).
+
 ## 2.5.3 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **2.5.2 fix（訊息小卡摘要開關修正）**：關閉「訊息：主旨與內文摘要」時一併隱藏主旨與內文，在 `S` 等小尺寸卡片上也能即時生效。
