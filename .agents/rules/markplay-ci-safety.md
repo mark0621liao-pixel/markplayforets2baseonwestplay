@@ -65,6 +65,7 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
 ### 8. Tauri 簽章設定與不浪費編譯的提交習慣
 - **歷史原因**：Tauri 內建簽章器遇到無密碼 Minisign 私鑰會報 `incorrect updater private key password: Key is not encrypted`。
 - **防呆規則**：
+  - **嚴禁更動簽章金鑰與環境變數**：未經使用者明確要求，**絕不修改 `.github/workflows/` 裡的簽章環境變數設定（如 `TAURI_SIGNING_PRIVATE_KEY`），也絕不修改 `app/tauri.conf.json` 的 `pubkey`**，以免中斷既有使用者的自動更新驗簽鏈。
   - 保持 `app/tauri.release.conf.json` 的 `"createUpdaterArtifacts": false`，由 `.github/workflows/build.yml` 使用獨立 `minisign.exe` 簽章並以 `app/tauri.conf.json` 的 `pubkey` 自我驗證後產生 `latest.json`。
   - 只修改規格書或規則檔（例如 `MARKPLAY_SPEC.md`、`.agents/rules/*.md`）時，commit 訊息務必帶上 `[skip ci]`；修改 `README.md` 與 `docs/readme/**` 已由 `paths-ignore` 自動跳過編譯。
   - **編譯設定原則**：維持 `Cargo.toml` 的 `debug = false`、`strip = "symbols"`、`lto = false`、`codegen-units = 64`、`opt-level = 2`，不隨意改換 `lld-link` 以避免 `WebView2LoaderStatic.lib` 的 `/GL` 連結相容風險。
