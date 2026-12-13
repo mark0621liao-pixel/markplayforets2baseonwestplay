@@ -301,10 +301,11 @@ function ImapAccountSection({ locale, hover }: { locale: string; hover(): void }
                 ))}
               </ul>
             </div>
-            <div>
+            <div className="mail-guide-link">
               <Button glass small onClick={() => void openGoogleAppPasswords()}>
                 {copy.guideGmailLink}
               </Button>
+              <span className="mail-guide-url">myaccount.google.com/apppasswords</span>
             </div>
             <div>
               <h4>{copy.guideOutlookTitle}</h4>

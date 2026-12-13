@@ -100,7 +100,7 @@ export function mailCopy(locale: string): MailCopy {
         '2. 點擊下方按鈕開啟 Google 應用程式密碼頁，名稱輸入「MarkPlay」並建立。',
         '3. 複製產生的 16 碼應用程式密碼貼到上方欄位（無須手動去空白），按「測試連線」→「加密儲存」即可。',
       ],
-      guideGmailLink: '開啟 Google 應用程式密碼頁面（myaccount.google.com/apppasswords）',
+      guideGmailLink: '開啟 Google 應用程式密碼頁面 ↗',
       guideOutlookTitle: 'Outlook / Microsoft 365 設定',
       guideOutlookText:
         '點上方「Outlook」自動填入 outlook.office365.com:993；若帳號已開兩步驟驗證，請至 Microsoft 帳號安全性建立應用程式密碼後貼上。',
@@ -137,7 +137,7 @@ export function mailCopy(locale: string): MailCopy {
         '2. 点击下方按钮前往 Google 应用专用密码页面，名称填写「MarkPlay」并生成。',
         '3. 复制 16 位密码粘贴至上方输入框，点击「测试连接」→「加密保存」即可。',
       ],
-      guideGmailLink: '打开 Google 应用专用密码页面（myaccount.google.com/apppasswords）',
+      guideGmailLink: '打开 Google 应用专用密码页面 ↗',
       guideOutlookTitle: 'Outlook / Microsoft 365 配置',
       guideOutlookText:
         '点击上方「Outlook」自动填入 outlook.office365.com:993；如已开启两步验证，请在 Microsoft 账号安全设置中生成应用密码后粘贴。',
@@ -174,7 +174,7 @@ export function mailCopy(locale: string): MailCopy {
         '2. 下のボタンから Google アプリパスワード画面を開き、「MarkPlay」という名前で作成します。',
         '3. 生成された16桁のパスワードを貼り付け、「接続テスト」→「暗号化して保存」を押します。',
       ],
-      guideGmailLink: 'Google アプリパスワード設定ページを開く（myaccount.google.com/apppasswords）',
+      guideGmailLink: 'Google アプリパスワードを開く ↗',
       guideOutlookTitle: 'Outlook / Microsoft 365',
       guideOutlookText:
         '上の「Outlook」ボタンで outlook.office365.com:993 が自動入力されます。2段階認証が有効な場合は Microsoft アカウントのアプリパスワードを使用してください。',
@@ -210,7 +210,7 @@ export function mailCopy(locale: string): MailCopy {
       '2. Click the button below to open Google App Passwords and create one named "MarkPlay".',
       '3. Copy the 16-character password into the field above (spaces are stripped automatically), then click Test Connection and Save Encrypted.',
     ],
-    guideGmailLink: 'Open Google App Passwords (myaccount.google.com/apppasswords)',
+    guideGmailLink: 'Open Google App Passwords ↗',
     guideOutlookTitle: 'Outlook / Microsoft 365',
     guideOutlookText:
       'Click "Outlook" above to fill outlook.office365.com:993. If 2-step verification is enabled, create an App Password in your Microsoft Account security settings.',
