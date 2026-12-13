@@ -84,7 +84,16 @@ let settings: Settings = {
   look: { wallpaper: null, iconSet: null, iconStyle: 'auto' },
   graphics: { gpu: null },
   sound: { equalizer: { bass: 0, mid: 0, treble: 0 }, custom: false, coach: 'driver' },
-  map: { buildings: true, roads: true, fast: false, autoExpand: true, speedZoom: true, playerNames: true },
+  map: {
+    buildings: true,
+    roads: true,
+    fast: false,
+    autoExpand: true,
+    speedZoom: true,
+    playerNames: true,
+    smartZoom: true,
+    targetFps: 60,
+  },
   language: null,
 }
 
@@ -271,6 +280,7 @@ const CHECK: GameCheck = {
   modProblem: null,
   plugin: 'current',
   otherApps: [],
+  convoy: { compatible: true, fingerprint: '6AF6FD2F:039F8000', unmatched: [], cached: true, error: null },
 }
 
 /** ATS's, as a check of it finds it (its trucks' screens not WestPlay's yet). */

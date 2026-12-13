@@ -235,6 +235,18 @@ pub struct GameCheck {
     plugin: &'static str,
     /// Other CarPlay apps installed in the game, which take the trucks' screens (`ymnOne`): to be removed.
     other_apps: Vec<&'static str>,
+    /// Static Convoy signature healthcheck against the game executable (`None`: executable unreadable).
+    convoy: Option<ConvoyCheck>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConvoyCheck {
+    compatible: bool,
+    fingerprint: String,
+    unmatched: Vec<String>,
+    cached: bool,
+    error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -266,7 +278,8 @@ pub struct ProfileCheck {
 
 #[tauri::command]
 pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<GameCheck, String> {
-    let ours = store.0.plugin.clone();
+    let store_inner = store.0.clone();
+    let ours = store_inner.plugin.clone();
     blocking(move || {
         log!("setup: checking the game in {}", dir.display());
         let game = Game::recognise(&dir).ok_or("gameGone")?;
@@ -319,6 +332,7 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
             _ if game.plugins_dir().join(plugin::FILE_NAME).is_file() => "different",
             _ => "missing",
         };
+        let convoy = check_convoy_exe(&game, &store_inner);
         log!("setup: the game checked");
         Ok(GameCheck {
             dlcs: dlc::count(&dlcs),
@@ -329,9 +343,54 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
             mod_problem,
             plugin,
             other_apps: plugin::other_apps(&game),
+            convoy,
         })
     })
     .await
+}
+
+fn check_convoy_exe(game: &Game, inner: &Inner) -> Option<ConvoyCheck> {
+    let exe_path = game.dir.join(game.kind.executable());
+    let fp = westplay_shared::convoy::read_pe_fingerprint(&exe_path).ok()?;
+    if let Some(cached) = inner.record().convoy_health(&game.dir)
+        && cached.fingerprint == fp
+    {
+        return Some(ConvoyCheck {
+            compatible: cached.compatible,
+            fingerprint: cached.fingerprint.tag(),
+            unmatched: cached.unmatched.clone(),
+            cached: true,
+            error: cached.error.clone(),
+        });
+    }
+    match westplay_shared::convoy::check_pe_file(&exe_path) {
+        Ok(report) => {
+            log!(
+                "setup: Convoy check for {} ({}) -> compatible={}",
+                game.kind.sdk_id(),
+                report.fingerprint.tag(),
+                report.compatible
+            );
+            let out = ConvoyCheck {
+                compatible: report.compatible,
+                fingerprint: report.fingerprint.tag(),
+                unmatched: report.unmatched.clone(),
+                cached: false,
+                error: report.error.clone(),
+            };
+            if let Err(err) = inner.update(|record| record.set_convoy_health(&game.dir, report)) {
+                log!("setup: couldn't cache Convoy healthcheck: {err}");
+            }
+            Some(out)
+        }
+        Err(err) => Some(ConvoyCheck {
+            compatible: false,
+            fingerprint: fp.tag(),
+            unmatched: Vec::new(),
+            cached: false,
+            error: Some(err.to_string()),
+        }),
+    }
 }
 
 /// The mod built for `game` and its installed mods, and the marks of the vehicles its tablet shows nothing in

@@ -37,12 +37,12 @@ use crate::prefab::{self, Prefab};
 use crate::sector::{Item, ItemData, Node};
 use crate::tiles::Feature;
 use crate::token::string_to_token;
-use crate::world::{Definitions, Map, RoadClass};
+use crate::world::{Definitions, GAME_LANE, Map, RoadClass, RoadLook};
 
 use faces::Materials;
 use ground::{Paints, Painted, Quad};
 use levels::Face;
-use lines::{RoadLine, Tubes, road_features, road_zoom};
+use lines::{LaneMarkKind, LaneMarkLine, RoadLine, Tubes, lane_mark_features, road_features, road_zoom};
 use prefabs::{CornerModels, Drawing, ModelKey, Sorted, SortedFrom};
 use roads::{Looks, Network};
 use sort::{FaceKind, Rules};
@@ -1333,6 +1333,8 @@ pub struct Surfaces {
     pub service: Vec<service::Area>,
     /// The roads in the air, as drawn.
     pub decks: raised::Decks,
+    /// Grade-separated / multi-ramp highway interchange hotspots `[world_x, world_z, radius_m]`.
+    pub interchanges: Vec<[f32; 3]>,
 }
 
 /// A road's carriageways: how far across from its middle each one's is, and how wide it is.
@@ -1430,6 +1432,195 @@ fn road_lines(scene: &Scene) -> Vec<RoadLine> {
         }
     }
     lines
+}
+
+/// Computes lateral lane-divider offsets (`+` right, `-` left, metres from centerline) for a road look
+/// across all lane configurations (`1+1`, `2+2`, `1+3`, `3+1`, `1+0`, `2+0`, divided highways).
+pub(crate) fn lane_marking_offsets(look: &RoadLook, section: &roads::Section) -> Vec<(f64, LaneMarkKind)> {
+    if look.invisible || look.no_vehicles || look.class == RoadClass::Rail {
+        return Vec::new();
+    }
+    let l = look.lanes_left;
+    let r = look.lanes_right;
+    if l == 0 && r == 0 {
+        return Vec::new();
+    }
+    let lane = f64::from(GAME_LANE);
+    let mut out = Vec::new();
+
+    if l > 0 && r > 0 {
+        let (inner_r, inner_l) = section.inner.unwrap_or([0.0, 0.0]);
+        let divided = inner_r + inner_l > 0.5 || f64::from(look.offset) > 0.5;
+        let r_base = if divided && inner_r <= 0.05 { f64::from(look.offset) } else { inner_r.max(0.0) };
+        let l_base = if divided && inner_l <= 0.05 { f64::from(look.offset) } else { inner_l.max(0.0) };
+        if !divided {
+            out.push(((r_base - l_base) * 0.5, LaneMarkKind::Solid));
+        }
+        if r > 1 {
+            let r_span = (section.outer[0] - r_base).max(r as f64 * 3.0).min(r as f64 * lane);
+            let step = r_span / r as f64;
+            for k in 1..r {
+                out.push((r_base + k as f64 * step, LaneMarkKind::Dashed));
+            }
+        }
+        if l > 1 {
+            let l_span = (section.outer[1] - l_base).max(l as f64 * 3.0).min(l as f64 * lane);
+            let step = l_span / l as f64;
+            for k in 1..l {
+                out.push((-(l_base + k as f64 * step), LaneMarkKind::Dashed));
+            }
+        }
+        return out;
+    }
+
+    // One-way carriageways: dashed dividers between adjacent same-direction lanes only, no opposing solid line.
+    let n = l.max(r);
+    if n > 1 {
+        let center = (section.outer[0] - section.outer[1]) * 0.5;
+        let total = (section.outer[0] + section.outer[1]).max(n as f64 * 3.0).min(n as f64 * lane);
+        let start = center - total * 0.5;
+        let step = total / n as f64;
+        for k in 1..n {
+            out.push((start + k as f64 * step, LaneMarkKind::Dashed));
+        }
+    }
+    out
+}
+
+/// Generates lane divider polylines (excluding tunnels and minor dirt tracks) for high-zoom vector tiles.
+fn lane_mark_lines(scene: &Scene) -> Vec<LaneMarkLine> {
+    let map = scene.map;
+    let definitions = scene.tables.definitions;
+    let mut marks = Vec::new();
+    let mut roads: Vec<(&usize, &(roads::Section, roads::OnChain))> = scene.network.roads.iter().collect();
+    roads.sort_unstable_by_key(|(index, _)| **index);
+    for (&index, (section, _)) in roads {
+        let ItemData::Road { flags, look, start_node, end_node, length, .. } = &map.items[index].data else {
+            continue;
+        };
+        if flags.hidden || flags.secret || scene.tunnels.contains(&index) {
+            continue;
+        }
+        let (Some(a), Some(b), Some(road)) =
+            (map.nodes.get(start_node), map.nodes.get(end_node), definitions.road_looks.get(look))
+        else {
+            continue;
+        };
+        if road.class == RoadClass::Minor {
+            continue;
+        }
+        let offsets = lane_marking_offsets(road, section);
+        if offsets.is_empty() {
+            continue;
+        }
+        let length = f64::from(*length);
+        let steps = ((length / LINE_STEP).ceil() as usize).clamp(2, 200);
+        let stations: Vec<([f64; 3], [f64; 2])> =
+            (0..=steps).map(|i| frame(a, b, length, i as f64 / steps as f64, true)).collect();
+        for (across, kind) in offsets {
+            let line: Vec<[f64; 3]> =
+                stations.iter().map(|(p, n)| [p[0] + n[0] * across, p[1], p[2] + n[1] * across]).collect();
+            let inside = scene.tubes.steps_inside(&line, GAME_LANE);
+            let mut start = 0;
+            for step in 1..=inside.len() {
+                if step == inside.len() || inside[step] != inside[start] {
+                    if !inside[start] {
+                        let points = line[start..=step].iter().map(|p| [p[0] as f32, p[2] as f32]).collect();
+                        marks.push(LaneMarkLine { points, kind, class: road.class });
+                    }
+                    start = step;
+                }
+            }
+        }
+    }
+    marks
+}
+
+/// Clusters multi-ramp motorway/trunk prefab nodes within 260 m into interchange hotspots `[x, z, radius]`.
+fn cluster_interchanges(candidates: &[([f32; 2], bool)]) -> Vec<[f32; 3]> {
+    const LINK_RADIUS: f32 = 260.0;
+    let mut visited = vec![false; candidates.len()];
+    let mut out = Vec::new();
+    for start in 0..candidates.len() {
+        if visited[start] {
+            continue;
+        }
+        visited[start] = true;
+        let mut queue = vec![start];
+        let mut head = 0;
+        let mut multi_ramp = candidates[start].1;
+        while head < queue.len() {
+            let cur = queue[head];
+            head += 1;
+            let [cx, cz] = candidates[cur].0;
+            for next in 0..candidates.len() {
+                if visited[next] {
+                    continue;
+                }
+                let [nx, nz] = candidates[next].0;
+                if (nx - cx).hypot(nz - cz) <= LINK_RADIUS {
+                    visited[next] = true;
+                    multi_ramp |= candidates[next].1;
+                    queue.push(next);
+                }
+            }
+        }
+        if queue.len() < 2 && !multi_ramp {
+            continue;
+        }
+        let n = queue.len() as f32;
+        let (sx, sz) = queue.iter().fold((0.0_f32, 0.0_f32), |(ax, az), &i| {
+            (ax + candidates[i].0[0], az + candidates[i].0[1])
+        });
+        let (cx, cz) = (sx / n, sz / n);
+        let spread = queue
+            .iter()
+            .map(|&i| (candidates[i].0[0] - cx).hypot(candidates[i].0[1] - cz))
+            .fold(0.0_f32, f32::max);
+        let radius = (spread + 220.0).clamp(240.0, 420.0);
+        out.push([cx.round(), cz.round(), radius.round()]);
+    }
+    out.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    out
+}
+
+/// Detects complex multi-ramp motorway/trunk interchange hotspots across the exported area.
+fn interchange_hotspots(scene: &Scene) -> Vec<[f32; 3]> {
+    let map = scene.map;
+    let mut candidates = Vec::new();
+    let mut indexes: Vec<&usize> = scene.keys.keys().collect();
+    indexes.sort_unstable();
+    for &index in indexes {
+        let Some((nodes, origin, model)) = prefab_nodes(&map.items[index]) else { continue };
+        let Some(prefab) = scene.prefabs.get(&model) else { continue };
+        if prefab.nodes.len() < 3 {
+            continue;
+        }
+        let Some(placed) =
+            nodes.first().and_then(|uid| map.nodes.get(uid)).and_then(|at| Placed::new(prefab, origin, at))
+        else {
+            continue;
+        };
+        let count = prefab.nodes.len();
+        let (classes, _) = scene.classes.at_prefab(index, nodes, origin, count, scene.on_node);
+        let road_legs = classes.iter().filter(|c| c.is_some_and(|cl| cl != RoadClass::Rail)).count();
+        let fast_legs = classes
+            .iter()
+            .filter(|c| matches!(c, Some(RoadClass::Motorway | RoadClass::Trunk)))
+            .count();
+        if fast_legs >= 3 || (fast_legs >= 2 && road_legs >= 4) {
+            let mut sx = 0.0_f64;
+            let mut sz = 0.0_f64;
+            for node in &prefab.nodes {
+                let w = placed.world([f64::from(node.position[0]), f64::from(node.height), f64::from(node.position[1])]);
+                sx += w[0];
+                sz += w[2];
+            }
+            let center = [(sx / count as f64) as f32, (sz / count as f64) as f32];
+            candidates.push((center, road_legs >= 4));
+        }
+    }
+    cluster_interchanges(&candidates)
 }
 
 /// How near two ways through a prefab run, their middles, to be one road's, m: about a road's width. Set with the
@@ -1692,7 +1883,9 @@ pub fn write(
     };
     crate::phases::mark("surfaces: road lines");
     progress(share::ROAD_LINES);
-    let road_lines = road_features(road_lines(&scene));
+    let mut road_lines = road_features(road_lines(&scene));
+    road_lines.extend(lane_mark_features(lane_mark_lines(&scene)));
+    let interchanges = interchange_hotspots(&scene);
     // The junctions in the map's order (the keys' map has its own each run): their footprints and edge water in it, the
     // same from one build to the next.
     crate::phases::mark("surfaces: footprints, edge water");
@@ -1931,7 +2124,7 @@ pub fn write(
         summary.bytes += bytes;
     }
     progress(1.0);
-    Ok(Surfaces { summary, road_lines, footprints, ground_from, edge_water, service, decks })
+    Ok(Surfaces { summary, road_lines, footprints, ground_from, edge_water, service, decks, interchanges })
 }
 
 /// Whether a quad of painted ground lies within `reach` of `p`, near enough its height.
@@ -2044,5 +2237,67 @@ mod tests {
         assert_eq!(*budget.state.lock().unwrap(), (30, 3));
         drop(held);
         assert_eq!(budget.state.lock().unwrap().0, 0);
+    }
+
+    #[test]
+    fn lane_markings_handle_all_symmetries_and_one_way_roads() {
+        let base_look = |lanes_left, lanes_right, offset| RoadLook {
+            class: RoadClass::Local,
+            lanes: (lanes_left + lanes_right).max(1),
+            lanes_left,
+            lanes_right,
+            offset,
+            invisible: false,
+            no_vehicles: false,
+        };
+        let sec = |outer: [f64; 2], inner: Option<[f64; 2]>| roads::Section {
+            outer,
+            inner,
+            strips: Vec::new(),
+            ground_from: outer,
+        };
+
+        // 1+1: single opposing solid line at 0.
+        assert_eq!(lane_marking_offsets(&base_look(1, 1, 0.0), &sec([4.5, 4.5], Some([0.0, 0.0]))), vec![(0.0, LaneMarkKind::Solid)]);
+        // 2+2 undivided: solid center + two dashed lane dividers at ±4.5 m.
+        assert_eq!(
+            lane_marking_offsets(&base_look(2, 2, 0.0), &sec([9.0, 9.0], Some([0.0, 0.0]))),
+            vec![(0.0, LaneMarkKind::Solid), (4.5, LaneMarkKind::Dashed), (-4.5, LaneMarkKind::Dashed)]
+        );
+        // 1+3 asymmetric undivided: solid at 0, two dashed on right (+4.5, +9.0).
+        assert_eq!(
+            lane_marking_offsets(&base_look(1, 3, 0.0), &sec([13.5, 4.5], Some([0.0, 0.0]))),
+            vec![(0.0, LaneMarkKind::Solid), (4.5, LaneMarkKind::Dashed), (9.0, LaneMarkKind::Dashed)]
+        );
+        // 3+1 asymmetric undivided: solid at 0, two dashed on left (-4.5, -9.0).
+        assert_eq!(
+            lane_marking_offsets(&base_look(3, 1, 0.0), &sec([4.5, 13.5], Some([0.0, 0.0]))),
+            vec![(0.0, LaneMarkKind::Solid), (-4.5, LaneMarkKind::Dashed), (-9.0, LaneMarkKind::Dashed)]
+        );
+        // 1+0 one-way: no markings at all (no opposite solid line).
+        assert!(lane_marking_offsets(&base_look(0, 1, 0.0), &sec([2.25, 2.25], None)).is_empty());
+        // 2+0 one-way: one dashed line down the middle, no solid divider.
+        assert_eq!(
+            lane_marking_offsets(&base_look(0, 2, 0.0), &sec([4.5, 4.5], None)),
+            vec![(0.0, LaneMarkKind::Dashed)]
+        );
+        // Divided motorway 2+2 with median offset 3 m: dashed in each carriageway, no center solid line.
+        assert_eq!(
+            lane_marking_offsets(&base_look(2, 2, 3.0), &sec([12.0, 12.0], Some([3.0, 3.0]))),
+            vec![(7.5, LaneMarkKind::Dashed), (-7.5, LaneMarkKind::Dashed)]
+        );
+    }
+
+    #[test]
+    fn clusters_nearby_multi_ramp_interchanges() {
+        let spots = cluster_interchanges(&[
+            ([1000.0, 2000.0], false),
+            ([1150.0, 2080.0], false),
+            ([5000.0, 5000.0], true),
+            ([9000.0, 9000.0], false), // isolated single 3-leg fork ignored
+        ]);
+        assert_eq!(spots.len(), 2);
+        assert_eq!(spots[0][0], 1075.0);
+        assert_eq!(spots[1][0], 5000.0);
     }
 }

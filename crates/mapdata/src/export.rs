@@ -629,6 +629,7 @@ pub fn export(
         "labels": labels,
         "places": format!("{folder}/places.json"),
         "countries": format!("{folder}/countries.json"),
+        "interchanges": surfaces.interchanges,
         // The game's picture of its world (world_picture.rs): its file (the sea in it), where it lies and where its
         // land is cut off; `null` without one: the cab draws the sea all round the map then.
         "world": world.as_ref().map(|world| json!({ "file": format!("{folder}/{WORLD_FILE}"), "bounds": world_bounds(world), "cut": world_cut(world) })),

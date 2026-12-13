@@ -541,6 +541,10 @@ function DashboardPage() {
   const setMapSpeedZoom = useCabin((state) => state.setMapSpeedZoom)
   const mapPlayerNames = useCabin((state) => state.mapPlayerNames)
   const setMapPlayerNames = useCabin((state) => state.setMapPlayerNames)
+  const mapSmartZoom = useCabin((state) => state.mapSmartZoom)
+  const setMapSmartZoom = useCabin((state) => state.setMapSmartZoom)
+  const targetFps = useCabin((state) => state.targetFps)
+  const setTargetFps = useCabin((state) => state.setTargetFps)
   const names: Record<DashboardWidget, string> = {
     nowPlaying: text.nowPlaying,
     destination: text.destination,
@@ -562,6 +566,13 @@ function DashboardPage() {
       </Group>
       <Group footer={text.markplay.settings.mapPlayerNamesFooter}>
         <SwitchRow label={text.markplay.settings.mapPlayerNames} on={mapPlayerNames} onToggle={setMapPlayerNames} />
+      </Group>
+      <Group footer={text.markplay.settings.mapSmartZoomFooter}>
+        <SwitchRow label={text.markplay.settings.mapSmartZoom} on={mapSmartZoom} onToggle={setMapSmartZoom} />
+      </Group>
+      <Group header={text.markplay.settings.fpsSection} footer={text.markplay.settings.fpsFooter}>
+        <CheckRow label={text.markplay.settings.fps60} on={targetFps === 60} onPick={() => setTargetFps(60)} />
+        <CheckRow label={text.markplay.settings.fps30} on={targetFps === 30} onPick={() => setTargetFps(30)} />
       </Group>
     </Page>
   )

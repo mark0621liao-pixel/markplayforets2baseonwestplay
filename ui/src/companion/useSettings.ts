@@ -47,6 +47,8 @@ export interface Settings {
     autoExpand: boolean
     speedZoom: boolean
     playerNames: boolean
+    smartZoom: boolean
+    targetFps: number
   }
   /** The language WestPlay speaks in the cab and here: one of the game's (`de_de`), or `null`: the game's. */
   language: string | null

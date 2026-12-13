@@ -62,6 +62,8 @@ export interface MapData {
   /** The game's map scale between cities (its world this much smaller than the distances its GPS gives): the
    * map's own (ETS2's 19, ATS's 20), ETS2's for a map built before WestPlay read it. */
   scale: number
+  /** Complex multi-ramp interchange hotspots `[worldX, worldZ, radiusMetres]` detected during map export. */
+  interchanges: [number, number, number][]
 }
 
 /** How far past the map's edges the camera may go, degrees (about 111 km each, a screen and a half from the widest
@@ -151,6 +153,7 @@ function load(base: string, built: number | null): Promise<MapData | null> {
           places: manifest.places ? `${base}/${manifest.places}` : null,
           countries: manifest.countries ? `${base}/${manifest.countries}` : null,
           scale: manifest.scale ?? ETS2_SCALE,
+          interchanges: Array.isArray(manifest.interchanges) ? manifest.interchanges : [],
         }
       })
       .catch(() => null)

@@ -1,0 +1,334 @@
+//! ETS2 / ATS Convoy multiplayer reader (no teammate install required).
+//!
+//! Resolves the multiplayer manager and `mp_player_info_t` layout using the shared signature rules in
+//! [`westplay_shared::convoy`]. If any rule fails to match uniquely (e.g. an unsupported game patch), or any
+//! pointer/bounds sanity check fails at runtime, Convoy tracking logs the issue once and disables itself
+//! cleanly for the remainder of the session so the game never crashes.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use westplay_shared::convoy::{ConvoyOffsets, resolve_in_text};
+use westplay_shared::{FixedStr, NEARBY_MAX, Nearby, NearbyPlayer};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Memory::{
+    MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY,
+    PAGE_PROTECTION_FLAGS, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
+};
+use windows::core::PCWSTR;
+
+use crate::navigation::Image;
+use crate::{bridge, log};
+
+const TICK_INTERVAL: Duration = Duration::from_millis(50);
+const MAX_PLAYERS_CAP: usize = 512;
+const MAX_WORLD_COORD: f64 = 500_000.0;
+const MIN_USER_ADDR: usize = 0x1_0000;
+const MAX_USER_ADDR: usize = 0x7FFF_FFFF_FFFF;
+const MOVE_HEADING_SQ: f64 = 0.04; // (0.2 m)^2 before updating velocity heading
+const LOCAL_SELF_SQ: f64 = 0.09; // (0.3 m)^2 to ignore local player if listed in array
+const READABLE_PAGE_FLAGS: PAGE_PROTECTION_FLAGS = PAGE_PROTECTION_FLAGS(
+    PAGE_READONLY.0
+        | PAGE_READWRITE.0
+        | PAGE_WRITECOPY.0
+        | PAGE_EXECUTE_READ.0
+        | PAGE_EXECUTE_READWRITE.0
+        | PAGE_EXECUTE_WRITECOPY.0,
+);
+
+struct InitState {
+    base: usize,
+    offsets: Option<ConvoyOffsets>,
+}
+
+struct Runtime {
+    last_tick: Instant,
+    was_publishing: bool,
+    disabled_runtime: bool,
+    tracked: HashMap<usize, TrackedPeer>,
+}
+
+struct TrackedPeer {
+    last_x: f64,
+    last_z: f64,
+    heading: f32,
+}
+
+static INIT: OnceLock<InitState> = OnceLock::new();
+static RUNTIME: OnceLock<Mutex<Runtime>> = OnceLock::new();
+static DISABLED_LOGGED: AtomicBool = AtomicBool::new(false);
+
+fn init() -> &'static InitState {
+    INIT.get_or_init(|| {
+        // SAFETY: `GetModuleHandleW(null)` returns the main executable module mapped for the process lifetime.
+        let base = unsafe { GetModuleHandleW(PCWSTR::null()) }.map(|h| h.0 as usize).unwrap_or(0);
+        if base == 0 {
+            log!("Convoy: failed to resolve main module handle; safely disabled");
+            return InitState { base: 0, offsets: None };
+        }
+        // SAFETY: `base` is the main process PE image mapped for the lifetime of the process.
+        let Some(image) = (unsafe { Image::of(base) }) else {
+            log!("Convoy: PE header inspection failed; safely disabled");
+            return InitState { base, offsets: None };
+        };
+        let (text_va, text_bytes) = image.text_slice();
+        let Some(text_rva) = text_va.checked_sub(base).and_then(|v| u32::try_from(v).ok()) else {
+            log!("Convoy: invalid .text RVA; safely disabled");
+            return InitState { base, offsets: None };
+        };
+        let (rules, offsets) = resolve_in_text(text_rva, text_bytes);
+        if let Some(resolved) = offsets {
+            log!(
+                "Convoy: signature check passed (mgr RVA {:#x}, pos +{:#x}/+{:#x})",
+                resolved.manager_global_rva,
+                resolved.player_pos_x_off,
+                resolved.player_pos_z_off
+            );
+        } else {
+            let bad: Vec<&str> = rules.iter().filter(|r| !r.matched).map(|r| r.name.as_str()).collect();
+            log!("Convoy: signature check degraded (unmatched: {:?}); safely disabled", bad);
+        }
+        InitState { base, offsets }
+    })
+}
+
+fn is_readable(addr: usize, len: usize) -> bool {
+    if len == 0 {
+        return true;
+    }
+    let Some(end) = addr.checked_add(len) else {
+        return false;
+    };
+    if addr < MIN_USER_ADDR || end > MAX_USER_ADDR {
+        return false;
+    }
+    let mut cur = addr;
+    while cur < end {
+        let mut mbi = MEMORY_BASIC_INFORMATION::default();
+        // SAFETY: `VirtualQuery` writes to our stack-allocated `mbi` without dereferencing `cur`.
+        let queried = unsafe { VirtualQuery(Some(cur as *const _), &mut mbi, size_of::<MEMORY_BASIC_INFORMATION>()) };
+        if queried == 0 || mbi.State != MEM_COMMIT {
+            return false;
+        }
+        if (mbi.Protect.0 & READABLE_PAGE_FLAGS.0) == 0 {
+            return false;
+        }
+        let region_end = (mbi.BaseAddress as usize).saturating_add(mbi.RegionSize);
+        if region_end <= cur {
+            return false;
+        }
+        cur = region_end;
+    }
+    true
+}
+
+fn read_usize(addr: usize) -> Option<usize> {
+    if !is_readable(addr, size_of::<usize>()) {
+        return None;
+    }
+    // SAFETY: `is_readable` verified all virtual pages covering `addr..addr+8` are committed & readable.
+    Some(unsafe { (addr as *const usize).read_unaligned() })
+}
+
+fn read_u16(addr: usize) -> Option<u16> {
+    if !is_readable(addr, size_of::<u16>()) {
+        return None;
+    }
+    // SAFETY: `is_readable` verified all virtual pages covering `addr..addr+2` are committed & readable.
+    Some(unsafe { (addr as *const u16).read_unaligned() })
+}
+
+fn read_f32(addr: usize) -> Option<f32> {
+    if !is_readable(addr, size_of::<f32>()) {
+        return None;
+    }
+    // SAFETY: `is_readable` verified all virtual pages covering `addr..addr+4` are committed & readable.
+    Some(unsafe { (addr as *const f32).read_unaligned() })
+}
+
+fn velocity_heading(dx: f64, dz: f64) -> f32 {
+    let yaw = (-dx).atan2(-dz) as f32;
+    (yaw / std::f32::consts::TAU).rem_euclid(1.0)
+}
+
+fn clear_nearby(state: &mut Runtime) {
+    if state.was_publishing {
+        if let Some(b) = bridge::get() {
+            b.plugin.nearby.write(&Nearby::default());
+        }
+        state.was_publishing = false;
+        state.tracked.clear();
+    }
+}
+
+fn log_degrade_once(reason: &str) {
+    if !DISABLED_LOGGED.swap(true, Ordering::AcqRel) {
+        log!("Convoy: runtime bounds check failed ({reason}); safely disabled for this session");
+    }
+}
+
+/// Polls Convoy session peers and writes their positions to `bridge.plugin.nearby` when TruckersMP is
+/// inactive. Called at the end of a telemetry frame on the game's main thread.
+pub fn tick(local_x: f64, local_z: f64) {
+    let init = init();
+    let Some(offsets) = init.offsets else {
+        return;
+    };
+
+    let rt_mutex = RUNTIME.get_or_init(|| {
+        Mutex::new(Runtime {
+            last_tick: Instant::now() - TICK_INTERVAL,
+            was_publishing: false,
+            disabled_runtime: false,
+            tracked: HashMap::new(),
+        })
+    });
+    let mut rt = rt_mutex.lock().unwrap_or_else(|e| e.into_inner());
+    if rt.disabled_runtime {
+        return;
+    }
+    if crate::truckersmp::active() {
+        // TruckersMP owns `nearby` when connected; don't overwrite its entries.
+        rt.was_publishing = false;
+        rt.tracked.clear();
+        return;
+    }
+    let now = Instant::now();
+    if now.duration_since(rt.last_tick) < TICK_INTERVAL {
+        return;
+    }
+    rt.last_tick = now;
+
+    let Some(b) = bridge::get() else {
+        return;
+    };
+    let Some(mgr) = read_usize(init.base + offsets.manager_global_rva as usize) else {
+        rt.disabled_runtime = true;
+        clear_nearby(&mut rt);
+        log_degrade_once("manager pointer address unreadable");
+        return;
+    };
+    if mgr == 0 {
+        clear_nearby(&mut rt);
+        return;
+    }
+
+    let Some(active_count) = read_usize(mgr + offsets.active_count_off as usize) else {
+        rt.disabled_runtime = true;
+        clear_nearby(&mut rt);
+        log_degrade_once("active count unreadable");
+        return;
+    };
+    if active_count == 0 {
+        clear_nearby(&mut rt);
+        return;
+    }
+    if active_count > MAX_PLAYERS_CAP {
+        rt.disabled_runtime = true;
+        clear_nearby(&mut rt);
+        log_degrade_once("implausible active player count");
+        return;
+    }
+
+    let array_base = mgr + offsets.players_array_off as usize;
+    let (Some(array_data), Some(array_cap)) = (read_usize(array_base + 0x08), read_usize(array_base + 0x10)) else {
+        rt.disabled_runtime = true;
+        clear_nearby(&mut rt);
+        log_degrade_once("player array descriptor unreadable");
+        return;
+    };
+    if array_data == 0 || active_count > array_cap || array_cap > MAX_PLAYERS_CAP * 4 {
+        rt.disabled_runtime = true;
+        clear_nearby(&mut rt);
+        log_degrade_once("player array bounds invalid");
+        return;
+    }
+
+    let mut nearby = Nearby {
+        frame: b.plugin.heartbeat.load(Ordering::Relaxed).max(1),
+        server: 0,
+        local: 0,
+        ..Nearby::default()
+    };
+
+    let mut seen = Vec::with_capacity(active_count.min(NEARBY_MAX));
+    let mut slot_label = 1usize;
+
+    for idx in 0..active_count {
+        if nearby.count as usize >= NEARBY_MAX {
+            break;
+        }
+        let Some(player_ptr) = read_usize(array_data + idx * size_of::<usize>()) else {
+            continue;
+        };
+        if player_ptr == 0 {
+            continue;
+        }
+        // Validate spawned unit tag `[player+0x08] -> [unit+0x48] == [player+0x10]` when unit ptr is present.
+        let Some(unit_ptr) = read_usize(player_ptr + offsets.player_unit_off as usize) else {
+            continue;
+        };
+        if unit_ptr == 0 {
+            continue;
+        }
+        let (Some(unit_tag), Some(player_tag)) = (read_u16(unit_ptr + 0x48), read_u16(player_ptr + 0x10)) else {
+            continue;
+        };
+        if unit_tag != player_tag {
+            continue;
+        }
+
+        let (Some(raw_x), Some(raw_z)) = (
+            read_f32(player_ptr + offsets.player_pos_x_off as usize),
+            read_f32(player_ptr + offsets.player_pos_z_off as usize),
+        ) else {
+            continue;
+        };
+        let (px, pz) = (raw_x as f64, raw_z as f64);
+        if !px.is_finite()
+            || !pz.is_finite()
+            || px.abs() > MAX_WORLD_COORD
+            || pz.abs() > MAX_WORLD_COORD
+            || (px == 0.0 && pz == 0.0)
+        {
+            continue;
+        }
+
+        let dself_x = px - local_x;
+        let dself_z = pz - local_z;
+        if dself_x * dself_x + dself_z * dself_z < LOCAL_SELF_SQ {
+            continue;
+        }
+
+        let peer = rt.tracked.entry(player_ptr).or_insert(TrackedPeer { last_x: px, last_z: pz, heading: 0.0 });
+        let dx = px - peer.last_x;
+        let dz = pz - peer.last_z;
+        if dx * dx + dz * dz >= MOVE_HEADING_SQ {
+            peer.heading = velocity_heading(dx, dz);
+            peer.last_x = px;
+            peer.last_z = pz;
+        }
+        seen.push(player_ptr);
+
+        let id = ((player_ptr >> 3) & 0x7FFF_FFFF) as i32;
+        nearby.players[nearby.count as usize] = NearbyPlayer {
+            id: id.max(1),
+            heading: peer.heading,
+            x: px,
+            z: pz,
+            name: FixedStr::new(&format!("Convoy #{slot_label}")),
+        };
+        nearby.count += 1;
+        slot_label += 1;
+    }
+
+    rt.tracked.retain(|ptr, _| seen.contains(ptr));
+    if nearby.count > 0 {
+        b.plugin.nearby.write(&nearby);
+        rt.was_publishing = true;
+    } else {
+        clear_nearby(&mut rt);
+    }
+}

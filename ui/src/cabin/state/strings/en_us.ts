@@ -505,7 +505,14 @@ export const strings: Strings = {
         'Zooms out automatically as your speed increases. Turn off to keep your chosen zoom level fixed.',
       mapPlayerNames: 'Show Multiplayer Player Names',
       mapPlayerNamesFooter:
-        'Shows nearby TruckersMP player names next to other trucks on the map when zoomed in.',
+        'Shows nearby TruckersMP and Convoy player names next to other trucks on the map when zoomed in.',
+      mapSmartZoom: 'Smart Lane & Interchange Zoom',
+      mapSmartZoomFooter:
+        'Automatically zooms in to show lanes clearly when peers approach in your direction or nearing complex highway interchanges.',
+      fpsSection: 'Performance (Frame Rate Cap)',
+      fps60: '60 FPS (Smooth)',
+      fps30: '30 FPS (Power Saver)',
+      fpsFooter: 'Caps both frame capture and map rendering to 30 or 60 FPS with immediate effect.',
     },
     job: {
       title: 'Job Info',

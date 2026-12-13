@@ -23,6 +23,12 @@ export interface MarkPlayStrings {
     mapSpeedZoomFooter: string
     mapPlayerNames: string
     mapPlayerNamesFooter: string
+    mapSmartZoom: string
+    mapSmartZoomFooter: string
+    fpsSection: string
+    fps60: string
+    fps30: string
+    fpsFooter: string
   }
   /** Job Information App. */
   job: {

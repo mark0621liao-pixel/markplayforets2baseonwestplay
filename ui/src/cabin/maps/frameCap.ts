@@ -4,8 +4,15 @@
  * the host's 60 FPS capture ceiling (`crates/host/src/capture.rs` `MAX_FPS`).
  */
 
-/** Maximum map render pace (frames per second). */
+/** Maximum map render pace (frames per second) by default. */
 export const MAX_PACE = 60
+
+export type FrameCap = 30 | 60
+
+/** Clamps any requested pace to a supported frame cap (`30` or `60` FPS). */
+export function normalizePace(pace?: number): FrameCap {
+  return pace !== undefined && pace > 0 && pace <= 30 ? 30 : 60
+}
 
 /** Backwards-compatible alias kept for existing callers/tests. */
 export const LEAST_PACE = MAX_PACE
@@ -14,11 +21,11 @@ export const LEAST_PACE = MAX_PACE
  * was late for doesn't move it, nor frames whose timing wavers either way). */
 const MEASURED = 32
 
-/** The display frames from one the map is drawn on to the next, at a display frame of `frameMs`:
- * every frame at <= 60 Hz, every 2nd at 120 Hz (60 FPS), every 3rd at 144/165/180 Hz (48/55/60 FPS),
- * every 4th at 240 Hz (60 FPS), never exceeding 60 FPS. */
-export function framesApart(frameMs: number): number {
-  return Math.max(1, Math.ceil((1000 / frameMs - 0.5) / MAX_PACE))
+/** The display frames from one the map is drawn on to the next, at a display frame of `frameMs` and target `maxPace`:
+ * every frame at <= 60 Hz when 60 FPS, every 2nd at 60 Hz when 30 FPS, etc. */
+export function framesApart(frameMs: number, maxPace = MAX_PACE): number {
+  const pace = normalizePace(maxPace)
+  return Math.max(1, Math.ceil((1000 / frameMs - 0.5) / pace))
 }
 
 /** The display's frame length, ms, from the times between the last display frames (`gaps`, newest last); a 60th
@@ -30,11 +37,10 @@ export function displayFrameMs(gaps: readonly number[]): number {
   return middle.reduce((sum, gap) => sum + gap, 0) / middle.length
 }
 
-/** Whether the display frame at `now` is one the map is drawn on, the map last drawn at `last` (ms): when
- * [`framesApart`] frames have gone by since (half a frame early is in time: a frame's timing wavers). After a pause,
- * at once. */
-export function mapFrameDue(now: number, last: number, frameMs: number): boolean {
-  return now - last >= (framesApart(frameMs) - 0.5) * frameMs
+/** Whether the display frame at `now` is one the map is drawn on, the map last drawn at `last` (ms) with `maxPace`:
+ * when [`framesApart`] frames have gone by since (half a frame early is in time: a frame's timing wavers). */
+export function mapFrameDue(now: number, last: number, frameMs: number, maxPace = MAX_PACE): boolean {
+  return now - last >= (framesApart(frameMs, maxPace) - 0.5) * frameMs
 }
 
 /** The display's frames as they come: their lengths, kept for [`displayFrameMs`]. */

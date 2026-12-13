@@ -47,6 +47,71 @@ pub fn road_zoom(class: RoadClass) -> u8 {
     }
 }
 
+/// First zoom at which vector tiles include lane marking dividers (`lane_mark` layer, overzoomed up close).
+pub const LANE_MARK_TILE_ZOOM: u8 = 14;
+
+/// Type of road lane divider marking.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LaneMarkKind {
+    /// Divider between adjacent same-direction lanes.
+    Dashed,
+    /// Center divider between opposing directions on undivided roads.
+    Solid,
+}
+
+impl LaneMarkKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Dashed => "dashed",
+            Self::Solid => "solid",
+        }
+    }
+}
+
+/// One raw lane marking polyline segment before adjacent segments are joined.
+pub struct LaneMarkLine {
+    pub points: Vec<Point>,
+    pub kind: LaneMarkKind,
+    pub class: RoadClass,
+}
+
+/// Joins adjacent lane markings and encodes them as `lane_mark` vector-tile features.
+pub fn lane_mark_features(marks: Vec<LaneMarkLine>) -> Vec<Feature> {
+    let mut index: HashMap<(LaneMarkKind, RoadClass), usize> = HashMap::new();
+    let mut groups: Vec<((LaneMarkKind, RoadClass), Vec<Vec<Point>>)> = Vec::new();
+    for mark in marks {
+        if mark.points.len() < 2 {
+            continue;
+        }
+        let key = (mark.kind, mark.class);
+        let slot = *index.entry(key).or_insert_with(|| {
+            groups.push((key, Vec::new()));
+            groups.len() - 1
+        });
+        groups[slot].1.push(mark.points);
+    }
+
+    let mut features = Vec::new();
+    for ((kind, class), lines) in groups {
+        for joined in geometry::join_lines(&lines, DETAILED_ROADS_SNAP) {
+            if joined.points.len() < 2 {
+                continue;
+            }
+            features.push(Feature {
+                layer: "lane_mark",
+                minzoom: LANE_MARK_TILE_ZOOM,
+                maxzoom: u8::MAX,
+                props: vec![
+                    ("kind", Value::Str(kind.as_str().into())),
+                    ("class", Value::Str(class.name().into())),
+                ],
+                geometry: Geometry::Lines(vec![joined.points.iter().map(|&p| to_mercator(p)).collect()]),
+            });
+        }
+    }
+    features
+}
+
 /// A road's line, or a line through a junction, before they're joined into longer lines.
 pub struct RoadLine {
     pub points: Vec<Point>,
@@ -285,5 +350,28 @@ mod tests {
     fn a_road_over_a_tunnel_or_across_it_is_not_in_it() {
         assert!(!tube().steps_inside(&road(1.0, 30.0, false), 8.0).contains(&true));
         assert!(!tube().steps_inside(&road(0.0, 0.0, true), 8.0).contains(&true));
+    }
+
+    #[test]
+    fn joins_adjacent_lane_marks_into_single_features_by_kind_and_class() {
+        let features = lane_mark_features(vec![
+            LaneMarkLine {
+                points: vec![[0.0, 0.0], [10.0, 0.0]],
+                kind: LaneMarkKind::Dashed,
+                class: RoadClass::Motorway,
+            },
+            LaneMarkLine {
+                points: vec![[10.0, 0.0], [20.0, 0.0]],
+                kind: LaneMarkKind::Dashed,
+                class: RoadClass::Motorway,
+            },
+            LaneMarkLine {
+                points: vec![[0.0, 4.5], [20.0, 4.5]],
+                kind: LaneMarkKind::Solid,
+                class: RoadClass::Local,
+            },
+        ]);
+        assert_eq!(features.len(), 2);
+        assert!(features.iter().all(|f| f.layer == "lane_mark" && f.minzoom == LANE_MARK_TILE_ZOOM));
     }
 }

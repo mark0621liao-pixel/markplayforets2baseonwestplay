@@ -3,6 +3,31 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.0-beta.1 (2026-12-13)
+### [zh-TW] 繁體中文
+- **Beta 搶先版（Convoy 聯運顯示）**：ETS2 / ATS 原生 Convoy 聯運免隊友安裝即可在地圖即時顯示隊友位置，並於伴生視窗自動進行版本特徵碼相容健檢與安全降級保護。
+- **鏤空水滴聯運圖示**：成員圖示改為隨行進方向旋轉的鏤空水滴造型，支援淺色／深色自動對比並相容原版與 ProMods 等第三方地圖。
+- **真實車道線與智慧自動放大**：高倍率下清晰呈現同向虛線與對向實線（請於伴生視窗「地圖 → 重新製作地圖」以啟用真實車道線與交流道熱區）；支援同向成員逼近與複雜交流道智慧自動放大。
+- **效能 30 / 60 FPS 上限切換**：設定頁新增 30 / 60 FPS 幀率上限切換（預設 60 FPS），畫面擷取與地圖渲染即時連動生效。
+
+### [zh-CN] 简体中文
+- **Beta 抢先版（Convoy 联运显示）**：ETS2 / ATS 原生 Convoy 联运无需队友安装即可在地图实时显示队友位置，并在伴生窗口自动执行版本特征码兼容体检与安全降级保护。
+- **镂空水滴联运图标**：成员图标升级为指向行进方向的镂空水滴造型，支持浅色／深色自适应对比并兼容原版及 ProMods 等第三方地图。
+- **真实车道线与智慧自动放大**：高缩放下呈现同向虚线与对向实线（请在伴生窗口「地图 → 重新制作地图」以启用真实车道线与立交热区）；支持同向成员逼近与复杂立交智慧自动放大。
+- **性能 30 / 60 FPS 上限切换**：设置页新增 30 / 60 FPS 帧率上限切换（默认 60 FPS），画面采集与地图渲染实时同步生效。
+
+### [ja] 日本語
+- **Beta 先行版（Convoy マルチプレイ表示）**：ETS2 / ATS 標準 Convoy で仲間の導入不要のまま現在位置をマップ表示し、コンパニオン画面で実行ファイルの互換性チェックと安全フォールバックを行います。
+- **中抜きティアドロップアイコン**：進行方向を指すシンプルな中抜きドロップ型マーカーを採用し、ライト／ダーク表示と各種マップ MOD に自動対応。
+- **リアル車線ライン＆スマート自動ズーム**：高倍率で同一方向破線・対向実線を表示（有効化にはマップの再作成が必要です）。並走接近や大型ジャンクション付近での自動ズームに対応。
+- **30 / 60 FPS フレーム上限設定**：設定から 30 / 60 FPS の即時切り替えに対応（既定 60 FPS）。
+
+### [en] English
+- **Beta Preview (Convoy Peer Display)**: Shows ETS2 / ATS Convoy teammates on the map without requiring them to install anything, with automatic executable signature healthcheck and safe degradation in the companion window.
+- **Hollow Teardrop Peer Markers**: Single hollow teardrop icons rotated to each driver's heading, with light/dark adaptive contrast across base and mod maps (e.g., ProMods).
+- **True Lane Markings & Smart Auto-Zoom**: Renders dashed same-direction and solid opposing lane dividers up close (rebuild maps in the companion window to enable lane lines and interchange hotspots), plus smooth close-up zoom for approaching same-direction peers and complex interchanges.
+- **30 / 60 FPS Cap Setting**: Live-switchable 30 / 60 FPS capture and map render cap in Settings (60 FPS default).
+
 ## 2.4.10 (2026-12-12)
 ### [zh-TW] 繁體中文
 - **Twitch 全球語系支援**：支援 30 種直播語言，自動依介面語系優先顯示在地頻道。

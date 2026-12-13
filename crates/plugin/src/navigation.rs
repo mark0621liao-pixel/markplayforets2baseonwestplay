@@ -396,6 +396,11 @@ impl Image {
         self.bytes(at.checked_sub(self.base)?, len)
     }
 
+    /// Virtual address and byte slice of `.text`.
+    pub(crate) fn text_slice(&self) -> (usize, &[u8]) {
+        (self.text.0, self.code())
+    }
+
     /// `len` bytes of the image at `rva`, if they lie within it.
     fn bytes(&self, rva: usize, len: usize) -> Option<&[u8]> {
         // SAFETY: within the mapped image (checked against its size), mapped for the process's life.

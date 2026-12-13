@@ -63,4 +63,16 @@ describe('the map drawn evenly, strictly capped at 60 FPS', () => {
   it('draws at once after a pause', () => {
     expect(mapFrameDue(5000, 100, 1000 / 144)).toBe(true)
   })
+
+  it('locks down to 30 FPS across 60/120/144/240 Hz when maxPace is 30', () => {
+    expect(framesApart(1000 / 60, 30)).toBe(2)
+    expect(framesApart(1000 / 120, 30)).toBe(4)
+    expect(framesApart(1000 / 144, 30)).toBe(5)
+    expect(framesApart(1000 / 240, 30)).toBe(8)
+    for (const hz of [60, 120, 144, 240]) {
+      expect(hz / framesApart(1000 / hz, 30)).toBeLessThanOrEqual(30)
+    }
+    expect(mapFrameDue(1000 / 60, 0, 1000 / 60, 30)).toBe(false)
+    expect(mapFrameDue((2 * 1000) / 60, 0, 1000 / 60, 30)).toBe(true)
+  })
 })

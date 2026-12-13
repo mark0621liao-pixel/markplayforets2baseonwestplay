@@ -3,7 +3,7 @@ import { Button, Checking, Group, Note, Panel, Row, Status, Tick } from '../room
 import { banner, explain, gameSummary, useGameRunning, useWords } from '../room/room'
 import { ownName } from '../languages'
 import { GLOW, useScreen, useScreenAt } from '../room/screen'
-import { checkGame, GAME_KINDS, GAME_NAMES, type GameInfo, type InstallReport, installIntoGame } from '../setup'
+import { checkGame, GAME_KINDS, GAME_NAMES, GAME_SHORT_NAMES, type GameInfo, type InstallReport, installIntoGame } from '../setup'
 import { checkUpdateLabel, lookForUpdate } from '../update'
 import { allChecked, type PageProps, useGameCheck } from './page'
 
@@ -209,6 +209,47 @@ export function Setup(props: PageProps) {
   )
 }
 
+function convoyWords(locale: string) {
+  if (locale.startsWith('zh-TW') || locale.startsWith('zh-Hant')) {
+    return {
+      title: 'Convoy 聯運偵測',
+      ok: '相容（綠燈）',
+      warn: '可能失效（需降級）',
+      copy: '複製精簡診斷資訊',
+      copied: '已複製',
+      warnText: '遊戲版本特徵碼未完全吻合，進入遊戲後將自動安全停用聯運成員偵測以避免閃退。未命中規則：{rules}',
+    }
+  }
+  if (locale.startsWith('zh')) {
+    return {
+      title: 'Convoy 联运检测',
+      ok: '兼容（绿灯）',
+      warn: '可能失效（已降级）',
+      copy: '复制精简诊断信息',
+      copied: '已复制',
+      warnText: '游戏版本特征码未完全吻合，进入游戏后将自动安全停用联运成员检测以避免崩溃。未命中规则：{rules}',
+    }
+  }
+  if (locale.startsWith('ja')) {
+    return {
+      title: 'Convoy マルチプレイ互換性',
+      ok: '互換（正常）',
+      warn: '未検証（安全停止）',
+      copy: '診断情報をコピー',
+      copied: 'コピー済み',
+      warnText: 'ゲームのシグネチャが一致しないため、起動時は安全のため Convoy 読み取りを無効化します。不一致: {rules}',
+    }
+  }
+  return {
+    title: 'Convoy Multiplayer Check',
+    ok: 'Compatible',
+    warn: 'Degraded (Safe off)',
+    copy: 'Copy Convoy Diagnostics',
+    copied: 'Copied',
+    warnText: 'Game executable signatures did not uniquely match; Convoy reader will safely disable in-game. Unmatched: {rules}',
+  }
+}
+
 /** One game set up: its folder and version, WestPlay's plugin in it, and what its check found wrong. Titled with
  * its name when there are two. */
 function GameSetUp({
@@ -221,8 +262,33 @@ function GameSetUp({
 }: PageProps & { game: GameInfo; titled: boolean; place: number; error: string | null }) {
   const words = useWords()
   const w = cw.setup
+  const mc = convoyWords(words.locale)
   const check = checks[game.dir]
   const pluginState = check?.plugin
+  const convoy = check?.convoy ?? null
+  const [copiedDiag, setCopiedDiag] = useState(false)
+
+  const copyConvoyDiag = () => {
+    if (!convoy) return
+    const diag = [
+      `game=${GAME_SHORT_NAMES[game.kind]}`,
+      `version=${game.version ?? 'unknown'}`,
+      `pe=${convoy.fingerprint}`,
+      `compatible=${convoy.compatible}`,
+      convoy.unmatched.length ? `unmatched=${convoy.unmatched.join(',')}` : 'unmatched=none',
+      convoy.error ? `error=${convoy.error}` : null,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+    navigator.clipboard.writeText(diag).then(
+      () => {
+        setCopiedDiag(true)
+        window.setTimeout(() => setCopiedDiag(false), 2500)
+      },
+      () => {},
+    )
+  }
+
   return (
     <>
       <Group title={titled ? GAME_NAMES[game.kind] : w.game} place={place}>
@@ -246,7 +312,28 @@ function GameSetUp({
             )
           }
         />
+        {convoy && (
+          <Row
+            title={mc.title}
+            detail={`PE ${convoy.fingerprint}`}
+            value={convoy.compatible ? mc.ok : mc.warn}
+            accessory={<Status tone={convoy.compatible ? 'good' : 'busy'} />}
+          />
+        )}
+        {convoy && (
+          <Row
+            title={mc.copy}
+            value={copiedDiag ? mc.copied : undefined}
+            link
+            onClick={copyConvoyDiag}
+          />
+        )}
       </Group>
+      {convoy && !convoy.compatible && (
+        <Note tone="calm">
+          {mc.warnText.replace('{rules}', convoy.unmatched.length ? convoy.unmatched.join(', ') : convoy.error ?? 'mismatch')}
+        </Note>
+      )}
       {check?.modProblem && (
         <Note tone="bad">
           <b>{words.check.cantInstall}</b> {check.modProblem}

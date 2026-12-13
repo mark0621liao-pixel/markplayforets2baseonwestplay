@@ -18,11 +18,22 @@ pub struct Record {
     pub games: Vec<SetUp>,
     /// The onboarding was gone through to its end: the companion opens on its own pages from then on.
     pub finished: bool,
+    /// Cached Convoy executable healthcheck reports keyed by game folder and PE fingerprint.
+    #[serde(default)]
+    pub convoy_checks: Vec<ConvoyHealthCache>,
     /// The record as WestPlay kept it before ATS (one game): read into `games`, never written.
     #[serde(skip_serializing)]
     game: Option<PathBuf>,
     #[serde(skip_serializing)]
     version: Option<String>,
+}
+
+/// Cached Convoy static PE compatibility report for one game install.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConvoyHealthCache {
+    pub dir: PathBuf,
+    pub report: westplay_shared::convoy::HealthReport,
 }
 
 /// A game WestPlay is set up in.
@@ -87,6 +98,17 @@ impl Record {
     /// The games' folders, for the maps (`maps::SetUpGame`).
     pub fn dirs(&self) -> Vec<PathBuf> {
         self.games.iter().map(|set_up| set_up.dir.clone()).collect()
+    }
+
+    /// Cached Convoy PE healthcheck report for `dir`, if one was recorded.
+    pub fn convoy_health(&self, dir: &Path) -> Option<&westplay_shared::convoy::HealthReport> {
+        self.convoy_checks.iter().find(|entry| entry.dir == dir).map(|entry| &entry.report)
+    }
+
+    /// Saves or replaces the cached Convoy PE healthcheck report for `dir`.
+    pub fn set_convoy_health(&mut self, dir: &Path, report: westplay_shared::convoy::HealthReport) {
+        self.convoy_checks.retain(|entry| entry.dir != dir);
+        self.convoy_checks.push(ConvoyHealthCache { dir: dir.to_path_buf(), report });
     }
 }
 

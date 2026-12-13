@@ -64,6 +64,16 @@ export interface GameCheck {
   plugin: 'missing' | 'current' | 'different'
   /** Other CarPlay apps installed in the game, which take the trucks' screens: to be removed. */
   otherApps: 'ymnOne'[]
+  /** Static Convoy PE healthcheck (`null`/`undefined` if executable unreadable). */
+  convoy?: ConvoyCheck | null
+}
+
+export interface ConvoyCheck {
+  compatible: boolean
+  fingerprint: string
+  unmatched: string[]
+  cached: boolean
+  error: string | null
 }
 
 export interface TruckCheck {

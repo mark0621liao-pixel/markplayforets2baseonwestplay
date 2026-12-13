@@ -31,7 +31,11 @@ function mapDriveWords(locale: string) {
       speedZoom: '依車速自動縮放地圖',
       speedZoomDetail: '高速行駛時自動拉遠視角；關閉後維持手動設定的固定縮放倍率。',
       playerNames: '顯示聯運成員名稱',
-      playerNamesDetail: '在 TruckersMP 連線時於地圖上的其他卡車旁顯示玩家名稱。',
+      playerNamesDetail: '在 TruckersMP 或 Convoy 聯運時於地圖上的其他卡車旁顯示玩家名稱。',
+      smartZoom: '智慧車道與交流道放大',
+      smartZoomDetail: '同向成員快速逼近或靠近大型複雜交流道時，自動切換至車道特寫視野。',
+      targetFps: '幀率上限（效能模式）',
+      targetFpsDetail: '即時切換 60 FPS（流暢）或 30 FPS（省電降負載），點擊即可切換。',
     }
   }
   if (locale.startsWith('zh')) {
@@ -41,7 +45,11 @@ function mapDriveWords(locale: string) {
       speedZoom: '依车速自动缩放地图',
       speedZoomDetail: '高速行驶时自动拉远视角；关闭后保持手动设置的固定缩放倍率。',
       playerNames: '显示联运成员名称',
-      playerNamesDetail: '在 TruckersMP 联机时于地图上的其他卡车旁显示玩家名称。',
+      playerNamesDetail: '在 TruckersMP 或 Convoy 联机时于地图上的其他卡车旁显示玩家名称。',
+      smartZoom: '智慧车道与立交放大',
+      smartZoomDetail: '同向成员快速逼近或接近复杂高速立交时，自动切换至车道特写视野。',
+      targetFps: '帧率上限（性能模式）',
+      targetFpsDetail: '实时切换 60 FPS（流畅）或 30 FPS（省电降负载），点击即可切换。',
     }
   }
   return {
@@ -49,8 +57,12 @@ function mapDriveWords(locale: string) {
     autoExpandDetail: 'Hide the widget column and expand the Dashboard map after 30 s above 30 km/h.',
     speedZoom: 'Speed-based auto-zoom',
     speedZoomDetail: 'Automatically zoom out at highway speeds; turn off to keep a fixed manual zoom.',
-    playerNames: 'Show TruckersMP player names',
-    playerNamesDetail: 'Display nearby multiplayer driver names next to trucks on the map.',
+    playerNames: 'Show multiplayer player names',
+    playerNamesDetail: 'Display nearby TruckersMP and Convoy driver names next to trucks on the map.',
+    smartZoom: 'Smart peer & interchange zoom',
+    smartZoomDetail: 'Zoom into lane detail when same-direction peers approach or nearing complex interchanges.',
+    targetFps: 'Frame Rate Cap',
+    targetFpsDetail: 'Click to toggle capture and map pace live between 60 FPS and 30 FPS.',
   }
 }
 
@@ -262,6 +274,29 @@ export function MapPage(props: PageProps) {
                 label={mw.playerNames}
                 change={(playerNames) => update({ ...settings, map: { ...settings.map, playerNames } })}
               />
+            }
+          />
+          <Row
+            title={mw.smartZoom}
+            detail={mw.smartZoomDetail}
+            accessory={
+              <Switch
+                on={settings.map.smartZoom}
+                label={mw.smartZoom}
+                change={(smartZoom) => update({ ...settings, map: { ...settings.map, smartZoom } })}
+              />
+            }
+          />
+          <Row
+            title={mw.targetFps}
+            detail={mw.targetFpsDetail}
+            value={settings.map.targetFps <= 30 ? '30 FPS' : '60 FPS'}
+            link
+            onClick={() =>
+              update({
+                ...settings,
+                map: { ...settings.map, targetFps: settings.map.targetFps <= 30 ? 60 : 30 },
+              })
             }
           />
         </Group>

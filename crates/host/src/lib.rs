@@ -675,6 +675,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         status.adapter = Some(built.gpu.adapter_name.clone());
                         status.error = None;
                         built.capture.set_light(screen_light);
+                        built.capture.set_fps(config.settings.get().map.target_fps);
                         pipeline = Some(built);
                     }
                     Err(e) => status.error = Some(format!("capture pipeline failed: {e}")),
@@ -770,7 +771,11 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             for (slot, value) in host.keybinds.iter().zip(config.settings.get().keybinds.bridge_values()) {
                 slot.store(value, Ordering::Release);
             }
-            let _ = webview.post_json(&settings_message(&config.settings.get()));
+            let current_settings = config.settings.get();
+            if let Some(p) = pipeline.as_ref() {
+                p.capture.set_fps(current_settings.map.target_fps);
+            }
+            let _ = webview.post_json(&settings_message(&current_settings));
         }
         // Over Safari's tab shown, the mouse is its page's.
         let web = safari.as_ref().and_then(|browser| {
@@ -949,7 +954,11 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         let message = safari::Report::Playing(safari_playing).message();
                         let _ = webview.post_json(&message);
                     }
-                    let _ = webview.post_json(&settings_message(&config.settings.get()));
+                    let current_settings = config.settings.get();
+            if let Some(p) = pipeline.as_ref() {
+                p.capture.set_fps(current_settings.map.target_fps);
+            }
+            let _ = webview.post_json(&settings_message(&current_settings));
                     if let Some(message) = &customize_message {
                         let _ = webview.post_json(message);
                     }
@@ -1010,15 +1019,21 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         (config.on_settings)(&settings);
                     }
                 }
-                Some(PageMessage::MapOptions { auto_expand, speed_zoom, player_names }) => {
+                Some(PageMessage::MapOptions { auto_expand, speed_zoom, player_names, smart_zoom, target_fps }) => {
                     let mut settings = config.settings.get();
+                    let normalized_fps = target_fps.map(capture::normalize_fps);
                     let next = settings::MapSettings {
                         auto_expand: auto_expand.unwrap_or(settings.map.auto_expand),
                         speed_zoom: speed_zoom.unwrap_or(settings.map.speed_zoom),
                         player_names: player_names.unwrap_or(settings.map.player_names),
+                        smart_zoom: smart_zoom.unwrap_or(settings.map.smart_zoom),
+                        target_fps: normalized_fps.unwrap_or(settings.map.target_fps),
                         ..settings.map
                     };
                     if settings.map != next {
+                        if let Some(p) = pipeline.as_ref() {
+                            p.capture.set_fps(next.target_fps);
+                        }
                         settings.map = next;
                         config.settings.set(settings.clone());
                         (config.on_settings)(&settings);
@@ -1935,11 +1950,11 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             }
         }
 
-        // TruckersMP's players around the player, as the plugin last wrote them: to the page as they change (each
-        // game frame's), at most 30 times a second; none when the game isn't under TruckersMP.
+        // Multiplayer players around the player (TruckersMP or SCS Convoy), as the plugin last wrote them:
+        // to the page as they change, at most 30 times a second while the game is running.
         if last_nearby_post.elapsed() >= NEARBY_POST_EVERY {
             last_nearby_post = Instant::now();
-            let nearby = if truckersmp { bridge.bridge().plugin.nearby.read() } else { None };
+            let nearby = if game_running { bridge.bridge().plugin.nearby.read() } else { None };
             let frame = nearby.as_ref().map(|nearby| nearby.frame).filter(|&frame| frame != 0);
             if frame != nearby_sent {
                 nearby_sent = frame;
@@ -2592,6 +2607,8 @@ fn settings_message(settings: &settings::Settings) -> String {
         "autoExpand": settings.map.auto_expand,
         "speedZoom": settings.map.speed_zoom,
         "playerNames": settings.map.player_names,
+        "smartZoom": settings.map.smart_zoom,
+        "targetFps": settings.map.target_fps,
         "language": settings.language.as_ref().map(|code| code.as_str()),
     })
     .to_string()
@@ -2672,6 +2689,10 @@ enum PageMessage {
         speed_zoom: Option<bool>,
         #[serde(default)]
         player_names: Option<bool>,
+        #[serde(default)]
+        smart_zoom: Option<bool>,
+        #[serde(default)]
+        target_fps: Option<u32>,
     },
     /// The truck's information bar beside WestPlay, kept or not, chosen in the cab's Settings (Appearance).
     TruckStrip { strip: settings::TruckStrip },
@@ -3240,6 +3261,8 @@ mod tests {
                 "autoExpand": true,
                 "speedZoom": true,
                 "playerNames": true,
+                "smartZoom": true,
+                "targetFps": 60,
                 "language": null,
             })
         );

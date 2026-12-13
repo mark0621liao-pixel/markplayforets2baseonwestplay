@@ -55,14 +55,45 @@ export function onUpdateProgress(handler: (progress: Progress) => void): () => v
   return on<Progress>('update-progress', handler)
 }
 
-/** Compares two dotted numeric versions (`"2.4.7"` > `"2.4.3"` → positive). */
+function splitVersion(raw: string): { core: number[]; pre: string[] | null } {
+  const clean = raw.trim().replace(/^v/i, '').split('+')[0]
+  const dash = clean.indexOf('-')
+  const coreStr = dash === -1 ? clean : clean.slice(0, dash)
+  const preStr = dash === -1 ? null : clean.slice(dash + 1)
+  return {
+    core: coreStr.split('.').map((n) => Number.parseInt(n, 10) || 0),
+    pre: preStr && preStr.length > 0 ? preStr.split('.') : null,
+  }
+}
+
+/** Compares two SemVer strings including `-beta.N` prereleases (`"2.5.0"` > `"2.5.0-beta.2"` > `"2.5.0-beta.1"` > `"2.4.10"`). */
 export function compareVersions(a: string, b: string): number {
-  const pa = a.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0)
-  const pb = b.replace(/^v/i, '').split('.').map((n) => Number.parseInt(n, 10) || 0)
-  const len = Math.max(pa.length, pb.length)
-  for (let i = 0; i < len; i++) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0)
+  const va = splitVersion(a)
+  const vb = splitVersion(b)
+  const coreLen = Math.max(va.core.length, vb.core.length)
+  for (let i = 0; i < coreLen; i++) {
+    const diff = (va.core[i] ?? 0) - (vb.core[i] ?? 0)
     if (diff !== 0) return diff
+  }
+  if (!va.pre && !vb.pre) return 0
+  if (!va.pre) return 1
+  if (!vb.pre) return -1
+  const preLen = Math.max(va.pre.length, vb.pre.length)
+  for (let i = 0; i < preLen; i++) {
+    const sa = va.pre[i]
+    const sb = vb.pre[i]
+    if (sa === undefined) return -1
+    if (sb === undefined) return 1
+    const na = /^\d+$/.test(sa)
+    const nb = /^\d+$/.test(sb)
+    if (na && nb) {
+      const diff = Number(sa) - Number(sb)
+      if (diff !== 0) return diff
+    } else if (na !== nb) {
+      return na ? -1 : 1
+    } else if (sa !== sb) {
+      return sa < sb ? -1 : 1
+    }
   }
   return 0
 }
@@ -137,7 +168,7 @@ export function noteSections(notes: string, locale?: string, currentVersion?: st
   const versioned: { version: string; lines: string[] }[] = []
   let current: { version: string; lines: string[] } | null = null
   for (const raw of notes.split(/\r?\n/)) {
-    const match = raw.trim().match(/^##\s+v?(\d+\.\d+(?:\.\d+)*)\b/)
+    const match = raw.trim().match(/^##\s+v?(\d+\.\d+(?:\.\d+)*(?:-[0-9A-Za-z.-]+)?)/)
     if (match) {
       current = { version: match[1], lines: [] }
       versioned.push(current)

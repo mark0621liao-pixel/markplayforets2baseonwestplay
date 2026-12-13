@@ -182,6 +182,12 @@ unsafe fn read_username(
 unsafe impl Send for Session {}
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
+static ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether a TruckersMP SDK session is currently open.
+pub fn active() -> bool {
+    ACTIVE.load(Ordering::Acquire)
+}
 
 fn session() -> std::sync::MutexGuard<'static, Option<Session>> {
     SESSION.lock().unwrap_or_else(|e| e.into_inner())
@@ -275,6 +281,7 @@ unsafe fn init(host: *const Host, desc: *mut PluginDesc) -> bool {
         (core.log_message)(host.ctx, LOG_INFO, SdkString { ptr: text.as_ptr().cast(), size: text.len() as u32 });
         log!("TruckersMP: SDK session open, {} players streamed in", streamed.len());
         *session() = Some(Session { ctx: host.ctx, free: host.free, core, players, handle, vehicle, network, streamed });
+        ACTIVE.store(true, Ordering::Release);
         true
     }
 }
@@ -286,6 +293,7 @@ unsafe fn init(host: *const Host, desc: *mut PluginDesc) -> bool {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn truckersmp_shutdown() {
     hooks::contained("truckersmp_shutdown", (), || {
+        ACTIVE.store(false, Ordering::Release);
         if let Some(open) = session().take() {
             for event in [EVT_PLAYER_STREAM_IN, EVT_PLAYER_STREAM_OUT, EVT_PRE_RENDER] {
                 // SAFETY: the client's own table and context, still alive during its shutdown call.

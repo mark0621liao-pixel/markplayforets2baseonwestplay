@@ -26,6 +26,8 @@ describe('the saved Settings choices', () => {
         albumArt: false,
         mapSpeedZoom: false,
         mapPlayerNames: false,
+        mapSmartZoom: false,
+        targetFps: 30,
         hours24: false,
       }),
     )
@@ -40,6 +42,8 @@ describe('the saved Settings choices', () => {
     expect(useCabin.getState().albumArt).toBe(false)
     expect(useCabin.getState().mapSpeedZoom).toBe(false)
     expect(useCabin.getState().mapPlayerNames).toBe(false)
+    expect(useCabin.getState().mapSmartZoom).toBe(false)
+    expect(useCabin.getState().targetFps).toBe(30)
   })
 
   it('keep a widget shown unless it was turned off, and ignore what isn’t a choice', async () => {
@@ -78,6 +82,8 @@ describe('the saved Settings choices', () => {
     })
     expect(useCabin.getState().mapSpeedZoom).toBe(true)
     expect(useCabin.getState().mapPlayerNames).toBe(true)
+    expect(useCabin.getState().mapSmartZoom).toBe(true)
+    expect(useCabin.getState().targetFps).toBe(60)
     expect(useCabin.getState().albumArt).toBe(true)
     expect(useCabin.getState().hours24).toBe(true)
     expect(useCabin.getState().appearanceMode).toBe('dark')

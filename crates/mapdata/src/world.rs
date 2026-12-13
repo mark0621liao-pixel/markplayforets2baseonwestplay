@@ -53,6 +53,10 @@ pub struct RoadLook {
     pub class: RoadClass,
     /// Lanes in both directions together.
     pub lanes: u32,
+    /// Lanes in the backward (left) direction (`lanes_left`).
+    pub lanes_left: u32,
+    /// Lanes in the forward (right) direction (`lanes_right`).
+    pub lanes_right: u32,
     /// Gap between the two directions (a central reservation), metres.
     pub offset: f32,
     /// A road the game doesn't show (its look's `invisible: true`, as `road.blke_40`, "invis road 1 one
@@ -65,8 +69,10 @@ pub struct RoadLook {
     pub no_vehicles: bool,
 }
 
-/// Width of one lane on the map, metres.
+/// Width of one lane on the map (overview rendering), metres.
 pub const LANE_WIDTH: f32 = 4.0;
+/// Exact in-game lane width used when placing true lane divider markings, metres.
+pub const GAME_LANE: f32 = 4.5;
 
 impl RoadLook {
     /// The paved width the map draws, metres (both directions, without the gap between them).
@@ -365,24 +371,37 @@ fn token_after(name: &str, prefix: &str) -> Option<u64> {
 }
 
 fn road_look(unit: &sii::Unit) -> RoadLook {
-    let lanes: Vec<&str> = unit.all("lanes_left").chain(unit.all("lanes_right")).collect();
+    let left_lanes: Vec<&str> = unit.all("lanes_left").filter(|v| v.parse::<u32>().is_err()).collect();
+    let right_lanes: Vec<&str> = unit.all("lanes_right").filter(|v| v.parse::<u32>().is_err()).collect();
+    let lanes: Vec<&str> = left_lanes.iter().chain(right_lanes.iter()).copied().collect();
     let class = lanes.iter().map(|lane| lane_class(lane)).max();
     let invisible = unit.get("invisible") == Some("true");
     let no_vehicles = !lanes.is_empty() && lanes.iter().all(|lane| lane.starts_with("traffic_lane.no_vehicles"));
     match class {
-        Some(class) => RoadLook {
-            class,
-            lanes: lanes.iter().filter(|lane| lane_class(lane) == class).count() as u32,
-            offset: unit.number("road_offset").unwrap_or(0.0),
-            invisible,
-            no_vehicles,
-        },
+        Some(class) => {
+            let lanes_left = left_lanes.iter().filter(|lane| lane_class(lane) == class).count() as u32;
+            let lanes_right = right_lanes.iter().filter(|lane| lane_class(lane) == class).count() as u32;
+            RoadLook {
+                class,
+                lanes: lanes_left + lanes_right,
+                lanes_left,
+                lanes_right,
+                offset: unit.number("road_offset").unwrap_or(0.0),
+                invisible,
+                no_vehicles,
+            }
+        }
         // Older looks give their size instead of lanes: one lane per 4.5 m on each side.
         None => {
-            let size = unit.number("road_size_left").unwrap_or(4.5) + unit.number("road_size_right").unwrap_or(4.5);
+            let left_size = unit.number("road_size_left").unwrap_or(4.5);
+            let right_size = unit.number("road_size_right").unwrap_or(4.5);
+            let lanes_left = (left_size / GAME_LANE).round().max(0.0) as u32;
+            let lanes_right = (right_size / GAME_LANE).round().max(0.0) as u32;
             RoadLook {
                 class: RoadClass::Local,
-                lanes: (size / 4.5).round().max(1.0) as u32,
+                lanes: (lanes_left + lanes_right).max(1),
+                lanes_left,
+                lanes_right,
                 offset: unit.number("road_offset").unwrap_or(0.0),
                 invisible,
                 no_vehicles,
@@ -1030,8 +1049,22 @@ mod tests {
             ("lanes_right", "traffic_lane.no_vehicles"),
             ("road_offset", "10.5"),
         ]));
-        assert_eq!((motorway.class, motorway.lanes, motorway.offset), (RoadClass::Motorway, 3, 10.5));
+        assert_eq!(
+            (motorway.class, motorway.lanes, motorway.lanes_left, motorway.lanes_right, motorway.offset),
+            (RoadClass::Motorway, 3, 2, 1, 10.5)
+        );
         assert_eq!(motorway.width(), 3.0 * LANE_WIDTH);
+
+        let asymmetric = road_look(&unit(&[
+            ("lanes_left", "traffic_lane.road.local"),
+            ("lanes_right", "traffic_lane.road.local"),
+            ("lanes_right", "traffic_lane.road.local"),
+            ("lanes_right", "traffic_lane.road.local"),
+        ]));
+        assert_eq!((asymmetric.lanes_left, asymmetric.lanes_right, asymmetric.lanes), (1, 3, 4));
+
+        let one_way = road_look(&unit(&[("lanes_right", "traffic_lane.road.expressway")]));
+        assert_eq!((one_way.lanes_left, one_way.lanes_right, one_way.lanes), (0, 1, 1));
 
         let local = road_look(&unit(&[("lanes_left", "traffic_lane.road.local.high_density")]));
         assert_eq!(local.class, RoadClass::Local);

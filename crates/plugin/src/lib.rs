@@ -6,6 +6,7 @@
 
 mod bridge;
 mod camera;
+mod convoy;
 mod d3d;
 mod frame;
 mod hooks;

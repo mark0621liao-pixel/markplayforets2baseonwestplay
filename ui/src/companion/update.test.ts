@@ -101,4 +101,29 @@ describe('localized & multi-version noteSections', () => {
     expect(checkUpdateLabel('en-US', 'Software Update')).toBe('Check for Updates')
     expect(checkUpdateLabel('de-DE', 'Softwareupdate')).toBe('Softwareupdate')
   })
+
+  it('orders SemVer prereleases and extracts beta changelog sections', () => {
+    expect(compareVersions('2.5.0', '2.5.0-beta.2')).toBeGreaterThan(0)
+    expect(compareVersions('2.5.0-beta.10', '2.5.0-beta.2')).toBeGreaterThan(0)
+    expect(compareVersions('2.5.0-beta.2', '2.5.0-beta.1')).toBeGreaterThan(0)
+    expect(compareVersions('2.5.0-beta.1', '2.4.10')).toBeGreaterThan(0)
+    expect(compareVersions('2.5.0-beta.1', '2.5.0-alpha.9')).toBeGreaterThan(0)
+    expect(compareVersions('2.5.0-beta.1', '2.5.0-beta.1')).toBe(0)
+
+    const betaNotes = [
+      '## 2.5.0-beta.1 (2026-12-13)',
+      '### [zh-TW] 繁體中文',
+      '- Convoy 聯運成員顯示。',
+      '### [en] English',
+      '- Convoy peer display.',
+      '',
+      '## 2.4.10 (2026-12-12)',
+      '### [en] English',
+      '- Previous release.',
+    ].join('\n')
+    expect(noteSections(betaNotes, 'zh-TW', '2.4.10')).toEqual([
+      { version: '2.5.0-beta.1', items: ['Convoy 聯運成員顯示。'] },
+    ])
+    expect(noteSections(betaNotes, 'en-US', '2.5.0-beta.1')).toEqual([])
+  })
 })

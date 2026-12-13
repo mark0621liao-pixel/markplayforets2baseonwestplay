@@ -2,6 +2,9 @@ import maplibregl, { type GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import { displayClock, mapFrameDue } from './frameCap'
+import { INITIAL_SMART_ZOOM_STATE, type PeerSample, type SmartZoomState, stepSmartZoom } from './autoZoom'
+import { guidanceOf } from './guidance'
+import { PLAYER_ICON_DARK, drawPlayerIcon, isPlayerIconId, playerIconId } from './playerIcons'
 import { create as createStore } from 'zustand'
 import type { Telemetry } from '../../shared/host'
 import type { Appearance } from '../state/appearance'
@@ -173,8 +176,10 @@ interface LiveMap {
   ahead: Point[] | null
   aheadTold: number
   aheadShown: readonly OtherPlayer[] | null
-  /** The following camera's damped bearing and zoom. */
+  /** The following camera's damped bearing, zoom, and smart-zoom hysteresis state. */
   camera: { bearing: number; zoom: number } | null
+  smartZoom: SmartZoomState
+  currentPeers: PeerSample[]
   mode: Mode
   /** Whether the screen showing it lets the player move it (the Maps app). */
   interactive: boolean
@@ -360,6 +365,8 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     aheadTold: 0,
     aheadShown: null,
     camera: null,
+    smartZoom: INITIAL_SMART_ZOOM_STATE,
+    currentPeers: [],
     mode: 'follow',
     interactive: false,
     pressed: false,
@@ -378,6 +385,10 @@ function create(data: MapData, appearance: Appearance): LiveMap {
   // names is in.
   map.on('styleimagemissing', ({ id }: { id: string }) => {
     const pixelRatio = window.devicePixelRatio || 1
+    if (isPlayerIconId(id) && !map.hasImage(id)) {
+      map.addImage(id, drawPlayerIcon(id === PLAYER_ICON_DARK ? 'dark' : 'light'), { pixelRatio: 2 })
+      return
+    }
     if (id === NO_ENTRY_ICON && !map.hasImage(id)) {
       map.addImage(id, drawNoEntry(pixelRatio), { pixelRatio })
       return
@@ -555,6 +566,9 @@ function syncAppearance(target: LiveMap) {
       target.map.setPaintProperty(layer, property, value)
     }
     target.painted = target.wanted
+    if (target.map.getLayer('players')) {
+      target.map.setLayoutProperty('players', 'icon-image', playerIconId(target.wanted))
+    }
     // Names' colours follow the appearance.
     redrawPlaceIcons(target)
   } catch {
@@ -614,37 +628,48 @@ function syncPlayers(target: LiveMap, now: number) {
   const around = useLive.getState().nearby?.players ?? []
   if (hosts.length === 0 || now - target.playersDrawn < PLAYERS_DRAWN_EVERY) return
   // None to draw, and none drawn: nothing to do.
-  if (tracks.size === 0 && around.length === 0 && target.playersShown === 0 && target.playerMarkers.size === 0) return
+  if (tracks.size === 0 && around.length === 0) {
+    target.currentPeers = []
+    if (target.playersShown === 0 && target.playerMarkers.size === 0) return
+  }
   const source = target.map.getSource<GeoJSONSource>(PLAYERS_SOURCE)
   // The style still loading: next frame.
   if (!source) return
   target.playersDrawn = now
-  const point = (x: number, z: number) => ({
+  const point = (x: number, z: number, bearing: number) => ({
     type: 'Feature' as const,
-    properties: {},
+    properties: { bearing },
     geometry: { type: 'Point' as const, coordinates: toLngLat(x, z) },
   })
   // Around the player, as the SDK has them; the feed's own place for them left out.
   const close = new Set(around.map(([id]) => id))
   const t = now / 1000 + (clock ?? 0) - PLAYERS_BEHIND
   const rendered: { id: number; coords: [number, number]; name: string; priority: number }[] = []
+  const peers: PeerSample[] = []
   const features = [
-    ...around.map(([id, x, z, , sdkName]) => {
+    ...around.map(([id, x, z, heading, sdkName]) => {
       const coords = toLngLat(x, z)
       const label = (sdkName && sdkName.trim()) || names.get(id) || ''
       if (label) rendered.push({ id, coords, name: label, priority: 0 })
-      return point(x, z)
+      peers.push({ x, z, heading })
+      return point(x, z, bearingOf(heading))
     }),
     ...[...tracks]
       .filter(([id]) => !close.has(id))
       .map(([id, samples]) => {
         const [x, z] = trackAt(samples, t)
+        const [px, pz] = trackAt(samples, t - 0.5)
+        const dx = x - px
+        const dz = z - pz
+        const heading = dx * dx + dz * dz > 0.01 ? (((Math.atan2(-dx, -dz) / (Math.PI * 2)) % 1) + 1) % 1 : 0
         const coords = toLngLat(x, z)
         const label = names.get(id) || ''
         if (label) rendered.push({ id, coords, name: label, priority: 1 })
-        return point(x, z)
+        peers.push({ x, z, heading })
+        return point(x, z, bearingOf(heading))
       }),
   ]
+  target.currentPeers = peers
   target.playersShown = features.length
   source.setData({ type: 'FeatureCollection', features })
   syncPlayerLabels(target, rendered)
@@ -846,7 +871,7 @@ function place() {
       // 3D building in view (a player's log, 2026-10-27: the cab page's share up to 4x in towns), and the host hands
       // the game a new one in each of its 60 a second only if they come evenly and more often than that.
       const frameMs = display.tick(now)
-      if (!mapFrameDue(now, lastFrame, frameMs)) return
+      if (!mapFrameDue(now, lastFrame, frameMs, useCabin.getState().targetFps)) return
       const dt = Math.min(now - lastFrame, 100)
       lastFrame = now
       syncAppearance(current)
@@ -1205,7 +1230,27 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
     return
   }
 
-  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, baseFollowZoom(truck.speed) + target.zoomOffset))
+  const liveState = useLive.getState()
+  const activeGuidance = liveState.route
+    ? guidanceOf(
+        liveState.route.distances,
+        liveState.route.maneuvers,
+        liveState.routeNext,
+        liveState.telemetry?.navigationDistance ?? 0,
+      )
+    : null
+  const smart = stepSmartZoom(target.smartZoom, {
+    enabled: useCabin.getState().mapSmartZoom,
+    nowMs: now,
+    self: { x: truck.x, z: truck.z, heading: truck.heading, speedMps: truck.speed },
+    peers: target.currentPeers,
+    guidance: activeGuidance,
+    interchanges: target.data.interchanges,
+  })
+  target.smartZoom = smart.state
+  const baseZoom = baseFollowZoom(truck.speed)
+  const smartBoost = smart.targetZoom !== null ? Math.max(0, smart.targetZoom - baseZoom) : 0
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, baseZoom + smartBoost + target.zoomOffset))
   const height = map.getContainer().clientHeight
   // Behind the truck: facing its way, tilted, the truck low on the screen. North up: from above, the truck in
   // the middle.

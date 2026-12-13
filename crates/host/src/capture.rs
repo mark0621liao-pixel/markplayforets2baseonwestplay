@@ -14,7 +14,7 @@
 //! lock, and a lock held across a copy (which takes the device's lock) would deadlock against it.
 
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -38,9 +38,14 @@ use crate::brightness::{self, Dimmer};
 use crate::cursor::{Look, Painter, Placement};
 use crate::gpu::{Gpu, Lock, SharedFrame};
 
-/// Frames per second published to the game. Chromium renders at the monitor's refresh rate.
+/// Frames per second published to the game by default. Chromium renders at the monitor's refresh rate.
 pub const MAX_FPS: u32 = 60;
 const FRAME_INTERVAL: Duration = Duration::from_micros(1_000_000 / MAX_FPS as u64);
+
+/// Clamps any user/config FPS value to a supported capture rate (`30` or `60`).
+pub fn normalize_fps(fps: u32) -> u32 {
+    if fps <= 30 { 30 } else { 60 }
+}
 /// Tolerance for capture timing jitter.
 const FRAME_JITTER: Duration = Duration::from_micros(1_500);
 /// Frames in the capture pool: one kept in the mailbox, one being published, one WGC draws into.
@@ -160,6 +165,11 @@ impl Capture {
     /// video, the game's own screen where the cab leaves it); `None` till it's been read.
     pub fn light_under(&self) -> Option<bool> {
         self.under.as_ref().and_then(UnderCursor::light)
+    }
+
+    /// Updates the capture pacing cap (`30` or `60` FPS) live without rebuilding the pipeline.
+    pub fn set_fps(&self, fps: u32) {
+        self.mailbox.set_fps(fps);
     }
 
     /// Whether the cursor is drawn here (else the page draws its own).
@@ -437,6 +447,7 @@ impl Drop for Capture {
 /// fps). Its lock is only ever held to swap a frame in or out, never across GPU work (see the module).
 struct Mailbox<F> {
     slot: Mutex<Slot<F>>,
+    fps: AtomicU32,
 }
 
 struct Slot<F> {
@@ -446,7 +457,16 @@ struct Slot<F> {
 
 impl<F> Mailbox<F> {
     fn new(now: Instant) -> Self {
-        Self { slot: Mutex::new(Slot { frame: None, due: now }) }
+        Self { slot: Mutex::new(Slot { frame: None, due: now }), fps: AtomicU32::new(MAX_FPS) }
+    }
+
+    fn set_fps(&self, fps: u32) {
+        self.fps.store(normalize_fps(fps), Ordering::Release);
+    }
+
+    fn interval(&self) -> Duration {
+        let fps = normalize_fps(self.fps.load(Ordering::Acquire));
+        Duration::from_micros(1_000_000 / u64::from(fps))
     }
 
     fn slot(&self) -> std::sync::MutexGuard<'_, Slot<F>> {
@@ -471,8 +491,9 @@ impl<F> Mailbox<F> {
     /// period (a whole interval or more past its turn), an interval after this one, the schedule starting
     /// over from it rather than letting frames catch up.
     fn published(&self, now: Instant) {
+        let interval = self.interval();
         let mut slot = self.slot();
-        slot.due = if now >= slot.due + FRAME_INTERVAL { now + FRAME_INTERVAL } else { slot.due + FRAME_INTERVAL };
+        slot.due = if now >= slot.due + interval { now + interval } else { slot.due + interval };
     }
 
     /// The frame taken couldn't go out: it waits again, unless a newer one came meanwhile (then it's
@@ -656,5 +677,21 @@ mod tests {
         }
         capture.join().unwrap();
         host.join().unwrap();
+    }
+
+    #[test]
+    fn switching_fps_cap_updates_pacing_immediately() {
+        let start = Instant::now();
+        let mailbox = Mailbox::new(start);
+        mailbox.set_fps(30);
+        mailbox.put(1);
+        assert_eq!(flush(&mailbox, start, |_| true), Some(true));
+        mailbox.put(2);
+        assert_eq!(flush(&mailbox, start + Duration::from_millis(20), |_| true), None);
+        assert_eq!(flush(&mailbox, start + Duration::from_micros(33_400), |_| true), Some(true));
+        mailbox.set_fps(60);
+        let t2 = start + Duration::from_micros(33_400);
+        mailbox.put(3);
+        assert_eq!(flush(&mailbox, t2 + Duration::from_millis(18), |_| true), Some(true));
     }
 }

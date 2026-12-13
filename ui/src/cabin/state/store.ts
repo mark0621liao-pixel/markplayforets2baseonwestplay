@@ -96,8 +96,12 @@ interface CabinState {
   mapGrows: boolean
   /** Whether the navigation map automatically zooms out as truck speed increases (off: fixed manual zoom). */
   mapSpeedZoom: boolean
-  /** Whether to show TruckersMP multiplayer player names beside other truck markers on the map. */
+  /** Whether to show multiplayer player names beside other truck markers on the map (TruckersMP / Convoy). */
   mapPlayerNames: boolean
+  /** Whether the navigation map automatically zooms in for approaching same-direction peers or interchanges. */
+  mapSmartZoom: boolean
+  /** Target render/capture frame rate cap (`30` or `60` FPS). */
+  targetFps: 30 | 60
   /** The clock in 24-hour time (Settings › Date & Time; owner 2026-10-28): off, 12-hour with AM and PM. */
   hours24: boolean
   /** The apps' text size, a step of `TEXT_SIZES` (Settings › Appearance › Text Size). */
@@ -139,6 +143,8 @@ interface CabinState {
   setMapGrows(on: boolean): void
   setMapSpeedZoom(on: boolean): void
   setMapPlayerNames(on: boolean): void
+  setMapSmartZoom(on: boolean): void
+  setTargetFps(fps: 30 | 60): void
   setHours24(on: boolean): void
   setTextSize(step: number): void
   setReduceTransparency(on: boolean): void
@@ -174,6 +180,8 @@ type Persisted = Pick<
   | 'mapGrows'
   | 'mapSpeedZoom'
   | 'mapPlayerNames'
+  | 'mapSmartZoom'
+  | 'targetFps'
   | 'hours24'
   | 'textSize'
   | 'reduceTransparency'
@@ -201,6 +209,8 @@ export const useCabin = create<CabinState>()(
       mapGrows: true,
       mapSpeedZoom: true,
       mapPlayerNames: true,
+      mapSmartZoom: true,
+      targetFps: 60,
       hours24: true,
       textSize: DEFAULT_TEXT_SIZE,
       reduceTransparency: false,
@@ -235,6 +245,15 @@ export const useCabin = create<CabinState>()(
       setMapPlayerNames: (mapPlayerNames) => {
         set({ mapPlayerNames })
         if (isInHost()) postToHost({ type: 'mapOptions', playerNames: mapPlayerNames })
+      },
+      setMapSmartZoom: (mapSmartZoom) => {
+        set({ mapSmartZoom })
+        if (isInHost()) postToHost({ type: 'mapOptions', smartZoom: mapSmartZoom })
+      },
+      setTargetFps: (fps) => {
+        const targetFps: 30 | 60 = fps <= 30 ? 30 : 60
+        set({ targetFps })
+        if (isInHost()) postToHost({ type: 'mapOptions', targetFps })
       },
       setHours24: (hours24) => set({ hours24 }),
       setTextSize: (step) => set({ textSize: toTextSize(step) }),
@@ -302,6 +321,8 @@ export const useCabin = create<CabinState>()(
         mapGrows: state.mapGrows,
         mapSpeedZoom: state.mapSpeedZoom,
         mapPlayerNames: state.mapPlayerNames,
+        mapSmartZoom: state.mapSmartZoom,
+        targetFps: state.targetFps,
         hours24: state.hours24,
         textSize: state.textSize,
         reduceTransparency: state.reduceTransparency,
@@ -343,6 +364,8 @@ function sanitize(stored: Partial<Persisted> | undefined): Partial<Persisted> {
   if (typeof stored.mapGrows === 'boolean') result.mapGrows = stored.mapGrows
   if (typeof stored.mapSpeedZoom === 'boolean') result.mapSpeedZoom = stored.mapSpeedZoom
   if (typeof stored.mapPlayerNames === 'boolean') result.mapPlayerNames = stored.mapPlayerNames
+  if (typeof stored.mapSmartZoom === 'boolean') result.mapSmartZoom = stored.mapSmartZoom
+  if (typeof stored.targetFps === 'number') result.targetFps = stored.targetFps <= 30 ? 30 : 60
   if (typeof stored.hours24 === 'boolean') result.hours24 = stored.hours24
   if (stored.textSize !== undefined) result.textSize = toTextSize(stored.textSize)
   if (typeof stored.reduceTransparency === 'boolean') result.reduceTransparency = stored.reduceTransparency
@@ -648,6 +671,10 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
           ...(typeof message.autoExpand === 'boolean' ? { mapGrows: message.autoExpand } : {}),
           ...(typeof message.speedZoom === 'boolean' ? { mapSpeedZoom: message.speedZoom } : {}),
           ...(typeof message.playerNames === 'boolean' ? { mapPlayerNames: message.playerNames } : {}),
+          ...(typeof message.smartZoom === 'boolean' ? { mapSmartZoom: message.smartZoom } : {}),
+          ...(typeof message.targetFps === 'number'
+            ? { targetFps: message.targetFps <= 30 && message.targetFps > 0 ? 30 : 60 }
+            : {}),
         })
         useLive.setState({ chosenLanguage: typeof message.language === 'string' ? message.language : null })
         setIcons({
@@ -684,7 +711,6 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         useLive.setState({
           truckersmp: message.on,
           truckersmpGame: message.game ?? null,
-          ...(message.on ? {} : { nearby: null }),
         })
         break
       case 'nearby':
@@ -699,7 +725,7 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         // The game closed: the screen goes off as with the truck's electrics (the kept apps go with it), and
         // the next game's first telemetry powers it on afresh.
         if (!message.running) {
-          useLive.setState({ telemetry: null })
+          useLive.setState({ telemetry: null, nearby: null })
           useCabin.getState().powerEvent({ type: 'electrics', on: false, at: now() })
         }
         break

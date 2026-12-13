@@ -178,8 +178,12 @@ export type HostMessage =
       autoExpand?: boolean
       /** Whether the navigation map automatically zooms out with speed. */
       speedZoom?: boolean
-      /** Whether TruckersMP multiplayer player names show on the map. */
+      /** Whether TruckersMP or Convoy player names show on the map. */
       playerNames?: boolean
+      /** Whether the map automatically zooms in for approaching peers or complex interchanges. */
+      smartZoom?: boolean
+      /** Target frame rate cap for capture & map rendering (`30` or `60`). */
+      targetFps?: number
       /** The player's own tone curve (Settings › Equalizer), and whether it plays (Custom) or not (Recommended). */
       equalizer?: Equalizer
       equalizerCustom?: boolean
@@ -397,7 +401,7 @@ export type PageMessage =
   /** The wallpaper chosen in Settings (wallpapers.ts), kept with WestPlay's settings (the companion's too). */
   | { type: 'wallpaper'; id: string }
   /** Map driving options toggled in Settings › Dashboard, synced back to the companion's settings. */
-  | { type: 'mapOptions'; autoExpand?: boolean; speedZoom?: boolean; playerNames?: boolean }
+  | { type: 'mapOptions'; autoExpand?: boolean; speedZoom?: boolean; playerNames?: boolean; smartZoom?: boolean; targetFps?: number }
   /** The Vehicle Bar (the truck's strip) kept or not, chosen in Settings › Appearance, kept the same way. */
   | { type: 'truckStrip'; strip: 'auto' | 'off' }
   /** The players' tone, set in Settings › Equalizer: the player's curve, and whether it plays (Custom) or the

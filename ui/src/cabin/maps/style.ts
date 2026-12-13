@@ -9,6 +9,7 @@ import type {
 import type { Appearance } from '../state/appearance'
 import type { MapData } from './mapData'
 import { NO_ENTRY_ICON, PLACE_ICON_PREFIX, PLACE_ICON_SIZE, SHADOW_ROOM } from './placeIcons'
+import { playerIconId } from './playerIcons'
 import { pixelsPerMetre } from './projection'
 
 /**
@@ -132,6 +133,13 @@ interface Palette {
   /** A tunnel further out, if it differs, eased in with `roadsFar`: the far roads are lines lighter than the ground, and
    * one going to a shade off the ground would look cut. */
   tunnelFar?: string
+  /** Lane markings (center dividers and dashed same-direction lane lines) for high zooms. */
+  laneMark: {
+    local: string
+    highway: string
+    solidOpacity: number
+    dashedOpacity: number
+  }
   /** The GPS route over the roads, and its edge. */
   route: { fill: string; casing: string }
   /** A route offered but not picked (Directions), and its edge. */
@@ -164,6 +172,12 @@ const PALETTES: Record<Appearance, Palette> = {
     roadShadow: 'rgb(50 42 25 / 0.42)',
     bridgeEdge: '#aeb0b4',
     tunnel: '#e0dbcd',
+    laneMark: {
+      local: '#a8adb5',
+      highway: '#ffffff',
+      solidOpacity: 0.78,
+      dashedOpacity: 0.7,
+    },
     route: { fill: '#2f7cf6', casing: '#1559c9' },
     offered: { fill: '#a9c7f5', casing: '#7d9fd6' },
   },
@@ -194,6 +208,12 @@ const PALETTES: Record<Appearance, Palette> = {
     bridgeEdge: '#56667e',
     tunnel: '#334457',
     tunnelFar: '#56667e',
+    laneMark: {
+      local: '#d8dee9',
+      highway: '#e5e9f0',
+      solidOpacity: 0.62,
+      dashedOpacity: 0.48,
+    },
     route: { fill: '#3d8bff', casing: '#1b4a96' },
     // Lighter than the ground (the old dark grey-blue vanished into the slate).
     offered: { fill: '#7f9bcb', casing: '#45608f' },
@@ -737,21 +757,75 @@ function trafficLayers(): LayerSpecification[] {
   ]
 }
 
-/** The other players' trucks: small dots in Apple's blue with a white edge, see-through so they hide nothing
- * under them (owner 2026-10-21), the same on either appearance, under the road numbers and places. */
-function playerLayers(): LayerSpecification[] {
+/** High-zoom road lane markings: dashed between same-direction lanes, solid between opposing directions. */
+function laneMarkLayers(palette: Palette): LayerSpecification[] {
+  const color: ExpressionSpecification = [
+    'match',
+    ['get', 'class'],
+    ['motorway', 'trunk'],
+    palette.laneMark.highway,
+    palette.laneMark.local,
+  ]
+  const fade = (target: number): ExpressionSpecification => [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    15.5,
+    0,
+    16.5,
+    target,
+  ]
+  return [
+    {
+      id: 'lane-mark-dashed',
+      type: 'line',
+      source: MAP_SOURCE,
+      'source-layer': 'lane_mark',
+      minzoom: 15.5,
+      filter: ['==', ['get', 'kind'], 'dashed'],
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: {
+        'line-color': color,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 15.5, 0.7, 17.5, 1.3, 19.5, 2.0],
+        'line-dasharray': [4, 4],
+        'line-opacity': fade(palette.laneMark.dashedOpacity),
+      },
+    },
+    {
+      id: 'lane-mark-solid',
+      type: 'line',
+      source: MAP_SOURCE,
+      'source-layer': 'lane_mark',
+      minzoom: 15.5,
+      filter: ['==', ['get', 'kind'], 'solid'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': color,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 15.5, 0.9, 17.5, 1.6, 19.5, 2.4],
+        'line-opacity': fade(palette.laneMark.solidOpacity),
+      },
+    },
+  ]
+}
+
+/** The other players' trucks: hollow teardrop icons pointing along each truck's heading. */
+function playerLayers(appearance: Appearance): LayerSpecification[] {
   return [
     {
       id: 'players',
-      type: 'circle',
+      type: 'symbol',
       source: PLAYERS_SOURCE,
+      layout: {
+        'icon-image': playerIconId(appearance),
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.28, 13, 0.42, 16, 0.65, 18, 0.92],
+        'icon-rotate': ['get', 'bearing'] as ExpressionSpecification,
+        'icon-rotation-alignment': 'map',
+        'icon-pitch-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 13, 4, 16, 6, 18, 9],
-        'circle-color': '#0a84ff',
-        'circle-opacity': 0.7,
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-opacity': 0.7,
-        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 16, 2],
+        'icon-opacity': 0.94,
       },
     },
   ]
@@ -956,13 +1030,14 @@ export function mapStyle(appearance: Appearance, data: MapData | null, surfaces 
       ...ground,
       ...(data?.surfaces ? surfaceLayers(palette, 0) : []),
       ...areaLayers(palette, true, surfaces),
+      ...laneMarkLayers(palette),
       // Each raised level's roads over everything on the levels below.
       ...raised.flatMap((level, index) => [...level, ...(data?.surfaces ? surfaceLayers(palette, index + 1) : [])]),
       // Over those: a flat road goes under what stands over it, and what stands under a road stops under it (raised.rs).
       buildingFlatLayer(palette),
       buildingLayer(palette),
       ...routeLayers(palette),
-      ...(data ? [...offeredLayers(palette), ...trafficLayers(), ...playerLayers()] : []),
+      ...(data ? [...offeredLayers(palette), ...trafficLayers(), ...playerLayers(appearance)] : []),
       noEntryLayer(),
       signLayer(),
       ...placeLayers(),
@@ -981,7 +1056,7 @@ export function paintFor(appearance: Appearance, surfaces = true): { layer: stri
     ...(surfaces ? Array.from({ length: ROAD_LEVELS }, (_, level) => surfaceLayers(palette, level)).flat() : []),
     ...offeredLayers(palette),
     ...trafficLayers(),
-    ...playerLayers(),
+    ...playerLayers(appearance),
   ]
   return layers.flatMap((layer) =>
     Object.entries(('paint' in layer ? layer.paint : undefined) ?? {}).map(([property, value]) => ({

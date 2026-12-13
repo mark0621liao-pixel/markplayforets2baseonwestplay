@@ -81,13 +81,32 @@ pub struct MapSettings {
     pub auto_expand: bool,
     /// Automatically zoom out the navigation map as truck speed increases (off: fixed manual zoom).
     pub speed_zoom: bool,
-    /// Show TruckersMP multiplayer player names beside other truck markers on the map.
+    /// Show multiplayer driver names beside other truck markers on the map (TruckersMP and Convoy).
     pub player_names: bool,
+    /// Automatically zoom in for approaching same-direction peers or complex highway interchanges.
+    pub smart_zoom: bool,
+    /// Target frame rate cap for capture & map rendering (`30` or `60` FPS).
+    #[serde(deserialize_with = "deserialize_target_fps")]
+    pub target_fps: u32,
+}
+
+fn deserialize_target_fps<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let raw = u32::deserialize(deserializer).unwrap_or(60);
+    Ok(if raw <= 30 && raw > 0 { 30 } else { 60 })
 }
 
 impl Default for MapSettings {
     fn default() -> Self {
-        Self { buildings: true, roads: true, fast: false, auto_expand: true, speed_zoom: true, player_names: true }
+        Self {
+            buildings: true,
+            roads: true,
+            fast: false,
+            auto_expand: true,
+            speed_zoom: true,
+            player_names: true,
+            smart_zoom: true,
+            target_fps: 60,
+        }
     }
 }
 
@@ -545,6 +564,8 @@ mod tests {
                 auto_expand: false,
                 speed_zoom: false,
                 player_names: false,
+                smart_zoom: false,
+                target_fps: 30,
             },
             language: LanguageCode::new("pt_br"),
         };
