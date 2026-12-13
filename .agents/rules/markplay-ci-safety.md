@@ -70,6 +70,15 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
   - 只修改規格書或規則檔（例如 `MARKPLAY_SPEC.md`、`.agents/rules/*.md`）時，commit 訊息務必帶上 `[skip ci]`；修改 `README.md` 與 `docs/readme/**` 已由 `paths-ignore` 自動跳過編譯。
   - **編譯設定原則**：維持 `Cargo.toml` 的 `debug = false`、`strip = "symbols"`、`lto = false`、`codegen-units = 64`、`opt-level = 2`，不隨意改換 `lld-link` 以避免 `WebView2LoaderStatic.lib` 的 `/GL` 連結相容風險。
 
+### 9. 遊戲記憶體讀取功能（如 Convoy）與大型跨端發版規範
+- **架構與防閃退鐵則**：
+  - **單一特徵碼來源**：凡涉及遊戲執行檔特徵碼／offset 解析（如 `crates/shared/src/convoy.rs`），一律放在 `westplay-shared`，讓伴生視窗離線 PE 健檢（以 `PeFingerprint` 快取於 `crates/setup/src/record.rs`）與遊戲內插件（`crates/plugin/src/convoy.rs`）共用同一套規則，禁止各寫一份。
+  - **嚴格 Fail-safe 降級**：特徵碼必須**唯一命中且主副規則一致**才啟用；遊戲內讀取記憶體一律先做使用者態位址區間、`VirtualQuery` 可讀頁與數值上下限檢查，任一異常即記錄一次並整場停用，絕不可讓遊戲閃退。日後遊戲大改版若健檢回報不相容，只需更新 `crates/shared/src/convoy.rs` 的特徵碼與合成 PE 測試。
+  - **共用通道必須明確分流**：若複用既有共享結構（例如 `bridge.plugin.nearby` 以 `server === 0` 區分 Convoy、`server > 0` 區分 TruckersMP），變更任一來源的清理／重置邏輯時必須同步檢查所有來源與既有單元測試，不可整包清空。
+- **跨端提交與多版本分支習慣**：
+  - 跨 Rust + UI 的大型改動避免單筆提交一次塞入過多無關功能；優先讓底層協議／核心邏輯先綠燈，再疊加外圍 UI 與附加體驗，減少純雲端 CI 反覆重編。
+  - 前一版本在遠端 CI 尚未綠燈前，下一版本開發應先切獨立分支，避免在 `main` 上疊交不同版本而增加發版與 rebase 複雜度。
+
 ---
 
 ## 日後新增失敗紀錄區（依日期追加）
