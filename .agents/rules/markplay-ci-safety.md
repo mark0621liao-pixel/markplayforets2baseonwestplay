@@ -84,3 +84,6 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
 - **2026-12-13｜`2.5.0-beta.1`（`crates/mapdata/src/surface/mod.rs`）**：
   - **原因**：將 `[f64; 2]` 陣列（`section.inner.unwrap_or([0.0, 0.0])`）誤以 tuple 語法 `let (inner_r, inner_l)` 解構，觸發 `E0308`。
   - **新規則**：Rust 定長陣列 `[T; N]` 解構一律使用方括號 `let [a, b]`，提交前靜態檢查所有新增的 `let (` 解構是否對到 `[T; N]`。
+- **2026-12-13｜`2.5.0-beta.1`（`crates/host/src/capture.rs`）**：
+  - **原因**：`Mailbox::set_fps` 只更新了 `AtomicU32`，未同步依最新週期重算已排程的 `slot.due`；在 30 FPS 發送完一幀後立即切回 60 FPS 時，`slot.due` 仍停留在 `+33.3 ms`，導致 `switching_fps_cap_updates_pacing_immediately` 在 `+18 ms` 呼叫 `flush()` 回傳 `None` 而失敗。
+  - **新規則**：凡動態調整定時／節流週期（如 `set_fps`），必須在狀態內保留基準時間點（`last_grid`）並於變更當下重算下次到期時間 `due`，撰寫單元測試前務必手工逐步演練時間軸數值。

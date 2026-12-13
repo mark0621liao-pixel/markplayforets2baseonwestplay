@@ -453,15 +453,24 @@ struct Mailbox<F> {
 struct Slot<F> {
     frame: Option<F>,
     due: Instant,
+    last_grid: Option<Instant>,
 }
 
 impl<F> Mailbox<F> {
     fn new(now: Instant) -> Self {
-        Self { slot: Mutex::new(Slot { frame: None, due: now }), fps: AtomicU32::new(MAX_FPS) }
+        Self { slot: Mutex::new(Slot { frame: None, due: now, last_grid: None }), fps: AtomicU32::new(MAX_FPS) }
     }
 
     fn set_fps(&self, fps: u32) {
-        self.fps.store(normalize_fps(fps), Ordering::Release);
+        let normalized = normalize_fps(fps);
+        let prev = self.fps.swap(normalized, Ordering::AcqRel);
+        if prev != normalized {
+            let interval = Duration::from_micros(1_000_000 / u64::from(normalized));
+            let mut slot = self.slot();
+            if let Some(base) = slot.last_grid {
+                slot.due = base + interval;
+            }
+        }
     }
 
     fn interval(&self) -> Duration {
@@ -493,7 +502,9 @@ impl<F> Mailbox<F> {
     fn published(&self, now: Instant) {
         let interval = self.interval();
         let mut slot = self.slot();
-        slot.due = if now >= slot.due + interval { now + interval } else { slot.due + interval };
+        let base = if now >= slot.due + interval { now } else { slot.due };
+        slot.last_grid = Some(base);
+        slot.due = base + interval;
     }
 
     /// The frame taken couldn't go out: it waits again, unless a newer one came meanwhile (then it's
