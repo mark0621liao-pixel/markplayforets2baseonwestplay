@@ -50,7 +50,7 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
   - **版號解耦**：純前端 UI 更新**不要動根目錄 `Cargo.toml`** 的 `[workspace.package] version`，讓底層 7 個 Rust crate 100% 命中快取；只有改到遊戲插件／地圖引擎／主機協議需要更新 `westplay.dll` 或 MOD 版本時才同步升根目錄 `Cargo.toml`。
   - **更新日誌撰寫規範**：`CHANGELOG.md` 與各語系 `README` 的更新日誌**只保留使用者有感的功能與 UI 重點**，簡短條列即可；**不要寫入** CI 編譯加速、程式減肥、GitHub 文件／倉庫遷移、或更新日誌系統本身等內部開發優化項目。
   - **Beta 通道與日誌標註規範**：未來發佈 Beta 版（`X.Y.Z-beta.N`）同樣必須在 `CHANGELOG.md` 寫入四語更新日誌，且條目必須明確標註為 **Beta 版**（例如 `Beta 測試版` / `Beta 测试版` / `Beta 先行版` / `Beta Preview`）；CI 會自動以 GitHub Pre-release 發布並只更新 `beta.json`，確保僅開啟「接收 Beta 測試版更新」的用戶收到通知。
-  - **正式版修補（Hotfix）標註規範**：因 `Cargo.toml`、`tauri.conf.json`、`package.json` 與 Tauri 自動更新器強制要求合法 SemVer（`X.Y.Z.fix1` 無法編譯、`X.Y.Z-fix.1` 在 SemVer 中會小於 `X.Y.Z` 導致收不到更新），修補版底層版號維持遞增 Patch（如 `2.5.1`、`2.5.2`），並在 `CHANGELOG.md`／Release 說明中標註對應修補（如 `2.5.0 fix`）。
+  - **正式版修補（Hotfix）標註規範**：因 `Cargo.toml`、`tauri.conf.json`、`package.json` 與 Tauri 自動更新器強制要求合法 SemVer（`X.Y.Z.fix1` 無法編譯、`X.Y.Z-fix.1` 在 SemVer 中會小於 `X.Y.Z` 導致收不到更新），修補版底層版號維持遞增 Patch（如 `2.5.1`、`2.5.2`）。若為純修補版，於 `CHANGELOG.md`／Release 說明中標註對應修補（如 `2.5.0 fix`）；若該版本同時包含新功能，則不需標註 `fix`，直接在更新日誌條列新功能與修正項目即可。
 
 ### 6. GitHub Actions 的 PowerShell（`pwsh`）退出碼與陣列展開
 - **歷史原因**：在 `.github/workflows/build.yml` 中呼叫 `gh release view` 或 `gh api` 查無目標時，會留下 `$LASTEXITCODE = 1`；即使設定 `$ErrorActionPreference = 'Continue'`，若未在腳本尾端歸零，Actions 仍會判整個步驟失敗。另外在 PowerShell 裡將多個旗標拼成單一字串傳給 `cargo` 會被當成單一參數而失敗。
