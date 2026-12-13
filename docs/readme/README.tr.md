@@ -58,6 +58,7 @@
 
 ## Değişiklik Günlüğü
 
+- **v2.5.6 (2026-12-13)**: Yerel Big5/GBK/Shift_JIS/Windows-1252 e-posta kod çözme ve `&zwnj;` HTML varlık temizliği (bozuk karakterleri giderir) ile e-posta görsellerini görüntüleme ve dokunarak büyütme.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — Daha büyük (~1,5×), yüksek kontrastlı damla işaretçiler ve gerçek Convoy oyuncu adları.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — Haritada Convoy takım arkadaşlarının filtrelenme sorunu giderildi.
 - **v2.5.3 (2026-12-13)**: 2.5.2 fix — `S` kartlarda Mesajlar önizleme anahtarı, ekran köşelerine tam uyum ve açık temada aşınma rozeti kontrastı düzeltildi.

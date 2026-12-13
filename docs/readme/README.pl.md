@@ -58,6 +58,7 @@
 
 ## Lista zmian
 
+- **v2.5.6 (2026-12-13)**: natywne dekodowanie kodowań Big5/GBK/Shift_JIS/Windows-1252 i czyszczenie encji HTML (`&zwnj;`) usuwające krzaki w mailach oraz wyświetlanie i powiększanie obrazów w wiadomościach.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — powiększone (~1,5×), kontrastowe znaczniki kropli i wyświetlanie prawdziwych nazw graczy Convoy.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — poprawka filtrowania graczy Convoy na mapie.
 - **v2.5.3 (2026-12-13)**: 2.5.2 fix — poprawka przełącznika podglądu Wiadomości na kartach `S`, dopasowanie rogów ekranu i wyższy kontrast wskaźników zużycia w trybie jasnym.

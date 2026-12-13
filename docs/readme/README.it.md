@@ -58,6 +58,7 @@
 
 ## Registro modifiche
 
+- **v2.5.6 (2026-12-13)**: decodifica nativa Big5/GBK/Shift_JIS/Windows-1252 e pulizia entità HTML (`&zwnj;`) contro i caratteri corrotti, più visualizzazione e zoom delle immagini nelle e-mail.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — indicatori a goccia più grandi (~1,5×) ad alto contrasto e lettura dei veri nomi giocatori in Convoy.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — corretto il filtro dei compagni di Convoy sulla mappa.
 - **v2.5.3 (2026-12-13)**: 2.5.2 fix — corretto il selettore anteprima Messaggi su card `S`, adattamento agli angoli schermo e contrasto badge usura in tema chiaro.

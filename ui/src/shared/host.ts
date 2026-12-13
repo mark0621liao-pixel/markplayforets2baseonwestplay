@@ -463,6 +463,7 @@ export interface MailItem {
   date: string
   timestamp: number
   unread: boolean
+  images?: string[]
 }
 
 export interface MailSnapshot {

@@ -23,6 +23,7 @@ export function MessagesApp() {
 
   const [tab, setTab] = useState<MailTab>(() => (imapConfigured && imap.length > 0 ? 'imap' : 'game'))
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null)
 
   const list = tab === 'game' ? game : imap
   const gameUnread = countUnread(game, localRead)
@@ -188,6 +189,30 @@ export function MessagesApp() {
                 <h2 className="msg-detail-subject">{selected.subject}</h2>
                 <div className="msg-detail-sender">{selected.sender}</div>
                 <div className="msg-detail-body">{selected.body}</div>
+                {selected.images && selected.images.length > 0 && (
+                  <div className="msg-detail-images">
+                    {selected.images.map((src, idx) => (
+                      <button
+                        key={`${selected.id}-img-${idx}`}
+                        type="button"
+                        className="msg-detail-image-btn"
+                        onClick={() => setZoomedImage(src)}
+                        aria-label={isZh ? '放大檢視圖片' : 'View full image'}
+                      >
+                        <img
+                          src={src}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            const btn = e.currentTarget.closest('.msg-detail-image-btn') as HTMLElement | null
+                            if (btn) btn.style.display = 'none'
+                          }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </>
             ) : (
               <div className="msg-detail-empty">
@@ -195,6 +220,29 @@ export function MessagesApp() {
               </div>
             )}
           </article>
+        </div>
+      )}
+      {zoomedImage && (
+        <div
+          className="msg-lightbox"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setZoomedImage(null)}
+        >
+          <img
+            src={zoomedImage}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="msg-lightbox-img"
+          />
+          <button
+            type="button"
+            className="msg-lightbox-close"
+            onClick={() => setZoomedImage(null)}
+            aria-label={isZh ? '關閉圖片預覽' : 'Close image preview'}
+          >
+            ✕
+          </button>
         </div>
       )}
     </section>

@@ -62,6 +62,8 @@ pub struct MailItem {
     pub date: String,
     pub timestamp: i64,
     pub unread: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -546,6 +548,7 @@ fn build_game_mail_item(
         date: format!("#{numeric_id}"),
         timestamp: numeric_id,
         unread: !read,
+        images: Vec::new(),
     }
 }
 
@@ -989,7 +992,7 @@ pub fn fetch_imap_inbox(
     }
     let start = total.saturating_sub(limit - 1).max(1);
     let fetch_cmd = format!(
-        "FETCH {start}:{total} (UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.8192>)"
+        "FETCH {start}:{total} (UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.65536>)"
     );
     let (_, fetch_records) = conn.command(&fetch_cmd)?;
     conn.logout();
@@ -1040,7 +1043,7 @@ fn parse_fetch_record(rec: &ImapRecord) -> Option<MailItem> {
         let decoded = decode_mime_words(raw_subject).trim().to_string();
         if decoded.is_empty() { "(No Subject)".into() } else { decoded }
     };
-    let body = extract_readable_body(body_bytes, content_type, transfer_encoding);
+    let (body, images) = extract_mail_content(body_bytes, content_type, transfer_encoding);
     let preview = make_preview(&body, 140);
     let timestamp = parse_date_timestamp(&internal_date)
         .or_else(|| parse_date_timestamp(raw_date))
@@ -1057,6 +1060,7 @@ fn parse_fetch_record(rec: &ImapRecord) -> Option<MailItem> {
         date,
         timestamp,
         unread: !seen,
+        images,
     })
 }
 
@@ -1179,32 +1183,224 @@ fn clean_sender(raw: &str) -> String {
     if trimmed.is_empty() { "Unknown".into() } else { trimmed.to_string() }
 }
 
-/// Decodes RFC 2047 MIME encoded-words (`=?UTF-8?B?...?=` and `=?UTF-8?Q?...?=`).
+// SAFETY: `MultiByteToWideChar` is a standard kernel32 Win32 API with the stable system ABI.
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn MultiByteToWideChar(
+        code_page: u32,
+        flags: u32,
+        multi_byte_str: *const u8,
+        cb_multi_byte: i32,
+        wide_char_str: *mut u16,
+        cch_wide_char: i32,
+    ) -> i32;
+}
+
+/// Maps common email MIME charset names to their Windows code page identifiers.
+fn charset_to_code_page(charset: &str) -> Option<u32> {
+    let norm = charset
+        .trim()
+        .trim_matches(['"', '\''])
+        .split('*')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    match norm.as_str() {
+        "big5" | "big-5" | "big5-hkscs" | "cp950" | "ms950" | "x-x-big5" | "csbig5" => Some(950),
+        "gbk" | "gb2312" | "gb_2312" | "gb_2312-80" | "cp936" | "ms936" | "x-gbk" | "csgb2312" => Some(936),
+        "gb18030" => Some(54936),
+        "shift_jis" | "shift-jis" | "sjis" | "x-sjis" | "ms_kanji" | "cp932" | "windows-31j" | "csshiftjis" => {
+            Some(932)
+        }
+        "euc-jp" | "euc_jp" | "x-euc-jp" => Some(20932),
+        "iso-2022-jp" | "csiso2022jp" => Some(50220),
+        "euc-kr" | "euc_kr" | "ks_c_5601-1987" | "cp949" | "windows-949" | "ksc5601" => Some(949),
+        "iso-8859-1" | "iso_8859-1" | "latin1" | "latin-1" | "windows-1252" | "cp1252" => Some(1252),
+        "iso-8859-2" => Some(28592),
+        "windows-1250" | "cp1250" => Some(1250),
+        "windows-1251" | "cp1251" => Some(1251),
+        "koi8-r" => Some(20866),
+        "koi8-u" => Some(21866),
+        "iso-8859-7" => Some(28597),
+        "windows-1253" | "cp1253" => Some(1253),
+        "iso-8859-9" => Some(28599),
+        "windows-1254" | "cp1254" => Some(1254),
+        "windows-1255" | "cp1255" => Some(1255),
+        "windows-1256" | "cp1256" => Some(1256),
+        "windows-1257" | "cp1257" => Some(1257),
+        "windows-1258" | "cp1258" => Some(1258),
+        "windows-874" | "tis-620" => Some(874),
+        "iso-8859-15" => Some(28605),
+        _ => None,
+    }
+}
+
+fn decode_windows_code_page(bytes: &[u8], code_page: u32) -> Option<String> {
+    if bytes.is_empty() {
+        return Some(String::new());
+    }
+    let in_len = i32::try_from(bytes.len()).ok()?;
+    // SAFETY: `bytes.as_ptr()` is valid for `in_len` bytes; passing null output with length 0 queries required UTF-16 size.
+    let needed = unsafe { MultiByteToWideChar(code_page, 0, bytes.as_ptr(), in_len, std::ptr::null_mut(), 0) };
+    if needed <= 0 {
+        return None;
+    }
+    let mut wide = vec![0u16; needed as usize];
+    // SAFETY: `bytes.as_ptr()` is valid for `in_len` bytes and `wide` has capacity `needed` UTF-16 code units.
+    let written = unsafe { MultiByteToWideChar(code_page, 0, bytes.as_ptr(), in_len, wide.as_mut_ptr(), needed) };
+    if written <= 0 {
+        return None;
+    }
+    wide.truncate(written as usize);
+    let mut text = String::from_utf16_lossy(&wide);
+    // Drop a lone trailing replacement char caused by an IMAP byte-range cut mid-DBCS character.
+    if matches!(code_page, 950 | 936 | 932 | 949 | 54936) && text.ends_with('\u{FFFD}') {
+        text.pop();
+    }
+    Some(text)
+}
+
+fn decode_utf16_bytes(bytes: &[u8], big_endian: bool) -> String {
+    let mut units = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks_exact(2) {
+        let u = if big_endian { u16::from_be_bytes([pair[0], pair[1]]) } else { u16::from_le_bytes([pair[0], pair[1]]) };
+        units.push(u);
+    }
+    let s = String::from_utf16_lossy(&units);
+    s.trim_start_matches('\u{FEFF}').to_string()
+}
+
+/// Decodes raw email bytes into UTF-8 honoring MIME/HTML charsets (Big5, GBK, Shift_JIS, EUC-KR, Windows-1252, UTF-16, UTF-8).
+fn decode_bytes_with_charset(bytes: &[u8], charset: Option<&str>) -> String {
+    if bytes.is_empty() {
+        return String::new();
+    }
+    let norm = charset
+        .map(|c| c.trim().trim_matches(['"', '\'']).split('*').next().unwrap_or("").trim().to_ascii_lowercase())
+        .filter(|c| !c.is_empty());
+
+    if let Some(cs) = norm.as_deref() {
+        if cs == "utf-16be" || cs == "utf16be" {
+            return decode_utf16_bytes(bytes, true);
+        }
+        if cs == "utf-16le" || cs == "utf16le" {
+            return decode_utf16_bytes(bytes, false);
+        }
+        if cs == "utf-16" || cs == "utf16" {
+            if bytes.starts_with(&[0xFE, 0xFF]) {
+                return decode_utf16_bytes(&bytes[2..], true);
+            }
+            let payload = bytes.strip_prefix(&[0xFF, 0xFE]).unwrap_or(bytes);
+            return decode_utf16_bytes(payload, false);
+        }
+        if let Some(cp) = charset_to_code_page(cs)
+            && let Some(decoded) = decode_windows_code_page(bytes, cp)
+        {
+            return decoded;
+        }
+    }
+
+    let trimmed = trim_incomplete_utf8_tail(bytes);
+    if let Ok(utf8) = std::str::from_utf8(trimmed) {
+        return utf8.trim_start_matches('\u{FEFF}').to_string();
+    }
+
+    // Legacy emails that omit `charset=` (common on Taiwanese / East Asian banking alerts):
+    // try Big5 (CP950), GBK (CP936), and Windows-1252 before falling back to lossy UTF-8.
+    if norm.is_none() {
+        let mut best: Option<(usize, usize, String)> = None;
+        for cp in [950u32, 936, 932, 1252] {
+            if let Some(candidate) = decode_windows_code_page(bytes, cp) {
+                let bad = candidate.chars().filter(|&c| c == '\u{FFFD}').count();
+                let cjk = candidate
+                    .chars()
+                    .filter(|&c| ('\u{4E00}'..='\u{9FFF}').contains(&c) || ('\u{3040}'..='\u{30FF}').contains(&c))
+                    .count();
+                let better = match &best {
+                    None => true,
+                    Some((best_bad, best_cjk, _)) => bad < *best_bad || (bad == *best_bad && cjk > *best_cjk),
+                };
+                if better {
+                    best = Some((bad, cjk, candidate));
+                }
+            }
+        }
+        if let Some((_, _, text)) = best {
+            return text;
+        }
+    }
+
+    String::from_utf8_lossy(trimmed).into_owned()
+}
+
+fn extract_charset(content_type: &str) -> Option<String> {
+    let idx = find_ascii_ci(content_type, "charset=")?;
+    let rest = content_type[idx + "charset=".len()..].trim_start();
+    if let Some(quoted) = rest.strip_prefix('"') {
+        let end = quoted.find('"')?;
+        let cs = quoted[..end].trim();
+        (!cs.is_empty()).then(|| cs.to_string())
+    } else if let Some(quoted) = rest.strip_prefix('\'') {
+        let end = quoted.find('\'')?;
+        let cs = quoted[..end].trim();
+        (!cs.is_empty()).then(|| cs.to_string())
+    } else {
+        let end = rest.find([';', ' ', '\t', '\r', '\n', '>', '"', '\'']).unwrap_or(rest.len());
+        let cs = rest[..end].trim();
+        (!cs.is_empty()).then(|| cs.to_string())
+    }
+}
+
+/// Scans the leading ASCII header of an HTML byte slice for `<meta ... charset=...>`.
+fn sniff_html_meta_charset(raw: &[u8]) -> Option<String> {
+    let head_len = raw.len().min(2048);
+    let ascii_head: String = raw[..head_len]
+        .iter()
+        .map(|&b| if b.is_ascii() { b as char } else { ' ' })
+        .collect();
+    let idx = find_ascii_ci(&ascii_head, "charset=")?;
+    extract_charset(&ascii_head[idx..])
+}
+
+/// Decodes RFC 2047 MIME encoded-words (`=?charset?B?...?=` and `=?charset?Q?...?=`),
+/// honoring non-UTF-8 charsets (e.g. Big5, GBK, Shift_JIS) and merging adjacent same-charset chunks.
 pub fn decode_mime_words(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut rest = input;
     let mut last_was_encoded = false;
+    let mut pending: Option<(String, Vec<u8>)> = None;
+
+    let flush_pending = |out: &mut String, pending: &mut Option<(String, Vec<u8>)>| {
+        if let Some((cs, bytes)) = pending.take() {
+            out.push_str(&decode_bytes_with_charset(&bytes, Some(&cs)));
+        }
+    };
 
     while let Some(start) = rest.find("=?") {
         let before = &rest[..start];
-        // Per RFC 2047 §6.2, linear whitespace solely between two adjacent encoded-words is ignored.
-        if !(last_was_encoded && before.chars().all(char::is_whitespace)) {
+        let only_ws_between = last_was_encoded && before.chars().all(char::is_whitespace);
+        if !only_ws_between {
+            flush_pending(&mut out, &mut pending);
             out.push_str(before);
         }
         let after_start = &rest[start + 2..];
         let Some(q1) = after_start.find('?') else {
+            flush_pending(&mut out, &mut pending);
             out.push_str(&rest[start..]);
             return out;
         };
-        let _charset = &after_start[..q1];
+        let charset = &after_start[..q1];
         let after_charset = &after_start[q1 + 1..];
         let Some(q2) = after_charset.find('?') else {
+            flush_pending(&mut out, &mut pending);
             out.push_str(&rest[start..]);
             return out;
         };
         let encoding = &after_charset[..q2];
         let after_enc = &after_charset[q2 + 1..];
         let Some(end) = after_enc.find("?=") else {
+            flush_pending(&mut out, &mut pending);
             out.push_str(&rest[start..]);
             return out;
         };
@@ -1216,10 +1412,19 @@ pub fn decode_mime_words(input: &str) -> String {
         } else {
             payload.as_bytes().to_vec()
         };
-        out.push_str(&String::from_utf8_lossy(&decoded_bytes));
+
+        let cs_key = charset.trim().to_ascii_lowercase();
+        match &mut pending {
+            Some((prev_cs, buf)) if *prev_cs == cs_key => buf.extend_from_slice(&decoded_bytes),
+            _ => {
+                flush_pending(&mut out, &mut pending);
+                pending = Some((cs_key, decoded_bytes));
+            }
+        }
         rest = &after_enc[end + 2..];
         last_was_encoded = true;
     }
+    flush_pending(&mut out, &mut pending);
     out.push_str(rest);
     out
 }
@@ -1268,6 +1473,12 @@ pub fn decode_quoted_printable(input: &[u8], header_mode: bool) -> Vec<u8> {
                 {
                     out.push(((hi << 4) | lo) as u8);
                     i += 3;
+                } else if !header_mode
+                    && (i + 1 == input.len()
+                        || (i + 2 == input.len() && (input[i + 1].is_ascii_hexdigit() || input[i + 1] == b'\r')))
+                {
+                    // Truncated `=` or `=X` at the end of a partial IMAP `BODY.PEEK[TEXT]<0.N>` fetch.
+                    break;
                 } else {
                     out.push(b'=');
                     i += 1;
@@ -1282,43 +1493,107 @@ pub fn decode_quoted_printable(input: &[u8], header_mode: bool) -> Vec<u8> {
     out
 }
 
-/// Extracts readable plain text from an IMAP `BODY[TEXT]` slice (handles nested multipart, Base64, QP, and HTML).
-pub fn extract_readable_body(raw: &[u8], content_type: &str, transfer_encoding: &str) -> String {
-    let (segment_bytes, seg_ct, seg_enc) =
-        resolve_mime_part(raw, content_type, transfer_encoding, 0);
-
-    let enc_lower = seg_enc.to_ascii_lowercase();
-    let decoded_bytes = if enc_lower.contains("base64") {
-        decode_base64(&String::from_utf8_lossy(&segment_bytes))
-    } else if enc_lower.contains("quoted-printable") {
-        decode_quoted_printable(&segment_bytes, false)
-    } else {
-        segment_bytes
-    };
-
-    let clean_utf8 = trim_incomplete_utf8_tail(&decoded_bytes);
-    let text = String::from_utf8_lossy(clean_utf8).into_owned();
-    let cleaned = if seg_ct.to_ascii_lowercase().contains("text/html") || looks_like_html(&text) {
-        strip_html(&text)
-    } else {
-        text
-    };
-    normalize_body_lines(&cleaned)
+struct MimePart {
+    bytes: Vec<u8>,
+    content_type: String,
+    transfer_encoding: String,
 }
 
-fn resolve_mime_part(
-    raw: &[u8],
-    content_type: &str,
-    transfer_encoding: &str,
-    depth: u8,
-) -> (Vec<u8>, String, String) {
-    if depth < 3 && content_type.to_ascii_lowercase().contains("multipart/")
+#[derive(Default)]
+struct CollectedMime {
+    plain: Option<MimePart>,
+    html: Option<MimePart>,
+    cid_images: HashMap<String, String>,
+    inline_images: Vec<String>,
+}
+
+/// Extracts readable plain text from an IMAP `BODY[TEXT]` slice (handles nested multipart, charsets, Base64, QP, and HTML).
+pub fn extract_readable_body(raw: &[u8], content_type: &str, transfer_encoding: &str) -> String {
+    extract_mail_content(raw, content_type, transfer_encoding).0
+}
+
+/// Extracts both readable plain text and displayable image URLs / inline `cid:` data URIs from an IMAP message body.
+pub fn extract_mail_content(raw: &[u8], content_type: &str, transfer_encoding: &str) -> (String, Vec<String>) {
+    let mut collected = CollectedMime::default();
+    if content_type.to_ascii_lowercase().contains("multipart/")
         && let Some(boundary) = extract_boundary(content_type)
-        && let Some((part_bytes, part_ct, part_enc)) = pick_multipart_part(raw, &boundary, depth)
     {
-        return (part_bytes, part_ct, part_enc);
+        collect_multipart_parts(raw, &boundary, 0, &mut collected);
     }
-    (raw.to_vec(), content_type.to_string(), transfer_encoding.to_string())
+
+    if collected.plain.is_none() && collected.html.is_none() {
+        let ct_lower = content_type.to_ascii_lowercase();
+        let part = MimePart {
+            bytes: raw.to_vec(),
+            content_type: content_type.to_string(),
+            transfer_encoding: transfer_encoding.to_string(),
+        };
+        if ct_lower.contains("text/html") {
+            collected.html = Some(part);
+        } else {
+            collected.plain = Some(part);
+        }
+    }
+
+    let plain_text = collected.plain.as_ref().map(|p| {
+        let decoded = decode_part_to_string(p);
+        if looks_like_html(&decoded) {
+            strip_html(&decoded)
+        } else {
+            clean_invisible_chars(&decoded)
+        }
+    });
+
+    let html_raw_text = collected.html.as_ref().map(decode_part_to_string);
+    let mut images = html_raw_text
+        .as_deref()
+        .map(|h| extract_html_images(h, &collected.cid_images))
+        .unwrap_or_default();
+
+    // If the body itself is raw HTML stored under `plain` (e.g. missing Content-Type header), also extract images from it.
+    if images.is_empty()
+        && let Some(p) = collected.plain.as_ref()
+    {
+        let raw_text = decode_part_to_string(p);
+        if looks_like_html(&raw_text) {
+            images = extract_html_images(&raw_text, &collected.cid_images);
+        }
+    }
+
+    if images.is_empty() && !collected.inline_images.is_empty() {
+        images = collected.inline_images.into_iter().take(8).collect();
+    }
+
+    let chosen_text = match (plain_text, html_raw_text) {
+        (Some(p), Some(h)) => {
+            let norm_p = normalize_body_lines(&p);
+            if !norm_p.is_empty() {
+                norm_p
+            } else {
+                normalize_body_lines(&strip_html(&h))
+            }
+        }
+        (Some(p), None) => normalize_body_lines(&p),
+        (None, Some(h)) => normalize_body_lines(&strip_html(&h)),
+        (None, None) => String::new(),
+    };
+
+    (chosen_text, images)
+}
+
+fn decode_part_to_string(part: &MimePart) -> String {
+    let enc_lower = part.transfer_encoding.to_ascii_lowercase();
+    let decoded_bytes = if enc_lower.contains("base64") {
+        let ascii = String::from_utf8_lossy(&part.bytes);
+        decode_base64(&ascii)
+    } else if enc_lower.contains("quoted-printable") {
+        decode_quoted_printable(&part.bytes, false)
+    } else {
+        part.bytes.clone()
+    };
+
+    let charset = extract_charset(&part.content_type).or_else(|| sniff_html_meta_charset(&decoded_bytes));
+    decode_bytes_with_charset(&decoded_bytes, charset.as_deref())
 }
 
 fn trim_incomplete_utf8_tail(bytes: &[u8]) -> &[u8] {
@@ -1358,91 +1633,414 @@ fn extract_boundary(content_type: &str) -> Option<String> {
     }
 }
 
-fn pick_multipart_part(raw: &[u8], boundary: &str, depth: u8) -> Option<(Vec<u8>, String, String)> {
-    let text = String::from_utf8_lossy(raw);
-    let marker = format!("--{boundary}");
-    let mut best_html: Option<(Vec<u8>, String, String)> = None;
-    for chunk in text.split(&marker).skip(1) {
-        let trimmed = chunk.trim_start_matches(['\r', '\n']);
-        if trimmed.starts_with("--") || trimmed.is_empty() {
-            continue;
-        }
-        let split_at = trimmed
-            .find("\r\n\r\n")
-            .map(|i| (i, 4))
-            .or_else(|| trimmed.find("\n\n").map(|i| (i, 2)));
-        let Some((hdr_end, sep_len)) = split_at else { continue };
-        let hdrs = parse_headers(&trimmed[..hdr_end]);
-        let body = trimmed[hdr_end + sep_len..].trim_end_matches(['\r', '\n']);
-        let ct = hdrs.get("content-type").cloned().unwrap_or_default();
-        let enc = hdrs.get("content-transfer-encoding").cloned().unwrap_or_default();
-        let ct_lower = ct.to_ascii_lowercase();
-        if ct_lower.contains("multipart/") && depth < 3
-            && let Some(nested_boundary) = extract_boundary(&ct)
-            && let Some(nested) = pick_multipart_part(body.as_bytes(), &nested_boundary, depth + 1)
-        {
-            if nested.1.to_ascii_lowercase().contains("text/plain") {
-                return Some(nested);
-            }
-            if best_html.is_none() {
-                best_html = Some(nested);
-            }
-            continue;
-        }
-        if ct_lower.contains("text/plain") || ct_lower.is_empty() {
-            return Some((body.as_bytes().to_vec(), ct, enc));
-        }
-        if ct_lower.contains("text/html") && best_html.is_none() {
-            best_html = Some((body.as_bytes().to_vec(), ct, enc));
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() || needle.len() > haystack.len() {
+        return None;
+    }
+    haystack.windows(needle.len()).position(|w| w == needle)
+}
+
+fn trim_ascii_crlf_start(mut bytes: &[u8]) -> &[u8] {
+    while let Some(&first) = bytes.first() {
+        if first == b'\r' || first == b'\n' {
+            bytes = &bytes[1..];
+        } else {
+            break;
         }
     }
-    best_html
+    bytes
+}
+
+fn trim_ascii_crlf_end(mut bytes: &[u8]) -> &[u8] {
+    while let Some(&last) = bytes.last() {
+        if last == b'\r' || last == b'\n' {
+            bytes = &bytes[..bytes.len() - 1];
+        } else {
+            break;
+        }
+    }
+    bytes
+}
+
+/// Pure byte-level multipart walker (never runs lossy UTF-8 on raw parts, preserving Big5/GBK/binary payloads).
+fn collect_multipart_parts(raw: &[u8], boundary: &str, depth: u8, out: &mut CollectedMime) {
+    if depth >= 4 {
+        return;
+    }
+    let marker = format!("--{boundary}");
+    let marker_bytes = marker.as_bytes();
+
+    let mut cursor = match find_bytes(raw, marker_bytes) {
+        Some(pos) => pos + marker_bytes.len(),
+        None => return,
+    };
+
+    while cursor < raw.len() {
+        let next_pos = find_bytes(&raw[cursor..], marker_bytes).map(|rel| cursor + rel);
+        let chunk = match next_pos {
+            Some(end) => &raw[cursor..end],
+            None => &raw[cursor..],
+        };
+
+        let trimmed = trim_ascii_crlf_start(chunk);
+        if !trimmed.starts_with(b"--") && !trimmed.is_empty() {
+            let split_at = find_bytes(trimmed, b"\r\n\r\n")
+                .map(|i| (i, 4))
+                .or_else(|| find_bytes(trimmed, b"\n\n").map(|i| (i, 2)));
+            if let Some((hdr_end, sep_len)) = split_at {
+                let hdr_text = String::from_utf8_lossy(&trimmed[..hdr_end]);
+                let hdrs = parse_headers(&hdr_text);
+                let body_bytes = trim_ascii_crlf_end(&trimmed[hdr_end + sep_len..]);
+                let ct = hdrs.get("content-type").cloned().unwrap_or_default();
+                let enc = hdrs.get("content-transfer-encoding").cloned().unwrap_or_default();
+                let ct_lower = ct.to_ascii_lowercase();
+
+                if ct_lower.contains("multipart/") {
+                    if let Some(nested_boundary) = extract_boundary(&ct) {
+                        collect_multipart_parts(body_bytes, &nested_boundary, depth + 1, out);
+                    }
+                } else if ct_lower.contains("text/plain") || ct_lower.is_empty() {
+                    if out.plain.is_none() {
+                        out.plain = Some(MimePart {
+                            bytes: body_bytes.to_vec(),
+                            content_type: ct,
+                            transfer_encoding: enc,
+                        });
+                    }
+                } else if ct_lower.contains("text/html") {
+                    if out.html.is_none() {
+                        out.html = Some(MimePart {
+                            bytes: body_bytes.to_vec(),
+                            content_type: ct,
+                            transfer_encoding: enc,
+                        });
+                    }
+                } else if ct_lower.starts_with("image/")
+                    && let Some(data_uri) = build_inline_image_data_uri(&ct_lower, &enc, body_bytes)
+                {
+                    if let Some(cid) = hdrs.get("content-id") {
+                        let key = cid.trim().trim_matches(['<', '>', '"', '\'']).to_ascii_lowercase();
+                        if !key.is_empty() {
+                            out.cid_images.insert(key, data_uri.clone());
+                        }
+                    }
+                    if out.inline_images.len() < 8 {
+                        out.inline_images.push(data_uri);
+                    }
+                }
+            }
+        }
+
+        match next_pos {
+            Some(pos) => cursor = pos + marker_bytes.len(),
+            None => break,
+        }
+    }
+}
+
+fn build_inline_image_data_uri(ct_lower: &str, transfer_encoding: &str, body_bytes: &[u8]) -> Option<String> {
+    let mime = ct_lower.split(';').next()?.trim();
+    if !matches!(mime, "image/jpeg" | "image/jpg" | "image/png" | "image/webp" | "image/gif") {
+        return None;
+    }
+    if !transfer_encoding.to_ascii_lowercase().contains("base64") {
+        return None;
+    }
+    // Cap inline base64 images (~135 KiB decoded) to keep WebView IPC fast.
+    let clean: String = body_bytes
+        .iter()
+        .filter(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+        .map(|&b| b as char)
+        .collect();
+    if clean.len() < 64 || clean.len() > 180_000 {
+        return None;
+    }
+    Some(format!("data:{mime};base64,{clean}"))
 }
 
 fn looks_like_html(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
-    lower.contains("<html") || lower.contains("<body") || lower.contains("<div") || lower.contains("<p>")
+    lower.contains("<html")
+        || lower.contains("<body")
+        || lower.contains("<div")
+        || lower.contains("<table")
+        || lower.contains("<p>")
+        || lower.contains("<img")
+}
+
+/// Extracts displayable image URLs (and resolved `cid:` inline images) from an HTML email body,
+/// filtering out 1×1 tracking pixels and tiny decorative icons.
+fn extract_html_images(html: &str, cid_images: &HashMap<String, String>) -> Vec<String> {
+    let mut results: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut i = 0;
+
+    while i < html.len() && results.len() < 8 {
+        let rest = &html[i..];
+        if rest.starts_with("<!--") {
+            if let Some(end) = rest.find("-->") {
+                i += end + 3;
+                continue;
+            }
+            break;
+        }
+        if rest.starts_with('<')
+            && rest.len() >= 5
+            && rest.as_bytes()[1..4].eq_ignore_ascii_case(b"img")
+            && matches!(rest.as_bytes()[4], b' ' | b'\t' | b'\r' | b'\n' | b'/')
+        {
+            if let Some(close) = rest.find('>') {
+                let tag = &rest[4..close];
+                if let Some(url) = resolve_img_tag(tag, cid_images)
+                    && seen.insert(url.clone())
+                {
+                    results.push(url);
+                }
+                i += close + 1;
+                continue;
+            }
+            break;
+        }
+        let ch = rest.chars().next().unwrap();
+        i += ch.len_utf8();
+    }
+
+    results
+}
+
+fn resolve_img_tag(tag: &str, cid_images: &HashMap<String, String>) -> Option<String> {
+    let raw_src = extract_html_attr(tag, "src").or_else(|| extract_html_attr(tag, "data-src"))?;
+    let src = decode_html_entities(&raw_src).trim().to_string();
+    if src.is_empty() {
+        return None;
+    }
+
+    if let Some(w) = extract_html_attr(tag, "width").and_then(|v| parse_leading_px(&v))
+        && w <= 24
+    {
+        return None;
+    }
+    if let Some(h) = extract_html_attr(tag, "height").and_then(|v| parse_leading_px(&v))
+        && h <= 24
+    {
+        return None;
+    }
+    if let Some(style) = extract_html_attr(tag, "style") {
+        let compact: String = style.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase();
+        if compact.contains("display:none")
+            || compact.contains("visibility:hidden")
+            || compact.contains("width:1px")
+            || compact.contains("height:1px")
+            || compact.contains("width:0")
+            || compact.contains("height:0")
+        {
+            return None;
+        }
+    }
+
+    let lower = src.to_ascii_lowercase();
+    if let Some(cid) = lower.strip_prefix("cid:") {
+        let key = cid.trim().trim_matches(['<', '>']);
+        return cid_images.get(key).cloned();
+    }
+    if lower.starts_with("data:image/") {
+        return (src.len() <= 180_000).then_some(src);
+    }
+    if !(lower.starts_with("https://") || lower.starts_with("http://")) {
+        return None;
+    }
+    if lower.contains("pixel.gif")
+        || lower.contains("spacer.gif")
+        || lower.contains("blank.gif")
+        || lower.contains("1x1.")
+        || lower.contains("/track/open")
+        || lower.contains("/wf/open")
+        || lower.contains("mailtrack")
+        || lower.contains("open.aspx")
+        || lower.contains("trk/open")
+    {
+        return None;
+    }
+    Some(src)
+}
+
+fn parse_leading_px(val: &str) -> Option<u32> {
+    let trimmed = val.trim();
+    if trimmed.ends_with('%') {
+        return None;
+    }
+    let digits: String = trimmed.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse::<u32>().ok()
+}
+
+fn extract_html_attr(tag: &str, attr_name: &str) -> Option<String> {
+    let bytes = tag.as_bytes();
+    let needle = attr_name.as_bytes();
+    let mut i = 0;
+    while i + needle.len() < bytes.len() {
+        let boundary_ok = i == 0 || bytes[i - 1].is_ascii_whitespace() || bytes[i - 1] == b'/' || bytes[i - 1] == b'"' || bytes[i - 1] == b'\'';
+        if boundary_ok && bytes[i..i + needle.len()].eq_ignore_ascii_case(needle) {
+            let mut j = i + needle.len();
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'=' {
+                j += 1;
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                if j >= bytes.len() {
+                    return None;
+                }
+                let rest = &tag[j..];
+                if let Some(q) = rest.strip_prefix('"') {
+                    let end = q.find('"').unwrap_or(q.len());
+                    return Some(q[..end].to_string());
+                } else if let Some(q) = rest.strip_prefix('\'') {
+                    let end = q.find('\'').unwrap_or(q.len());
+                    return Some(q[..end].to_string());
+                } else {
+                    let end = rest.find(|c: char| c.is_ascii_whitespace() || c == '>').unwrap_or(rest.len());
+                    return Some(rest[..end].to_string());
+                }
+            }
+        }
+        i += 1;
+    }
+    None
 }
 
 fn strip_html(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
-    let mut in_tag = false;
     let mut skip_block: Option<&str> = None;
-    let mut tag_buf = String::new();
+    let mut i = 0;
 
-    for ch in html.chars() {
-        if in_tag {
-            if ch == '>' {
-                in_tag = false;
-                let tag = tag_buf.trim().to_ascii_lowercase();
+    while i < html.len() {
+        let rest = &html[i..];
+        if rest.starts_with("<!--") {
+            if let Some(end) = rest.find("-->") {
+                i += end + 3;
+                continue;
+            }
+            break;
+        }
+        if rest.starts_with('<') {
+            if let Some(close) = rest.find('>') {
+                let raw_tag = rest[1..close].trim();
+                let tag_name: String = raw_tag
+                    .chars()
+                    .take_while(|c| !c.is_ascii_whitespace() && *c != '>')
+                    .collect::<String>()
+                    .to_ascii_lowercase();
                 if let Some(end_tag) = skip_block {
-                    if tag.starts_with(end_tag) {
+                    if tag_name == end_tag {
                         skip_block = None;
                     }
-                } else if tag.starts_with("style") {
+                } else if tag_name == "style" {
                     skip_block = Some("/style");
-                } else if tag.starts_with("script") {
+                } else if tag_name == "script" {
                     skip_block = Some("/script");
-                } else if tag.starts_with("br") || tag.starts_with("/p") || tag.starts_with("/div") || tag.starts_with("/tr") {
+                } else if tag_name == "title" {
+                    skip_block = Some("/title");
+                } else if matches!(
+                    tag_name.as_str(),
+                    "br" | "br/" | "/p" | "/div" | "/tr" | "/li" | "/h1" | "/h2" | "/h3" | "/h4" | "/h5" | "/h6" | "hr" | "hr/"
+                ) {
                     out.push('\n');
+                } else if matches!(tag_name.as_str(), "/td" | "/th") {
+                    out.push(' ');
                 }
-                tag_buf.clear();
-            } else if tag_buf.len() < 64 {
-                tag_buf.push(ch);
+                i += close + 1;
+                continue;
             }
-        } else if ch == '<' {
-            in_tag = true;
-            tag_buf.clear();
-        } else if skip_block.is_none() {
+            break;
+        }
+        let ch = rest.chars().next().unwrap();
+        if skip_block.is_none() {
             out.push(ch);
         }
+        i += ch.len_utf8();
     }
-    out.replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
+
+    clean_invisible_chars(&decode_html_entities(&out))
+}
+
+fn decode_html_entities(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut i = 0;
+    while i < input.len() {
+        let rest = &input[i..];
+        if rest.starts_with('&')
+            && let Some(semi) = rest[1..].find(';')
+            && semi > 0
+            && semi <= 16
+        {
+            let entity = &rest[1..1 + semi];
+            if let Some(decoded) = resolve_html_entity(entity) {
+                out.push_str(decoded.as_str());
+                i += semi + 2;
+                continue;
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+fn resolve_html_entity(entity: &str) -> Option<String> {
+    if let Some(num) = entity.strip_prefix('#') {
+        let code = if let Some(hex) = num.strip_prefix('x').or_else(|| num.strip_prefix('X')) {
+            u32::from_str_radix(hex, 16).ok()?
+        } else {
+            num.parse::<u32>().ok()?
+        };
+        if matches!(code, 0x00AD | 0x034F | 0x200B | 0x200C | 0x200D | 0xFEFF) {
+            return Some(String::new());
+        }
+        if code == 0x00A0 {
+            return Some(" ".into());
+        }
+        return char::from_u32(code).map(|c| c.to_string());
+    }
+    let named = match entity.to_ascii_lowercase().as_str() {
+        "nbsp" | "ensp" | "emsp" | "thinsp" => " ",
+        "amp" => "&",
+        "lt" => "<",
+        "gt" => ">",
+        "quot" => "\"",
+        "apos" => "'",
+        "zwnj" | "zwj" | "shy" | "lrm" | "rlm" => "",
+        "ndash" => "–",
+        "mdash" => "—",
+        "hellip" => "…",
+        "lsquo" => "‘",
+        "rsquo" => "’",
+        "ldquo" => "“",
+        "rdquo" => "”",
+        "bull" => "•",
+        "middot" => "·",
+        "copy" => "©",
+        "reg" => "®",
+        "trade" => "™",
+        "yen" => "¥",
+        "euro" => "€",
+        "pound" => "£",
+        "times" => "×",
+        "divide" => "÷",
+        "laquo" => "«",
+        "raquo" => "»",
+        _ => return None,
+    };
+    Some(named.to_string())
+}
+
+fn clean_invisible_chars(input: &str) -> String {
+    input
+        .chars()
+        .filter(|&c| !matches!(c, '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}' | '\u{034F}' | '\u{00AD}'))
+        .collect()
 }
 
 fn normalize_body_lines(text: &str) -> String {
@@ -1798,6 +2396,56 @@ mail_def : _nameless.m2 {
         );
         let text = extract_readable_body(raw.as_bytes(), "multipart/mixed; boundary=\"outer\"", "7bit");
         assert_eq!(text, "更新通知");
+    }
+
+    #[test]
+    fn decodes_big5_body_headers_and_raw_multipart_parts() {
+        // Real Big5 bytes for "親愛的" (BF CB B7 52 AA BA) and "臺幣轉帳金額" (BB 4F B9 F4 C2 E0 B1 62 AA F7 C3 42).
+        let big5_greeting: &[u8] = &[0xBF, 0xCB, 0xB7, 0x52, 0xAA, 0xBA, b' ', b'M', b'a', b'r', b'k'];
+        let text = extract_readable_body(big5_greeting, "text/plain; charset=\"big5\"", "8bit");
+        assert_eq!(text, "親愛的 Mark");
+
+        // Raw 8-bit Big5 inside a multipart HTML part with `<meta charset=big5>` fallback.
+        let mut raw_multipart = Vec::new();
+        raw_multipart.extend_from_slice(b"--bnd\r\nContent-Type: text/html; charset=big5\r\nContent-Transfer-Encoding: 8bit\r\n\r\n<p>");
+        raw_multipart.extend_from_slice(&[0xBB, 0x4F, 0xB9, 0xF4, 0xC2, 0xE0, 0xB1, 0x62, 0xAA, 0xF7, 0xC3, 0x42]);
+        raw_multipart.extend_from_slice(b"</p>\r\n--bnd--\r\n");
+        let parsed = extract_readable_body(&raw_multipart, "multipart/alternative; boundary=bnd", "7bit");
+        assert_eq!(parsed, "臺幣轉帳金額");
+
+        // RFC 2047 Big5 Base64 header ("親愛的" = v8u3Uqq6).
+        assert_eq!(decode_mime_words("=?BIG5?B?v8u3Uqq6?="), "親愛的");
+    }
+
+    #[test]
+    fn strips_html_entities_zwnj_truncated_qp_and_extracts_images() {
+        // Truncated QP tail (`=8`) after valid UTF-8 text must be dropped cleanly.
+        let qp_cut = b"Hello=20=E4=B8=96=E7=95=8C=8";
+        let text = extract_readable_body(qp_cut, "text/plain; charset=utf-8", "quoted-printable");
+        assert_eq!(text, "Hello 世界");
+
+        // Multipart/alternative: plain text body + HTML with real photo + 1x1 tracking pixel + `&zwnj;` preheader.
+        let raw = concat!(
+            "--mix\r\n",
+            "Content-Type: text/plain; charset=utf-8\r\n\r\n",
+            "Selfie post\r\n",
+            "--mix\r\n",
+            "Content-Type: text/html; charset=utf-8\r\n\r\n",
+            "<html><body>",
+            "<!-- MSO comment hidden -->",
+            "<p>Promo&zwnj;&zwnj;&#8204; &#x4E2D;&#25991;</p>",
+            "<img src=\"https://cdn.example.com/pixel.gif\" width=\"1\" height=\"1\" />",
+            "<img src=\"https://cdn.example.com/photo.jpg?a=1&amp;b=2\" width=\"600\" />",
+            "</body></html>\r\n",
+            "--mix--\r\n"
+        );
+        let (body, images) = extract_mail_content(raw.as_bytes(), "multipart/alternative; boundary=mix", "7bit");
+        assert_eq!(body, "Selfie post");
+        assert_eq!(images, vec!["https://cdn.example.com/photo.jpg?a=1&b=2".to_string()]);
+
+        // HTML-only email strips `&zwnj;` and decodes numeric entities cleanly.
+        let html_only = b"<p>UNIQLO&zwnj;&zwnj; &#x53F0;&#28771;</p>";
+        assert_eq!(extract_readable_body(html_only, "text/html; charset=utf-8", "7bit"), "UNIQLO 台灣");
     }
 
     #[test]

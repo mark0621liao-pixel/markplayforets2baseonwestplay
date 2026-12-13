@@ -95,6 +95,10 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
+### v2.5.6（2026-12-13）
+- **真實信箱多語編碼修正**：支援 Big5／GBK／Shift_JIS／EUC-KR／Windows-1252 等編碼轉碼，修正銀行通知信亂碼、`&zwnj;` 實體字元與截斷尾碼。
+- **信件圖片顯示與點擊放大**：自動擷取信件 HTML 與 `cid:` 內嵌圖片（過濾追蹤像素），在閱讀區直接顯示並支援點擊全螢幕放大檢視。
+
 ### v2.5.5（2026-12-13）
 - **2.5.4 fix（聯運水滴圖示與玩家名稱）**：放大聯運水滴圖示約 1.5 倍並提升深淺色地圖對比；新增 Convoy 聯運隊友真實玩家名稱讀取。
 

@@ -3,6 +3,23 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.6 (2026-12-13)
+### [zh-TW] 繁體中文
+- **真實信箱多語編碼與亂碼修正**：新增 Windows 原生字元集轉碼（Big5、GBK、Shift_JIS、EUC-KR、Windows-1252 等）與純位元組 MIME 分段切割，徹底解決台灣銀行通知信（如中國信託）與各類舊式郵件內文亂碼問題；同步完整解碼 HTML 實體並清除 `&zwnj;` 等隱形填充字元與截斷尾碼。
+- **信件內嵌圖片顯示**：自動擷取信件 HTML 外連圖與 `cid:` 內嵌圖片（智慧過濾 1×1 追蹤像素）並擴大內文讀取上限至 64 KiB，在訊息閱讀區直接瀏覽圖片，點擊還可全螢幕放大檢視。
+
+### [zh-CN] 简体中文
+- **真实邮箱多语编码与乱码修复**：新增 Windows 原生字符集转码（Big5、GBK、Shift_JIS、EUC-KR、Windows-1252 等）与纯字节 MIME 分段切割，彻底解决银行通知邮件与传统编码邮件正文乱码问题；同步完整解码 HTML 实体并清理 `&zwnj;` 等隐形填充字符与截断尾码。
+- **邮件图片显示**：自动提取邮件 HTML 图片与 `cid:` 内嵌图（智能过滤 1×1 追踪像素）并将正文抓取上限提升至 64 KiB，在信息阅读区直接浏览图片并支持点击全屏放大。
+
+### [ja] 日本語
+- **リアルメールの文字化け修正（多言語エンコード対応）**：Windows ネイティブ変換による Shift_JIS / ISO-2022-JP / Big5 / GBK / EUC-KR 等のデコードとバイト単位の MIME 分割に対応し、銀行通知などの文字化けを解消。`&zwnj;` 等の不可視文字や数値 HTML エンティティ、途切れた Quoted-Printable 末尾もクリーン化しました。
+- **メール内画像の表示対応**：HTML 画像や `cid:` 埋め込み画像を自動抽出（1×1 トラッキング画像を除外）して本文下に表示し、タップで拡大プレビューに対応しました。
+
+### [en] English
+- **Real Inbox Encoding & Garbled Text Fix**: Added native Windows charset decoding (Big5, GBK, Shift_JIS, EUC-KR, Windows-1252, UTF-16) and byte-safe multipart parsing to eliminate mojibake in legacy/banking emails, plus full HTML entity decoding, `&zwnj;` preheader cleanup, and truncated Quoted-Printable tail protection.
+- **Email Image Viewer**: Extracts and renders email HTML images and inline `cid:` attachments (automatically filtering out 1×1 tracking pixels, with expanded 64 KiB body fetch) right inside Messages, with tap-to-zoom full preview.
+
 ## 2.5.5 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **2.5.4 fix（聯運水滴圖示放大高對比＋真實玩家名稱讀取）**：修正淺色／深色地圖水滴圖示反差過低問題（淺色改為深墨黑＋白外框、深色改為純白＋深外框），放大圖示約 1.5 倍並上移名稱標籤；同步於 Convoy 聯運讀取隊友真實玩家名稱（讀不到才回退 `Convoy #N`）。

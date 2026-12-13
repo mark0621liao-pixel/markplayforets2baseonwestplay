@@ -58,6 +58,7 @@
 
 ## Änderungsprotokoll
 
+- **v2.5.6 (2026-12-13)**: Native Big5/GBK/Shift_JIS/Windows-1252-E-Mail-Dekodierung &amp; HTML-Entity-Bereinigung (behebt Zeichensalat in Bank-Mails) sowie E-Mail-Bildanzeige mit Tipp-Zoom.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — Größere, kontrastreiche Tropfen-Marker (~1,5×) für Hell-/Dunkelmodus und echte Convoy-Spielernamen.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — Filterproblem beim Auslesen von Convoy-Mitspielern behoben.
 - **v2.5.3 (2026-12-13)**: 2.5.2 fix — Nachrichten-Vorschau-Schalter auf `S`-Karten, konzentrische Display-Ecken und höherer Kontrast der Verschleiß-Badges im Hellmodus.
