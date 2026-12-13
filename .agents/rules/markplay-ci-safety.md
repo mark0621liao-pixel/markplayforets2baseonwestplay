@@ -81,3 +81,6 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
     - Windows PowerShell 搜尋全倉庫引用一律改用 `Get-ChildItem -Recurse | Select-String`，禁用 `**` 單層萬用字元。
     - 修改 `store.ts` `truckersmp` / `nearby` 邏輯時，必須區分 `server === 0`（Convoy）與 `server !== 0`（TruckersMP）並同步確認 `connectHost.test.ts`。
     - 擴充 `MapData` 欄位盡量宣告為可選（`?`）並同步更新 `style.test.ts`；MapLibre 數值型 layout/paint 屬性讀取 feature property 時一律包上 `['coalesce', ['to-number', ['get', ...]], 0]`。
+- **2026-12-13｜`2.5.0-beta.1`（`crates/mapdata/src/surface/mod.rs`）**：
+  - **原因**：將 `[f64; 2]` 陣列（`section.inner.unwrap_or([0.0, 0.0])`）誤以 tuple 語法 `let (inner_r, inner_l)` 解構，觸發 `E0308`。
+  - **新規則**：Rust 定長陣列 `[T; N]` 解構一律使用方括號 `let [a, b]`，提交前靜態檢查所有新增的 `let (` 解構是否對到 `[T; N]`。

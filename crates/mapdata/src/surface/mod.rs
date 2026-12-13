@@ -1449,7 +1449,7 @@ pub(crate) fn lane_marking_offsets(look: &RoadLook, section: &roads::Section) ->
     let mut out = Vec::new();
 
     if l > 0 && r > 0 {
-        let (inner_r, inner_l) = section.inner.unwrap_or([0.0, 0.0]);
+        let [inner_r, inner_l] = section.inner.unwrap_or([0.0, 0.0]);
         let divided = inner_r + inner_l > 0.5 || f64::from(look.offset) > 0.5;
         let r_base = if divided && inner_r <= 0.05 { f64::from(look.offset) } else { inner_r.max(0.0) };
         let l_base = if divided && inner_l <= 0.05 { f64::from(look.offset) } else { inner_l.max(0.0) };
