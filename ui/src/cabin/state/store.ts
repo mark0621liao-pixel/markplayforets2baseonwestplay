@@ -61,6 +61,8 @@ import {
   type MapPreset,
   moveCardOrder,
   normalizeMapPosition,
+  pinCardAt,
+  reorderCardTo,
   sanitizeDashboardLayout,
   type WidgetSize,
 } from '../dashboard/gridLayout'
@@ -157,6 +159,9 @@ interface CabinState {
    * like CarPlay's car button. Not kept: WestPlay comes back with every power-up, like CarPlay reconnecting.
    * Never on WestPlay's tablet, which is no truck's screen: nothing would show there (owner 2026-11-11).
    */
+  /** Transient live WYSIWYG edit mode for Dashboard cards (long-press any card or enter from Settings). */
+  dashboardEditing: boolean
+  setDashboardEditing(editing: boolean): void
   truckScreen: boolean
   navigate(action: NavigationAction): void
   setAppearanceMode(mode: AppearanceMode): void
@@ -166,6 +171,8 @@ interface CabinState {
   setMapPosition(position: MapPosition): void
   setCardSize(card: DashboardCardId, size: WidgetSize): void
   moveCard(card: DashboardCardId, delta: -1 | 1): void
+  reorderCard(card: DashboardCardId, target: DashboardCardId): void
+  pinCard(card: DashboardCardId, col: number, row: number): void
   setCardDetail<K extends keyof CardDetailOptions>(key: K, shown: boolean): void
   resetDashboardLayout(): void
   setMailBanner(on: boolean): void
@@ -274,6 +281,7 @@ export const useCabin = create<CabinState>()(
             ...state.dashboardLayout,
             mapSize,
             mapPosition: normalizeMapPosition(mapSize, state.dashboardLayout.mapPosition),
+            pins: {},
           },
         })),
       setMapPosition: (mapPosition) =>
@@ -281,6 +289,7 @@ export const useCabin = create<CabinState>()(
           dashboardLayout: {
             ...state.dashboardLayout,
             mapPosition: normalizeMapPosition(state.dashboardLayout.mapSize, mapPosition),
+            pins: {},
           },
         })),
       setCardSize: (card, size) =>
@@ -295,7 +304,20 @@ export const useCabin = create<CabinState>()(
           dashboardLayout: {
             ...state.dashboardLayout,
             order: moveCardOrder(state.dashboardLayout.order, card, delta),
+            pins: {},
           },
+        })),
+      reorderCard: (card, target) =>
+        set((state) => ({
+          dashboardLayout: {
+            ...state.dashboardLayout,
+            order: reorderCardTo(state.dashboardLayout.order, card, target),
+            pins: {},
+          },
+        })),
+      pinCard: (card, col, row) =>
+        set((state) => ({
+          dashboardLayout: pinCardAt(state.dashboardLayout, card, col, row),
         })),
       setCardDetail: (key, shown) =>
         set((state) => ({
@@ -369,6 +391,8 @@ export const useCabin = create<CabinState>()(
           const next = power(state.power, event)
           return { power: next, truckScreen: next.phase === 'off' ? false : state.truckScreen }
         }),
+      dashboardEditing: false,
+      setDashboardEditing: (dashboardEditing) => set({ dashboardEditing }),
       truckScreen: false,
       setTruckScreen: (truckScreen) =>
         set({ truckScreen: truckScreen && useLive.getState().screenLayout !== 'tablet' }),

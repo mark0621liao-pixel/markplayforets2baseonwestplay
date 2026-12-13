@@ -18,16 +18,8 @@ import {
   useSafari,
 } from '../safari/safari'
 import { timeframeName } from '../safari/SafariApp'
-import { type DashboardWidget, useCabin, useLive } from '../../state/store'
-import {
-  availablePositions,
-  type CardDetailOptions,
-  MAP_PRESETS,
-  type MapPosition,
-  type MapPreset,
-  WIDGET_SIZES,
-  type WidgetSize,
-} from '../../dashboard/gridLayout'
+import { go, useCabin, useLive } from '../../state/store'
+import type { CardDetailOptions } from '../../dashboard/gridLayout'
 import { CURRENCY_SETTINGS, currencyOptionLabel, currencyShortLabel } from '../vehicle/units'
 import { useText } from '../../state/text'
 import { TEXT_SIZES } from '../../state/textSize'
@@ -543,15 +535,10 @@ const THUMBNAIL_WIDTH = 600
 function DashboardPage() {
   const text = useText()
   const isZh = text.locale.toLowerCase().startsWith('zh')
-  const widgets = useCabin((state) => state.dashboardWidgets)
-  const setWidget = useCabin((state) => state.setDashboardWidget)
   const layout = useCabin((state) => state.dashboardLayout)
-  const setMapPreset = useCabin((state) => state.setMapPreset)
-  const setMapPosition = useCabin((state) => state.setMapPosition)
-  const setCardSize = useCabin((state) => state.setCardSize)
-  const moveCard = useCabin((state) => state.moveCard)
   const setCardDetail = useCabin((state) => state.setCardDetail)
   const resetDashboardLayout = useCabin((state) => state.resetDashboardLayout)
+  const setDashboardEditing = useCabin((state) => state.setDashboardEditing)
   const mailBanner = useCabin((state) => state.mailBanner)
   const setMailBanner = useCabin((state) => state.setMailBanner)
   const mapGrows = useCabin((state) => state.mapGrows)
@@ -565,32 +552,6 @@ function DashboardPage() {
   const targetFps = useCabin((state) => state.targetFps)
   const setTargetFps = useCabin((state) => state.setTargetFps)
 
-  const names: Record<DashboardWidget, string> = {
-    nowPlaying: text.nowPlaying,
-    destination: text.destination,
-    vehicle: text.markplay.settings.vehicleWidget,
-    weather: text.apps.weather,
-    messages: text.apps.messages,
-  }
-  const mapPresetLabels: Record<MapPreset, string> = {
-    '4x4': isZh ? '預設 4×4' : 'Default 4×4',
-    '3x4': isZh ? '半屏 3×4' : 'Half 3×4',
-    '6x3': isZh ? '橫幅 6×3' : 'Wide 6×3',
-    '6x4': isZh ? '滿屏 6×4' : 'Full 6×4',
-  }
-  const mapPosLabels: Record<MapPosition, string> = {
-    left: isZh ? '靠左' : 'Left',
-    right: isZh ? '靠右' : 'Right',
-    top: isZh ? '上方' : 'Top',
-    bottom: isZh ? '下方' : 'Bottom',
-  }
-  const sizeLabels: Record<WidgetSize, string> = {
-    S: 'S',
-    M: 'M',
-    L: 'L',
-    XL: 'XL',
-  }
-  const positions = availablePositions(layout.mapSize)
   const detailRows: { key: keyof CardDetailOptions; label: string }[] = [
     { key: 'nowPlayingControls', label: isZh ? '正在播放：播放控制鈕' : 'Now Playing: Playback Controls' },
     { key: 'nowPlayingArtist', label: isZh ? '正在播放：藝人名稱' : 'Now Playing: Artist Name' },
@@ -605,106 +566,26 @@ function DashboardPage() {
   return (
     <Page title={text.settings.dashboard}>
       <Group
-        header={isZh ? '地圖網格（6×4 自由桌面）' : 'Map Grid (6×4 Free Desktop)'}
+        header={isZh ? '首頁版面與小卡排版' : 'Dashboard Layout & Widgets'}
         footer={
           isZh
-            ? '導航轉彎提示會自動去背疊在地圖右上角，不額外佔用桌面格位。'
-            : 'Turn-by-turn guidance floats transparently in the map’s top-right corner without taking extra grid slots.'
+            ? '在首頁長按任一張小卡即可像 App 圖示一樣拖曳移動、現場切換 S / M / L / XL 尺寸、隱藏小卡或調整地圖比例。'
+            : 'Long-press any widget directly on the Dashboard to drag and move it, resize S / M / L / XL live, hide/restore cards, or resize the map.'
         }
       >
-        <div className="settings-row settings-grid-row">
-          <span className="settings-label">{isZh ? '地圖尺寸' : 'Map Size'}</span>
-          <div className="settings-seg">
-            {MAP_PRESETS.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className={`settings-seg-btn${layout.mapSize === preset ? ' on' : ''}`}
-                onClick={() => setMapPreset(preset)}
-              >
-                {mapPresetLabels[preset]}
-              </button>
-            ))}
-          </div>
-        </div>
-        {positions.length > 1 && (
-          <div className="settings-row settings-grid-row">
-            <span className="settings-label">{isZh ? '地圖位置' : 'Map Position'}</span>
-            <div className="settings-seg">
-              {positions.map((pos) => (
-                <button
-                  key={pos}
-                  type="button"
-                  className={`settings-seg-btn${layout.mapPosition === pos ? ' on' : ''}`}
-                  onClick={() => setMapPosition(pos)}
-                >
-                  {mapPosLabels[pos]}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </Group>
-
-      <Group
-        header={isZh ? '桌面小卡順序與尺寸（S 1×1 / M 2×1 / L 2×2 / XL 3×2）' : 'Widget Cards (S 1×1 / M 2×1 / L 2×2 / XL 3×2)'}
-        footer={
-          isZh
-            ? 'S 小方塊可兩張並排；剩餘空間不足時會自動防破版縮放。'
-            : 'Small (1×1) squares pair side by side; oversized cards scale down safely to prevent overlap.'
-        }
-      >
-        {layout.order.map((widget, index) => (
-          <div key={widget} className="settings-row settings-card-row">
-            <div className="settings-card-main">
-              <div className="settings-card-order">
-                <button
-                  type="button"
-                  className="settings-order-btn"
-                  aria-label="Move up"
-                  disabled={index === 0}
-                  onClick={() => moveCard(widget, -1)}
-                >
-                  ▲
-                </button>
-                <button
-                  type="button"
-                  className="settings-order-btn"
-                  aria-label="Move down"
-                  disabled={index === layout.order.length - 1}
-                  onClick={() => moveCard(widget, 1)}
-                >
-                  ▼
-                </button>
-              </div>
-              <span className="settings-label">{names[widget]}</span>
-            </div>
-            <div className="settings-card-actions">
-              <div className="settings-seg compact">
-                {WIDGET_SIZES.map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    className={`settings-seg-btn${layout.sizes[widget] === sz ? ' on' : ''}`}
-                    onClick={() => setCardSize(widget, sz)}
-                  >
-                    {sizeLabels[sz]}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-label={names[widget]}
-                aria-checked={widgets[widget]}
-                className={widgets[widget] ? 'settings-switch on' : 'settings-switch'}
-                onClick={() => setWidget(widget, !widgets[widget])}
-              >
-                <span className="settings-switch-knob" />
-              </button>
-            </div>
-          </div>
-        ))}
+        <button
+          type="button"
+          className="settings-row settings-action"
+          onClick={() => {
+            setDashboardEditing(true)
+            go({ type: 'showDashboard' })
+          }}
+        >
+          {isZh ? '前往首頁編輯小卡與地圖版面' : 'Edit Widgets & Map on Dashboard'}
+        </button>
+        <button type="button" className="settings-row settings-action" onClick={resetDashboardLayout}>
+          {isZh ? '一鍵還原預設版面' : 'Reset Default Dashboard Layout'}
+        </button>
       </Group>
 
       <Group header={isZh ? '小卡細項顯示' : 'Card Detail Options'}>
@@ -724,12 +605,6 @@ function DashboardPage() {
           on={mailBanner}
           onToggle={setMailBanner}
         />
-      </Group>
-
-      <Group>
-        <button type="button" className="settings-row settings-action" onClick={resetDashboardLayout}>
-          {isZh ? '一鍵還原預設版面' : 'Reset Default Dashboard Layout'}
-        </button>
       </Group>
 
       <Group footer={text.settings.mapWhileDrivingFooter}>

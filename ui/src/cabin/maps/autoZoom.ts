@@ -46,17 +46,23 @@ const PEER_ENTER_M = 190
 const PEER_EXIT_M = 250
 /** Minimum truck speed (m/s, ~18 km/h) before smart auto-zoom engages. */
 const MIN_SPEED_MPS = 5
-/** Distance hysteresis thresholds (metres) for guided interchange maneuvers. */
-const GUIDANCE_ENTER_M = 450
-const GUIDANCE_EXIT_M = 560
+/** Distance hysteresis thresholds (metres) for guided highway exits / roundabouts / chained turns. */
+const GUIDANCE_ENTER_M = 400
+const GUIDANCE_EXIT_M = 520
+/** Distance hysteresis thresholds (metres) for standard turns (works reliably on mod maps too). */
+const TURN_ENTER_M = 280
+const TURN_EXIT_M = 360
 /** Extra margin around precomputed map interchange hotspots (metres). */
 const HOTSPOT_ENTER_PAD_M = 120
 const HOTSPOT_EXIT_PAD_M = 210
 /** Minimum dwell time (ms) after entering a zoom state before stepping back out. */
 const MIN_HOLD_MS = 2500
-/** Target close-up zooms in MapLibre units. */
-export const PEER_CLOSEUP_ZOOM = 18.0
-export const INTERCHANGE_CLOSEUP_ZOOM = 17.4
+/** Target close-up zooms in MapLibre units (floor zoom when moving fast). */
+export const PEER_CLOSEUP_ZOOM = 18.5
+export const INTERCHANGE_CLOSEUP_ZOOM = 18.1
+/** Minimum relative zoom increase so the map scale visibly enlarges even at low/medium speeds. */
+export const PEER_MIN_BOOST = 1.65
+export const INTERCHANGE_MIN_BOOST = 1.35
 
 function sameDirectionPeerNear(
   self: SmartZoomInput['self'],
@@ -79,7 +85,7 @@ function sameDirectionPeerNear(
   return false
 }
 
-function isInterchangeTurn(guidance: Guidance): boolean {
+function isComplexInterchangeTurn(guidance: Guidance): boolean {
   const { step, then } = guidance
   if (step.kind !== 'turn') return false
   const k = step.maneuver.turn
@@ -89,9 +95,12 @@ function isInterchangeTurn(guidance: Guidance): boolean {
   return then !== null
 }
 
-function guidedInterchangeNear(guidance: Guidance | null, maxDist: number): boolean {
-  if (!guidance) return false
-  return isInterchangeTurn(guidance) && guidance.distance <= maxDist
+function guidedTurnNear(guidance: Guidance | null, complexMaxDist: number, standardMaxDist: number): boolean {
+  if (!guidance || guidance.step.kind !== 'turn') return false
+  if (isComplexInterchangeTurn(guidance)) {
+    return guidance.distance <= complexMaxDist
+  }
+  return guidance.distance <= standardMaxDist
 }
 
 function hotspotInterchangeNear(
@@ -112,26 +121,26 @@ function hotspotInterchangeNear(
 }
 
 /**
- * Evaluates smart auto-zoom state and returns `{ state, targetZoom }` where `targetZoom` is `null`
+ * Evaluates smart auto-zoom state and returns `{ state, targetZoom, boost }` where `targetZoom` is `null`
  * when normal speed/manual zoom should govern.
  */
 export function stepSmartZoom(
   prev: SmartZoomState,
   input: SmartZoomInput,
-): { state: SmartZoomState; targetZoom: number | null } {
+): { state: SmartZoomState; targetZoom: number | null; boost: number } {
   if (!input.enabled) {
-    return { state: INITIAL_SMART_ZOOM_STATE, targetZoom: null }
+    return { state: INITIAL_SMART_ZOOM_STATE, targetZoom: null, boost: 0 }
   }
 
   const peerEnter = sameDirectionPeerNear(input.self, input.peers, PEER_ENTER_M)
   const peerKeep = prev.reason === 'peer' && sameDirectionPeerNear(input.self, input.peers, PEER_EXIT_M)
 
   const interchangeEnter =
-    guidedInterchangeNear(input.guidance, GUIDANCE_ENTER_M) ||
+    guidedTurnNear(input.guidance, GUIDANCE_ENTER_M, TURN_ENTER_M) ||
     hotspotInterchangeNear(input.self, input.interchanges, HOTSPOT_ENTER_PAD_M)
   const interchangeKeep =
     prev.reason === 'interchange' &&
-    (guidedInterchangeNear(input.guidance, GUIDANCE_EXIT_M) ||
+    (guidedTurnNear(input.guidance, GUIDANCE_EXIT_M, TURN_EXIT_M) ||
       hotspotInterchangeNear(input.self, input.interchanges, HOTSPOT_EXIT_PAD_M))
 
   const heldLongEnough = input.nowMs - prev.enteredAtMs >= MIN_HOLD_MS
@@ -140,10 +149,11 @@ export function stepSmartZoom(
     return {
       state: { reason: 'peer', enteredAtMs: prev.reason === 'peer' ? prev.enteredAtMs : input.nowMs },
       targetZoom: PEER_CLOSEUP_ZOOM,
+      boost: PEER_MIN_BOOST,
     }
   }
   if (prev.reason === 'peer' && (peerKeep || !heldLongEnough)) {
-    return { state: prev, targetZoom: PEER_CLOSEUP_ZOOM }
+    return { state: prev, targetZoom: PEER_CLOSEUP_ZOOM, boost: PEER_MIN_BOOST }
   }
 
   if (interchangeEnter) {
@@ -153,11 +163,12 @@ export function stepSmartZoom(
         enteredAtMs: prev.reason === 'interchange' ? prev.enteredAtMs : input.nowMs,
       },
       targetZoom: INTERCHANGE_CLOSEUP_ZOOM,
+      boost: INTERCHANGE_MIN_BOOST,
     }
   }
   if (prev.reason === 'interchange' && (interchangeKeep || !heldLongEnough)) {
-    return { state: prev, targetZoom: INTERCHANGE_CLOSEUP_ZOOM }
+    return { state: prev, targetZoom: INTERCHANGE_CLOSEUP_ZOOM, boost: INTERCHANGE_MIN_BOOST }
   }
 
-  return { state: INITIAL_SMART_ZOOM_STATE, targetZoom: null }
+  return { state: INITIAL_SMART_ZOOM_STATE, targetZoom: null, boost: 0 }
 }

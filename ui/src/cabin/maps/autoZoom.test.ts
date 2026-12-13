@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   INITIAL_SMART_ZOOM_STATE,
   INTERCHANGE_CLOSEUP_ZOOM,
+  INTERCHANGE_MIN_BOOST,
   PEER_CLOSEUP_ZOOM,
+  PEER_MIN_BOOST,
   stepSmartZoom,
 } from './autoZoom'
 import type { Guidance } from './guidance'
@@ -122,5 +124,35 @@ describe('smart auto-zoom', () => {
     })
     expect(off.state.reason).toBe('none')
     expect(off.targetZoom).toBeNull()
+    expect(off.boost).toBe(0)
+  })
+
+  it('zooms in with a relative boost for standard guided turns (mod maps) as well as peers', () => {
+    const standardTurn: Guidance = {
+      step: { kind: 'turn', maneuver: { node: 0, turn: 'left', angle: -90, exit: null } },
+      then: null,
+      distance: 220,
+    }
+    const turned = stepSmartZoom(INITIAL_SMART_ZOOM_STATE, {
+      enabled: true,
+      nowMs: 1000,
+      self: SELF_MOVING,
+      peers: [],
+      guidance: standardTurn,
+      interchanges: [],
+    })
+    expect(turned.state.reason).toBe('interchange')
+    expect(turned.targetZoom).toBe(INTERCHANGE_CLOSEUP_ZOOM)
+    expect(turned.boost).toBe(INTERCHANGE_MIN_BOOST)
+
+    const peer = stepSmartZoom(INITIAL_SMART_ZOOM_STATE, {
+      enabled: true,
+      nowMs: 1000,
+      self: SELF_MOVING,
+      peers: [{ x: 0, z: -120, heading: 0 }],
+      guidance: null,
+      interchanges: [],
+    })
+    expect(peer.boost).toBe(PEER_MIN_BOOST)
   })
 })

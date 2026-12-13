@@ -92,7 +92,8 @@ const PITCH = 52
 const PUCK_FROM_TOP = 0.66
 /** How quickly the map turns after the truck (ms): slow enough to feel calm, quick enough to keep up. */
 const BEARING_TAU_MS = 450
-const ZOOM_TAU_MS = 1500
+const ZOOM_TAU_MS = 1400
+const SMART_ZOOM_IN_TAU_MS = 650
 const SAMPLES_KEPT = 8
 /** Place names' type size (a second line smaller: labelLines; both times the player's text size,
  * `nameScale`), and halo (maps.css), and the space kept between two names, pixels. */
@@ -1254,7 +1255,7 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
   })
   target.smartZoom = smart.state
   const baseZoom = baseFollowZoom(truck.speed)
-  const smartBoost = smart.targetZoom !== null ? Math.max(0, smart.targetZoom - baseZoom) : 0
+  const smartBoost = smart.targetZoom !== null ? Math.max(smart.boost, smart.targetZoom - baseZoom) : 0
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, baseZoom + smartBoost + target.zoomOffset))
   const height = map.getContainer().clientHeight
   // Behind the truck: facing its way, tilted, the truck low on the screen. North up: from above, the truck in
@@ -1278,10 +1279,11 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
     return
   }
 
+  const zoomTau = smartBoost > 0 && target.camera && zoom > target.camera.zoom ? SMART_ZOOM_IN_TAU_MS : ZOOM_TAU_MS
   target.camera = target.camera
     ? {
         bearing: dampBearing(target.camera.bearing, wanted.bearing, dt, BEARING_TAU_MS),
-        zoom: damp(target.camera.zoom, zoom, dt, ZOOM_TAU_MS),
+        zoom: damp(target.camera.zoom, zoom, dt, zoomTau),
       }
     : { bearing: wanted.bearing, zoom }
   // Held still while a button is down, so a drag can start (moving the camera cancels it).

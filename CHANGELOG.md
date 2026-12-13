@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.2 (2026-12-13)
+### [zh-TW] 繁體中文
+- **2.5.0 fix 2（首頁小卡直覺編輯）**：改為跟 App 圖示一樣在首頁**長按任一張小卡**即可拖曳換位、現場直接點選 `S / M / L / XL` 調整大小、隱藏／加回小卡與切換地圖比例，並將設定頁面精簡。
+- **小卡圓角與顯示修正**：修正 `1×1` 小卡圓角過大導致天氣地名、月亮圖示與訊息未讀徽章被切到的問題；修正 Gmail IMAP 區段回傳順序導致訊息顯示 `Unknown / (No Subject)` 的問題。
+- **地圖過橋道路與智慧放大修正**：修正模組地圖（如日本地圖）過橋時因縮放切換或 3D 橋體深度遮擋導致橋面道路／路線消失的問題；智慧放大改為相對放大比例尺並支援一般導航轉彎，拉近更明顯流暢。
+
+### [zh-CN] 简体中文
+- **2.5.0 fix 2（首页小卡直觉编辑）**：支持像 App 图标一样在首页**长按任意小卡**直接拖动换位、现场点击 `S / M / L / XL` 调整尺寸、隐藏／恢复小卡与切换地图比例，并精简设置页面。
+- **小卡圆角与邮件解析修复**：修复 `1×1` 小卡圆角过大导致天气地名、月亮图标与消息未读徽章被裁切的问题；修复 Gmail IMAP 区段返回顺序导致邮件显示 `Unknown / (No Subject)` 的问题。
+- **地图过桥道路与智慧放大修复**：修复模组地图（如日本地图）过桥时因缩放切换或 3D 桥体深度遮挡导致桥面道路／路线消失的问题；智慧放大改为相对放大比例尺并支持普通导航转弯，拉近更明显流畅。
+
+### [ja] 日本語
+- **2.5.0 fix 2（ホームウィジェット直感編集）**：アプリアイコンと同様にホーム上で**ウィジェットを長押し**してドラッグ移動・その場で `S / M / L / XL` サイズ切替・非表示／再表示・マップ比率変更に対応し、設定画面を簡素化。
+- **小カード角丸とメール表示修正**：`1×1` カードで地名・アイコン・未読バッジが角丸に切れる不具合と、Gmail IMAP のレスポンス順による `Unknown / (No Subject)` 表示を修正。
+- **橋の道路消失＆スマートズーム改善**：日本マップ等の MOD マップで橋を渡る際に道路やルートが消える WebGL 描画不具合を修正し、一般右左折にも対応した分かりやすい相対ズーム拡大へ調整。
+
+### [en] English
+- **2.5.0 fix 2 (Direct Dashboard Widget Editing)**: Long-press any widget right on the Dashboard (just like Home app icons) to drag/reorder, resize `S / M / L / XL` live on the card, hide/restore widgets, and adjust map size without digging through Settings.
+- **Small Card Corners & Gmail IMAP Fix**: Fixed oversized corner radius clipping text/badges on `1×1` cards and fixed Gmail IMAP reversed `BODY[TEXT]`/`HEADER` ordering that caused `Unknown / (No Subject)` messages.
+- **Bridge Road Visibility & Smart Zoom**: Fixed disappearing bridge roads/routes on mod maps (e.g. Project Japan) caused by low-zoom flat-surface hiding and 3D bridge-mesh depth occlusion; upgraded smart zoom with relative scale boost and standard turn support.
+
 ## 2.5.1 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **2.5.0 fix（伴生視窗信箱說明按鈕修正）**：修正「帳號 → 真實信箱」設定教學中「開啟 Google 應用程式密碼頁面」按鈕文字過長導致撐破高度與右側裁切的問題，並將網址獨立顯示於按鈕下方。

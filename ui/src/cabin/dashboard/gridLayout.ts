@@ -270,6 +270,56 @@ export function moveCardOrder(
   return copy
 }
 
+/** Moves `moving` directly to `target`'s slot in `order` (drag-and-drop / tap-to-swap on the Dashboard). */
+export function reorderCardTo(
+  order: readonly DashboardCardId[],
+  moving: DashboardCardId,
+  target: DashboardCardId,
+): DashboardCardId[] {
+  if (moving === target) return [...order]
+  const copy = [...order]
+  const from = copy.indexOf(moving)
+  const to = copy.indexOf(target)
+  if (from === -1 || to === -1) return copy
+  copy.splice(from, 1)
+  copy.splice(to, 0, moving)
+  return copy
+}
+
+/** Pins `card` to a specific 1-based `(col, row)` grid slot if it fits without overlapping the map. */
+export function pinCardAt(
+  layout: DashboardLayout,
+  card: DashboardCardId,
+  col: number,
+  row: number,
+): DashboardLayout {
+  const map = mapRectFor(layout.mapSize, layout.mapPosition)
+  const requested = layout.sizes[card] ?? DEFAULT_DASHBOARD_LAYOUT.sizes[card]
+  const { colSpan, rowSpan } = sizeSpan(requested)
+  const clampedCol = Math.max(1, Math.min(GRID_COLS - colSpan + 1, Math.round(col)))
+  const clampedRow = Math.max(1, Math.min(GRID_ROWS - rowSpan + 1, Math.round(row)))
+  const candidate: GridRect = { col: clampedCol, row: clampedRow, colSpan, rowSpan }
+  if (rectsOverlap(candidate, map)) {
+    return layout
+  }
+  const nextPins: Partial<Record<DashboardCardId, CardPin>> = {}
+  for (const [id, pin] of Object.entries(layout.pins) as [DashboardCardId, CardPin | undefined][]) {
+    if (!pin || id === card) continue
+    const otherSpan = sizeSpan(layout.sizes[id] ?? DEFAULT_DASHBOARD_LAYOUT.sizes[id])
+    const otherRect: GridRect = { col: pin.col, row: pin.row, ...otherSpan }
+    if (!rectsOverlap(candidate, otherRect)) {
+      nextPins[id] = pin
+    }
+  }
+  nextPins[card] = { col: clampedCol, row: clampedRow }
+  const nextOrder = [card, ...layout.order.filter((id) => id !== card)]
+  return {
+    ...layout,
+    order: nextOrder,
+    pins: nextPins,
+  }
+}
+
 export function cycleWidgetSize(size: WidgetSize): WidgetSize {
   const idx = WIDGET_SIZES.indexOf(size)
   return WIDGET_SIZES[(idx + 1) % WIDGET_SIZES.length]

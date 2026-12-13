@@ -532,9 +532,12 @@ export function buildingMeshes(map: maplibregl.Map, address: string, appearance:
           drawn += run.count
         }
         if (tile.bridgeArray && !flat) {
+          // Do not write bridge-structure depth so overhead trusses/arches/decks never depth-cull the road on the bridge.
+          gl.depthMask(false)
           gl.bindVertexArray(tile.bridgeArray)
           gl.uniform1f(uniforms.u_bridge, 1)
           gl.drawArrays(gl.TRIANGLES, 0, tile.bridge.length / 3)
+          gl.depthMask(true)
         }
       }
       gl.bindVertexArray(null)

@@ -270,6 +270,7 @@ export function raisedRoads(map: maplibregl.Map, address: string, appearance: ()
   let attributes: Record<string, number> = {}
   let changed = 0
   let showing = true
+  let flatHidden = false
   let main: ArrayLike<number> | null = null
   let route: {
     program: WebGLProgram
@@ -315,7 +316,7 @@ export function raisedRoads(map: maplibregl.Map, address: string, appearance: ()
         const base = new DataView(bytes).getFloat32(4, true)
         const vertices = new Uint16Array(bytes, HEADER_BYTES)
         tiles.set(key, { x, y, base, ends, vertices, cells: null, array: null, buffer: null })
-        flatCopy(x, y, showing)
+        flatCopy(x, y, flatHidden)
         changed++
         map.triggerRepaint()
       })
@@ -330,6 +331,12 @@ export function raisedRoads(map: maplibregl.Map, address: string, appearance: ()
     for (const sourceLayer of ['surface', 'surface_edge']) {
       map.setFeatureState({ source: SURFACE_SOURCE, sourceLayer, id }, { raised })
     }
+  }
+
+  function syncFlatCopies(hide: boolean) {
+    if (hide === flatHidden) return
+    flatHidden = hide
+    for (const tile of tiles.values()) flatCopy(tile.x, tile.y, hide)
   }
 
   function drop(key: Key, tile: Tile) {
@@ -450,7 +457,11 @@ export function raisedRoads(map: maplibregl.Map, address: string, appearance: ()
   }
 
   function update(now: number) {
-    if (now - looked < LOOK_EVERY_MS || !known || !showing || map.getZoom() < RISE_ZOOMS[0]) return
+    if (!showing || map.getZoom() < RISE_ZOOMS[0]) {
+      syncFlatCopies(false)
+      return
+    }
+    if (now - looked < LOOK_EVERY_MS || !known) return
     looked = now
     const { lng, lat } = map.getCenter()
     const middle = [
@@ -525,7 +536,9 @@ export function raisedRoads(map: maplibregl.Map, address: string, appearance: ()
       const gl = raw as WebGL2RenderingContext
       const zoom = map.getZoom()
       main = args.defaultProjectionData.mainMatrix
-      if (zoom < RISE_ZOOMS[0] || !program || tiles.size === 0) return
+      const active = showing && zoom >= RISE_ZOOMS[0] && Boolean(program) && tiles.size > 0
+      syncFlatCopies(active)
+      if (!active || !program) return
       const colours = raisedColours(appearance(), zoom)
       const shown = inView()
       gl.useProgram(program)
@@ -614,6 +627,8 @@ export function raisedRoads(map: maplibregl.Map, address: string, appearance: ()
       gl.uniform1f(route.uniforms.u_rise, riseAt(zoom))
       gl.bindVertexArray(route.array)
       overTheMap(gl)
+      // Route stays visible above bridge trusses and decks just like MapLibre's flat route layer.
+      gl.disable(gl.DEPTH_TEST)
       for (const [colour, width] of [
         [colours.casing, routeWidth(zoom) + ROUTE_CASING],
         [colours.fill, routeWidth(zoom)],
@@ -628,7 +643,9 @@ export function raisedRoads(map: maplibregl.Map, address: string, appearance: ()
 
   function applyShown() {
     if (map.getLayer(RAISED_LAYER)) map.setLayoutProperty(RAISED_LAYER, 'visibility', showing ? 'visible' : 'none')
-    for (const tile of tiles.values()) flatCopy(tile.x, tile.y, showing)
+    const hide = showing && map.getZoom() >= RISE_ZOOMS[0]
+    flatHidden = hide
+    for (const tile of tiles.values()) flatCopy(tile.x, tile.y, hide)
   }
 
   function setShown(shown: boolean) {

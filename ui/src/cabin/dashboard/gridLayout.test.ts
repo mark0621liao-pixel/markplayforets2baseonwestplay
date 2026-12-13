@@ -10,7 +10,9 @@ import {
   isWithinGrid,
   MAP_PRESETS,
   moveCardOrder,
+  pinCardAt,
   rectsOverlap,
+  reorderCardTo,
   resolveDashboardGrid,
   sanitizeDashboardLayout,
 } from './gridLayout'
@@ -148,5 +150,21 @@ describe('6×4 dashboard grid layout engine', () => {
     expect(moveCardOrder(clean.order, 'messages', 1)[1]).toBe('messages')
     expect(cycleWidgetSize('S')).toBe('M')
     expect(cycleWidgetSize('XL')).toBe('S')
+
+    expect(reorderCardTo(clean.order, 'weather', 'messages')).toEqual([
+      'weather',
+      'messages',
+      'nowPlaying',
+      'destination',
+      'vehicle',
+    ])
+
+    const pinned = pinCardAt(cloneDefaultLayout(), 'weather', 5, 1)
+    expect(pinned.pins.weather).toEqual({ col: 5, row: 1 })
+    const resolvedPinned = resolveDashboardGrid(pinned, ['weather', 'nowPlaying', 'messages'])
+    expect(resolvedPinned.cards.find((c) => c.id === 'weather')!.rect).toEqual({ col: 5, row: 1, colSpan: 1, rowSpan: 1 })
+    // Attempting to pin over the map (col 1, row 1) is ignored cleanly.
+    const blocked = pinCardAt(cloneDefaultLayout(), 'weather', 1, 1)
+    expect(blocked.pins.weather).toBeUndefined()
   })
 })

@@ -749,8 +749,7 @@ fn parse_fetch_record(rec: &ImapRecord) -> Option<MailItem> {
         .is_some_and(|flags| flags.to_ascii_lowercase().contains("\\seen"));
     let internal_date = extract_quoted_after(&rec.line, "INTERNALDATE ").unwrap_or_default();
 
-    let header_bytes = rec.literals.first().map(Vec::as_slice).unwrap_or(&[]);
-    let body_bytes = rec.literals.get(1).map(Vec::as_slice).unwrap_or(&[]);
+    let (header_bytes, body_bytes) = pick_fetch_literals(rec);
 
     let headers = parse_headers(&String::from_utf8_lossy(header_bytes));
     let raw_from = headers.get("from").map(String::as_str).unwrap_or("");
@@ -782,6 +781,54 @@ fn parse_fetch_record(rec: &ImapRecord) -> Option<MailItem> {
         timestamp,
         unread: !seen,
     })
+}
+
+fn pick_fetch_literals(rec: &ImapRecord) -> (&[u8], &[u8]) {
+    let mut header: Option<&[u8]> = None;
+    let mut body: Option<&[u8]> = None;
+
+    // Each `{size}\r\n` literal in `rec.literals` corresponds 1-to-1 with the line segment
+    // ending in `{size}` inside `rec.line`. IMAP servers (notably Gmail) may return `BODY[TEXT]`
+    // before `BODY[HEADER.FIELDS ...]` regardless of request order.
+    let mut lit_idx = 0usize;
+    for seg in rec.line.split('\n') {
+        if trailing_literal_size(seg).is_none() {
+            continue;
+        }
+        let Some(data) = rec.literals.get(lit_idx) else {
+            break;
+        };
+        lit_idx += 1;
+
+        let upper = seg.to_ascii_uppercase();
+        let tail = upper.rfind("BODY[").map_or(upper.as_str(), |pos| &upper[pos..]);
+        if header.is_none() && (tail.contains("HEADER") || upper.contains("RFC822.HEADER")) {
+            header = Some(data.as_slice());
+        } else if body.is_none() && tail.contains("TEXT") {
+            body = Some(data.as_slice());
+        }
+    }
+
+    // Fallback for servers that omit standard section markers: detect header block heuristically.
+    if header.is_none() {
+        for lit in &rec.literals {
+            let text = String::from_utf8_lossy(lit);
+            let parsed = parse_headers(&text);
+            if parsed.contains_key("from") || parsed.contains_key("subject") {
+                header = Some(lit.as_slice());
+                break;
+            }
+        }
+    }
+    let header_slice = header.unwrap_or_else(|| rec.literals.first().map(Vec::as_slice).unwrap_or(&[]));
+    let body_slice = body.unwrap_or_else(|| {
+        rec.literals
+            .iter()
+            .map(Vec::as_slice)
+            .find(|lit| !(std::ptr::eq(lit.as_ptr(), header_slice.as_ptr()) && lit.len() == header_slice.len()))
+            .unwrap_or(&[])
+    });
+    (header_slice, body_slice)
 }
 
 fn extract_token_after<'a>(line: &'a str, needle: &str) -> Option<&'a str> {
@@ -817,7 +864,10 @@ fn parse_headers(raw: &str) -> HashMap<String, String> {
     for line in raw.lines() {
         let line = line.trim_end_matches('\r');
         if line.is_empty() {
-            break;
+            if !map.is_empty() {
+                break;
+            }
+            continue;
         }
         if line.starts_with(' ') || line.starts_with('\t') {
             if let Some(key) = &current_key
@@ -1341,6 +1391,22 @@ mod tests {
         assert_eq!(item.subject, "Route 通知");
         assert_eq!(item.body, "Convoy departs at 20:30.");
         assert!(item.unread);
+    }
+
+    #[test]
+    fn parses_gmail_reversed_literal_order_body_before_headers() {
+        let header = b"From: \"GitHub\" <noreply@github.com>\r\nSubject: =?UTF-8?B?5pu05paw6YCa55+l?=\r\nDate: Sun, 13 Dec 2026 14:35:00 +0800\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n";
+        let body = b"Build succeeded.";
+        let rec = ImapRecord {
+            line: "* 15 FETCH (UID 901 FLAGS (\\Seen) INTERNALDATE \"13-Dec-2026 14:35:00 +0800\" BODY[TEXT]<0> {16}\r\n BODY[HEADER.FIELDS (FROM SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] {130}\r\n)\r\n".into(),
+            literals: vec![body.to_vec(), header.to_vec()],
+        };
+        let item = parse_fetch_record(&rec).expect("parsed gmail mail");
+        assert_eq!(item.id, "imap:901");
+        assert_eq!(item.sender, "GitHub");
+        assert_eq!(item.subject, "更新通知");
+        assert_eq!(item.body, "Build succeeded.");
+        assert!(!item.unread);
     }
 
     #[test]
