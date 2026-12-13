@@ -107,17 +107,19 @@ function useKept<T>(value: T | null): T | null {
  * step done slides up and away as the next rises in its place; the "then" row opens and closes; and on
  * the Dashboard the widgets below make room for the card, and take it back, as it comes and goes.
  */
-export function GuidanceCard({ variant }: { variant: 'widget' | 'banner' }) {
+export function GuidanceCard({ variant }: { variant: 'widget' | 'banner' | 'overlay' }) {
   const text = useText()
   const { step, distance, then } = useGuidance()
   const current = useMemo(() => (step ? { key: keyOf(step), step, distance, then } : null), [step, distance, then])
   const { shown, leaving, closing } = useStepChange(current)
   const thenShown = useKept(shown?.then ?? null)
-  const glyphSize = variant === 'widget' ? 62 : 70
+  const glyphSize = variant === 'overlay' ? 46 : variant === 'widget' ? 62 : 70
+  const surfaceClass =
+    variant === 'overlay' ? 'guidance-overlay' : variant === 'widget' ? 'glass lg-system widget' : 'glass'
 
   const card = shown && (
     <article
-      className={`guidance guidance-${variant} ${variant === 'widget' ? 'glass lg-system widget' : 'glass'}${closing ? ' closing' : ''}`}
+      className={`guidance guidance-${variant} ${surfaceClass}${closing ? ' closing' : ''}`}
       aria-label={`${shown.distance} ${instructionFor(shown.step, text)}`}
     >
       <div className="guidance-steps">

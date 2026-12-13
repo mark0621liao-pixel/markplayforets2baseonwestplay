@@ -348,6 +348,8 @@ export type HostMessage =
   | { type: 'twitchSignIn'; open: boolean }
   /** Twitch's answer to a `feed` or `search` query. */
   | ({ type: 'twitchAnswer' } & TwitchAnswer)
+  /** In-game save emails + read-only IMAP inbox snapshot pushed by the host. */
+  | { type: 'mail'; snapshot: MailSnapshot }
 
 /** The game's weather: the one there is and the one it's turning to (the same once it has); in game minutes,
  * how long until the game changes it next; and how wet the roads are, percent. Each of the last two `null`
@@ -446,6 +448,33 @@ export type PageMessage =
   | { type: 'safari'; command: SafariCommand }
   /** A command for Twitch's native player (`westplay_host::twitch::Command`). */
   | { type: 'twitch'; command: TwitchCommand }
+  /** Requests the host to refresh Messages (in-game save mail + read-only IMAP). */
+  | { type: 'mail'; command: MailCommand }
+
+export type MailSource = 'game' | 'imap'
+
+export interface MailItem {
+  id: string
+  source: MailSource
+  sender: string
+  subject: string
+  body: string
+  preview: string
+  date: string
+  timestamp: number
+  unread: boolean
+}
+
+export interface MailSnapshot {
+  game: MailItem[]
+  imap: MailItem[]
+  imapConfigured: boolean
+  imapEmail?: string | null
+  imapError?: string | null
+  imapUpdatedAt?: number | null
+}
+
+export type MailCommand = { action: 'refresh' }
 
 /** A Safari tab's page (`westplay_host::safari::TabState`): its address and title, whether it loads, whether it
  * can go back or forward, its icon's address, its colour at the top (a CSS colour), whether it's full screen,

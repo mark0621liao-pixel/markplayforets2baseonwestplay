@@ -1,0 +1,404 @@
+/* CarPlay Messages app (in-game save emails + read-only IMAP inbox) & top notification banner. */
+.messages-app {
+  display: flex;
+  flex-direction: column;
+  background: var(--apple-bg);
+  color: var(--apple-label);
+  overflow: hidden;
+}
+
+.msg-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--apple-separator);
+}
+
+.msg-tabs {
+  display: inline-flex;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--apple-fill-tertiary);
+}
+
+.shell .msg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--apple-label-secondary);
+  font-size: calc(20px * var(--text-scale, 1));
+  font-weight: 650;
+}
+
+.shell .msg-tab.active {
+  background: var(--apple-blue);
+  color: #fff;
+}
+
+.msg-tab-badge {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  color: inherit;
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.msg-tab:not(.active) .msg-tab-badge {
+  background: var(--apple-blue);
+  color: #fff;
+}
+
+.msg-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.msg-account-pill {
+  font-size: calc(15px * var(--text-scale, 1));
+  color: var(--apple-label-secondary);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell .msg-refresh-btn {
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: var(--apple-fill-tertiary);
+  color: var(--apple-label);
+  font-size: calc(18px * var(--text-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shell .msg-refresh-btn:disabled {
+  opacity: 0.45;
+}
+
+/* Split list + detail reader */
+.msg-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(280px, 42%) minmax(0, 1fr);
+}
+
+.msg-list {
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--apple-separator);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shell .msg-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--apple-label);
+  text-align: left;
+  transition: background-color 140ms var(--motion-ease);
+}
+
+.shell .msg-row.active {
+  background: color-mix(in srgb, var(--apple-blue) 18%, transparent);
+}
+
+.msg-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.msg-row-sender {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(20px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.msg-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--apple-blue);
+}
+
+.msg-row-date {
+  flex: none;
+  font-size: calc(14px * var(--text-scale, 1));
+  color: var(--apple-label-secondary);
+}
+
+.msg-row-subject {
+  font-size: calc(18px * var(--text-scale, 1));
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-row-preview {
+  font-size: calc(15px * var(--text-scale, 1));
+  color: var(--apple-label-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-error-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgb(255 69 58 / 0.16);
+  color: #ff453a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+
+.msg-empty-list {
+  padding: 36px 20px;
+  color: var(--apple-label-secondary);
+  font-size: calc(18px * var(--text-scale, 1));
+  line-height: 1.5;
+  text-align: center;
+}
+
+.msg-detail {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.msg-detail-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.msg-source-tag {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--apple-fill-tertiary);
+  color: var(--apple-label-secondary);
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 650;
+}
+
+.msg-detail-date {
+  font-size: calc(15px * var(--text-scale, 1));
+  color: var(--apple-label-secondary);
+}
+
+.msg-detail-subject {
+  margin: 0;
+  font-size: calc(28px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.msg-detail-sender {
+  font-size: calc(19px * var(--text-scale, 1));
+  font-weight: 600;
+  color: var(--apple-blue);
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--apple-separator);
+}
+
+.msg-detail-body {
+  font-size: calc(20px * var(--text-scale, 1));
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.msg-detail-empty {
+  margin: auto;
+  color: var(--apple-label-secondary);
+  font-size: calc(20px * var(--text-scale, 1));
+}
+
+/* Unconfigured Real Inbox setup guide inside cabin */
+.msg-setup-guide {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.msg-guide-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--apple-blue) 18%, transparent);
+  color: var(--apple-blue);
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+}
+
+.msg-setup-guide h2 {
+  margin: 0;
+  font-size: calc(28px * var(--text-scale, 1));
+}
+
+.msg-guide-lead {
+  margin: 0;
+  max-width: 56ch;
+  font-size: calc(19px * var(--text-scale, 1));
+  color: var(--apple-label-secondary);
+  line-height: 1.45;
+}
+
+.msg-guide-steps {
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  margin-top: 6px;
+}
+
+.msg-guide-steps > div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--apple-fill-tertiary);
+  font-size: calc(17px * var(--text-scale, 1));
+  line-height: 1.45;
+}
+
+.msg-guide-steps strong {
+  flex: none;
+  min-width: 72px;
+  color: var(--apple-blue);
+}
+
+/* Lightweight top CarPlay notification banner for new unread messages */
+.mail-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - var(--content-left, 170px) - 48px));
+  z-index: 40;
+  border-radius: 22px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.36);
+  --glass: rgb(26 28 34 / 0.86);
+  color: #fff;
+  animation: mail-banner-in 260ms var(--motion-ease) both;
+}
+
+.appearance-light .mail-banner {
+  --glass: rgb(252 252 255 / 0.92);
+  color: #111827;
+}
+
+@keyframes mail-banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.96);
+  }
+}
+
+.shell .mail-banner-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.mail-banner-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mail-banner-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0a84ff;
+  color: #fff;
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.mail-banner-sender {
+  font-size: calc(17px * var(--text-scale, 1));
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-banner-subject {
+  font-size: calc(15px * var(--text-scale, 1));
+  opacity: 0.84;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell .mail-banner-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}

@@ -5,6 +5,7 @@ import { type AppId, APPS } from '../state/apps'
 import { useLaunchStyle, whenTransitionEnds } from '../state/launch'
 import { CalendarApp } from './calendar/CalendarApp'
 import { JobApp } from './job/JobApp'
+import { MessagesApp } from './messages/MessagesApp'
 import { useLanguage, useText } from '../state/text'
 import { isCopied, noteOpened, openedBefore, saveCopy, savedCopy } from './launchCopies'
 import { MusicApp } from './music/MusicApp'
@@ -105,6 +106,8 @@ function AppContent({ app }: { app: AppId }) {
       return <PlayerApp />
     case 'safari':
       return <SafariApp />
+    case 'messages':
+      return <MessagesApp />
     default:
       return <NotBuiltYet app={app} />
   }

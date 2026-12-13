@@ -455,6 +455,24 @@ export function answer(command: string, args?: Record<string, unknown>): Promise
       custom.iconSets = custom.iconSets.filter((set) => set.name !== args?.name)
       if (settings.look.iconSet === args?.name) setLook({ iconSet: null })
       return later(undefined)
+    case 'open_google_app_passwords':
+      window.open('https://myaccount.google.com/apppasswords', '_blank', 'noopener')
+      return later(undefined)
+    case 'mail_account_info':
+      return later({ configured: false, host: '', port: 993, email: '' })
+    case 'mail_account_save': {
+      const input = (args?.input ?? {}) as { host?: string; port?: number; email?: string }
+      return later({
+        configured: true,
+        host: input.host ?? 'imap.gmail.com',
+        port: input.port ?? 993,
+        email: input.email ?? 'driver@example.com',
+      })
+    }
+    case 'mail_account_clear':
+      return later(undefined)
+    case 'mail_account_test':
+      return later(18, 500)
     case 'update_offer':
       return later(UPDATE)
     case 'look_for_update':

@@ -655,3 +655,80 @@
   transform: translate(-50%, -50%) scale(1.08);
   transition: transform 150ms var(--motion-ease);
 }
+
+/* --- 6×4 Dashboard Grid Editor controls inside Settings › Dashboard ----------------------------- */
+.settings-grid-row,
+.settings-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.settings-card-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.settings-card-order {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.shell .settings-order-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--apple-fill-tertiary);
+  color: var(--apple-label);
+  font-size: calc(14px * var(--text-scale, 1));
+  display: grid;
+  place-items: center;
+}
+
+.shell .settings-order-btn:disabled {
+  opacity: 0.28;
+}
+
+.settings-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+
+.settings-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--apple-fill-tertiary);
+}
+
+.shell .settings-seg-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--apple-label-secondary);
+  font-size: calc(16px * var(--text-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.settings-seg.compact .settings-seg-btn {
+  min-width: 40px;
+  padding: 6px 9px;
+  font-size: calc(15px * var(--text-scale, 1));
+}
+
+.shell .settings-seg-btn.on {
+  background: var(--apple-blue);
+  color: #fff;
+}

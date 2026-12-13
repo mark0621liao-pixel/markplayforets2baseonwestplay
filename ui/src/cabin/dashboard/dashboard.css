@@ -1,119 +1,92 @@
-/* Dashboard: map tile (most of the space) + a column of three one-job widgets. */
+/* Full-screen 6×4 responsive Dashboard grid: the map and every widget card share one strict 6×4 matrix. */
 .screen.dashboard {
   left: var(--content-left, 170px);
   right: var(--edge);
   top: var(--edge);
   bottom: var(--edge);
-  display: flex;
-  gap: var(--tile-gap, 16px);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: var(--tile-gap, 14px);
 }
 
-/* --- Widgets -------------------------------------------------------------------------------------- */
+/* --- Map grid cell & smooth driving auto-expand --------------------------------------------------- */
 
-/* About a third of the width, on every screen: the map keeps its share on a small one (the 7" Scania, its
-   UI scaled up), and the widgets compact themselves to fit (below). Over the map's tile, which is laid out the
-   whole width (below). */
-.widgets {
+.dashboard-map-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  border-radius: var(--panel-radius);
+  transition:
+    transform var(--motion-duration) var(--motion-ease),
+    opacity var(--motion-duration) var(--motion-ease);
+  z-index: 2;
+}
+
+.dashboard-map-cell > .map-tile {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Auto-expanded while driving: covers the entire 6×4 dashboard area cleanly without per-frame reflow. */
+.dashboard-map-cell.grown {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 34.5%;
+  inset: 0;
+  z-index: 8;
+}
+
+/* --- Widget card cells (strict overflow & container-query isolation) ------------------------------ */
+
+.dashboard-card-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
   display: flex;
-  flex-direction: column;
-  gap: var(--tile-gap, 16px);
-  container: widgets / size;
+  overflow: hidden;
+  border-radius: var(--panel-radius);
+  container-type: size;
+  container-name: widget-card;
+  transition:
+    opacity var(--motion-duration) var(--motion-ease),
+    transform var(--motion-duration) var(--motion-ease);
 }
 
-/* No widget to show (Dashboard.tsx): the map takes the whole width. */
-.widgets[hidden] {
-  display: none;
-}
-
-/* Left alone (Dashboard.tsx), the map grows to the screen's edge: the column slides off to the right, and the map
-   grows into its room (its width and the gap before it) as it goes; and back, on the same curve. By transforms
-   alone (owner 2026-11-06: changing the map's width each frame laid the screen out and redrew the map at a new
-   size each frame, under 60 fps): the map's tile is laid out the whole width, and what shows of it is cut by its
-   window (MapView.tsx), which slides right as the column does. Its content slides against the window by half as
-   much, so the map stays centred in what shows of it, as it did while the map changed its width; the speeds
-   against it all the way, standing still. Resting with the widgets shown, the content is only as wide as what
-   shows (the map draws no more than that); just before the map grows it becomes the whole width at once, moved
-   so nothing shows a change (Dashboard.tsx: map-wide), and after it has shrunk back, the other way. The column
-   keeps its width all the while, so its widgets never lay themselves out anew. */
-.widgets {
-  transition: transform var(--motion-duration) var(--motion-ease);
-}
-
-.map-grown .widgets {
-  transform: translateX(calc(100% + var(--tile-gap, 16px)));
-}
-
-/* The window and its shadow, short of the column's room (percentages of their own width, the tile's). */
-.has-widgets:not(.map-grown) :is(.map-window, .map-shadow-moving) {
-  transform: translateX(calc(-34.5% - var(--tile-gap, 16px)));
-}
-
-.has-widgets:not(.map-grown) .map-still {
-  transform: translateX(calc(34.5% + var(--tile-gap, 16px)));
-}
-
-/* Resting: the content just what shows. */
-.has-widgets:not(.map-wide) .map-content {
-  left: calc(34.5% + var(--tile-gap, 16px));
-}
-
-/* About to grow, or shrinking: the whole width, centred in what shows. */
-.has-widgets.map-wide:not(.map-grown) .map-content {
-  transform: translateX(calc(17.25% + var(--tile-gap, 16px) / 2));
-}
-
-.map-moving :is(.map-window, .map-shadow-moving, .map-still, .map-content) {
-  transition: transform var(--motion-duration) var(--motion-ease);
-}
-
-/* A map WestPlay doesn't allow (MapView.tsx): only its words, beside the column (no growing). */
-.has-widgets:not(.map-grown) .map-blocked {
-  margin-right: calc(34.5% + var(--tile-gap, 16px));
+.dashboard.map-grown .dashboard-card-cell {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.96);
 }
 
 .widget {
   flex: 1;
-  border-radius: var(--panel-radius);
-  padding: 18px 24px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
   min-height: 0;
-}
-
-/* A widget that comes and goes (turn-by-turn, the destination): in a slot that grows into the column as it
-   comes (the other widgets making room) and gives the room back as it goes; the column's gap goes with it. */
-.widget-slot {
-  flex: 0 1 0;
-  min-height: 0;
-  margin-bottom: calc(-1 * var(--tile-gap, 16px));
-  display: flex;
-  /* While it grows, the card shows only as far as the slot reaches, within its rounded corners. */
+  box-sizing: border-box;
   overflow: hidden;
   border-radius: var(--panel-radius);
-  transition:
-    flex-grow var(--motion-spring-duration) var(--motion-ease),
-    margin-bottom var(--motion-spring-duration) var(--motion-ease);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
-.widget-slot.open {
-  flex-grow: 1;
-  margin-bottom: 0;
+.clickable-widget {
+  cursor: pointer;
+  transition: transform 140ms var(--motion-ease);
 }
 
-.guidance-widget {
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 0;
+.shell .clickable-widget:active {
+  transform: scale(0.985);
 }
 
-/* Colour from content: tinted by the album art. */
+/* --- Now Playing widget --------------------------------------------------------------------------- */
+
 .now-playing {
   position: relative;
   overflow: hidden;
@@ -121,10 +94,9 @@
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
 
-/* The album's colours behind the glass: a blurred copy of the art, veiled like the Music app's. */
 .now-playing .np-tint {
   position: absolute;
   inset: 0;
@@ -144,18 +116,18 @@
 .now-playing .np-top {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
   text-align: left;
 }
 
 .now-playing .art {
   position: relative;
-  width: 72px;
-  height: 72px;
+  width: 56px;
+  height: 56px;
   flex: none;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 12px;
   box-shadow: var(--shadow-raised);
 }
 
@@ -175,15 +147,15 @@
   color: var(--text-dim);
 }
 
-/* The track's lines (TrackSlide.tsx), sliding a shorter way than Music's in the smaller space. */
 .now-playing .track {
-  --track-slide: 40px;
+  --track-slide: 36px;
   flex: 1;
   min-width: 0;
 }
 
 .now-playing .title {
-  font-size: calc(24px * var(--text-scale, 1));
+  display: block;
+  font-size: calc(20px * var(--text-scale, 1));
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
@@ -191,8 +163,9 @@
 }
 
 .now-playing .artist {
+  display: block;
   overflow: hidden;
-  font-size: calc(20px * var(--text-scale, 1));
+  font-size: calc(16px * var(--text-scale, 1));
   font-weight: 500;
   opacity: 0.78;
   white-space: nowrap;
@@ -203,14 +176,15 @@
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 0 24px;
+  padding: 0 8px;
+  min-width: 0;
 }
 
 .now-playing .controls button {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   transition-property: background-color, scale;
   transition-duration: 160ms;
@@ -226,16 +200,34 @@
   opacity: 0.32;
 }
 
+/* Expanded L / XL Now Playing: larger cover art and controls. */
+.now-playing[data-size='L'] .art,
+.now-playing[data-size='XL'] .art {
+  width: 80px;
+  height: 80px;
+  border-radius: 16px;
+}
+
+.now-playing[data-size='L'] .title,
+.now-playing[data-size='XL'] .title {
+  font-size: calc(25px * var(--text-scale, 1));
+}
+
+.now-playing[data-size='L'] .controls button,
+.now-playing[data-size='XL'] .controls button {
+  width: 60px;
+  height: 60px;
+}
+
+/* --- Destination / Job widget --------------------------------------------------------------------- */
+
 .job {
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  gap: 3px;
-  padding: 12px 24px;
+  gap: 4px;
+  padding: 12px 18px;
   text-align: left;
-  width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
 }
 
 .job .dw-top {
@@ -246,9 +238,21 @@
   min-width: 0;
 }
 
+.job .kicker {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
 .job .dw-pct {
   flex: none;
-  font-size: calc(15px * var(--text-scale, 1));
+  font-size: calc(14px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
@@ -261,25 +265,29 @@
   min-width: 0;
 }
 
-.job .dw-place-line .destination {
+.job .destination {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: calc(21px * var(--text-scale, 1));
+  font-weight: 650;
+  line-height: 1.15;
 }
 
 .job .dw-sub {
-  font-size: calc(16px * var(--text-scale, 1));
+  font-size: calc(15px * var(--text-scale, 1));
   font-weight: 500;
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .job .dw-track {
   position: relative;
-  height: 24px;
+  height: 22px;
   display: flex;
   align-items: center;
   margin: 1px 4px;
@@ -301,8 +309,8 @@
 }
 
 .job .dw-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex: none;
 }
@@ -320,8 +328,8 @@
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: #f8fafc;
   color: #0f172a;
@@ -332,25 +340,28 @@
   transition: left 350ms var(--motion-ease);
 }
 
-.clickable-widget {
-  cursor: pointer;
-  transition: transform 140ms var(--motion-ease);
+.job .deadline {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 500;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.shell .clickable-widget:active {
-  transform: scale(0.985);
+.job .deadline.late {
+  color: #ff453a;
 }
+
+/* --- Vehicle widget ------------------------------------------------------------------------------- */
 
 .vehicle-widget {
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
   gap: 6px;
-  padding: 12px 24px;
+  padding: 12px 18px;
   text-align: left;
-  width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
 }
 
 .vehicle-widget .vw-head {
@@ -366,7 +377,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: calc(15px * var(--text-scale, 1));
+  font-size: calc(14px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -376,9 +387,9 @@
 .vehicle-widget .vw-badge {
   flex: none;
   white-space: nowrap;
-  padding: 2px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: calc(14px * var(--text-scale, 1));
+  font-size: calc(13px * var(--text-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -407,10 +418,12 @@
 }
 
 .vehicle-widget .vw-range {
-  font-size: calc(25px * var(--text-scale, 1));
+  font-size: calc(23px * var(--text-scale, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .vehicle-widget .vw-range.warn {
@@ -418,7 +431,7 @@
 }
 
 .vehicle-widget .vw-econ {
-  font-size: calc(16px * var(--text-scale, 1));
+  font-size: calc(15px * var(--text-scale, 1));
   font-weight: 600;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
@@ -444,44 +457,8 @@
   background: #ff453a;
 }
 
-.job .kicker {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: calc(15px * var(--text-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
+/* --- Weather widget ------------------------------------------------------------------------------- */
 
-.job .destination {
-  font-size: calc(24px * var(--text-scale, 1));
-  font-weight: 650;
-  line-height: 1.15;
-}
-
-.job .place {
-  font-size: calc(20px * var(--text-scale, 1));
-  font-weight: 600;
-}
-
-.job .deadline {
-  font-size: calc(18px * var(--text-scale, 1));
-  font-weight: 500;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Past the delivery deadline. */
-.job .deadline.late {
-  color: #ff453a;
-}
-
-/* The weather: where, and the weather, beside its symbol. */
 .weather {
   justify-content: space-between;
 }
@@ -491,22 +468,26 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 
 .weather .place {
-  font-size: calc(22px * var(--text-scale, 1));
+  font-size: calc(17px * var(--text-scale, 1));
   font-weight: 600;
+  color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .weather .condition {
-  font-size: calc(32px * var(--text-scale, 1));
+  font-size: calc(25px * var(--text-scale, 1));
   font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* A rain cloud in a soft grey of the text's colour (light in dark mode), its drops blue. */
 .weather .weather-glyph {
   flex: none;
   color: color-mix(in srgb, var(--text) 45%, white);
@@ -516,46 +497,114 @@
   color: color-mix(in srgb, var(--text) 85%, transparent);
 }
 
-/* The widgets are CarPlay's own glass over the wallpaper, as iOS 26's Dashboard's (liquidGlass.css `lg-system`);
-   Weather and the job smoky in the dark look, so their text stays readable over a wallpaper's bright areas. */
-.appearance-dark .weather,
-.appearance-dark .job,
-.appearance-dark .vehicle-widget {
-  --glass: rgb(16 18 24 / 0.42);
+/* --- Messages widget ------------------------------------------------------------------------------ */
+
+.messages-widget {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 16px;
+  text-align: left;
 }
 
-/* A narrow or short column (a small screen's, its UI scaled up): the widgets compact, so all three fit. */
-@container widgets (max-width: 300px) or (max-height: 520px) {
+.messages-widget .mw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.messages-widget .mw-kicker {
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.messages-widget .mw-badge {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #0a84ff;
+  color: #fff;
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.messages-widget .mw-sender {
+  font-size: calc(17px * var(--text-scale, 1));
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.messages-widget .mw-subject {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 500;
+  opacity: 0.86;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.messages-widget .mw-preview {
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.messages-widget .mw-empty {
+  font-size: calc(15px * var(--text-scale, 1));
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Smoky dark glass so card text stays readable over bright wallpapers. */
+.appearance-dark .weather,
+.appearance-dark .job,
+.appearance-dark .vehicle-widget,
+.appearance-dark .messages-widget {
+  --glass: rgb(16 18 24 / 0.46);
+}
+
+/* --- Strict @container rules: prevent overflow on 1×1 S squares & 7" Scania screens --------------- */
+
+@container widget-card (max-width: 220px) {
   .widget {
-    padding: 10px 18px;
-    gap: 10px;
-  }
-
-  .job,
-  .vehicle-widget {
-    padding: 10px 18px;
-  }
-
-  .now-playing {
-    gap: 2px;
-  }
-
-  .now-playing .np-top {
-    gap: 10px;
+    padding: 10px 12px;
+    gap: 6px;
   }
 
   .now-playing .art {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
   }
 
   .now-playing .title {
-    font-size: calc(19px * var(--text-scale, 1));
+    font-size: calc(15px * var(--text-scale, 1));
   }
 
-  .now-playing .artist {
-    font-size: calc(16px * var(--text-scale, 1));
+  .now-playing .artist,
+  .now-playing .np-skip {
+    display: none;
   }
 
   .now-playing .controls {
@@ -563,81 +612,123 @@
   }
 
   .now-playing .controls button {
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
   }
 
-  .job .kicker {
-    font-size: calc(14px * var(--text-scale, 1));
+  .job .dw-sub,
+  .job .dw-track {
+    display: none;
   }
 
   .job .destination {
-    font-size: calc(21px * var(--text-scale, 1));
-  }
-
-  .job .place,
-  .job .deadline {
     font-size: calc(17px * var(--text-scale, 1));
   }
 
-  .vehicle-widget {
-    gap: 5px;
-  }
-
-  .vehicle-widget .vw-kicker,
-  .vehicle-widget .vw-badge {
+  .job .deadline {
     font-size: calc(13px * var(--text-scale, 1));
   }
 
-  .vehicle-widget .vw-range {
-    font-size: calc(21px * var(--text-scale, 1));
+  .vehicle-widget .vw-econ {
+    display: none;
   }
 
-  .vehicle-widget .vw-econ {
-    font-size: calc(15px * var(--text-scale, 1));
+  .vehicle-widget .vw-kicker {
+    font-size: calc(12px * var(--text-scale, 1));
+  }
+
+  .vehicle-widget .vw-badge {
+    font-size: calc(11px * var(--text-scale, 1));
+    padding: 1px 6px;
+  }
+
+  .vehicle-widget .vw-range {
+    font-size: calc(18px * var(--text-scale, 1));
+  }
+
+  .weather {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
   }
 
   .weather .place {
-    font-size: calc(17px * var(--text-scale, 1));
+    font-size: calc(13px * var(--text-scale, 1));
   }
 
   .weather .condition {
-    font-size: calc(24px * var(--text-scale, 1));
+    font-size: calc(18px * var(--text-scale, 1));
   }
 
   .weather .weather-glyph {
-    width: 48px;
-    height: 48px;
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    width: 34px;
+    height: 34px;
+    opacity: 0.9;
   }
 
-  /* Turn-by-turn: the distance and its instruction each on a line of the narrow column (owner 2026-10-21:
-     "100 m" broke over two on the 7"). */
-  .guidance-widget .guidance-step {
-    gap: 10px;
+  .messages-widget .mw-preview {
+    display: none;
   }
 
-  .guidance-widget .guidance-step .maneuver-glyph {
+  .messages-widget .mw-sender {
+    font-size: calc(15px * var(--text-scale, 1));
+  }
+
+  .messages-widget .mw-subject,
+  .messages-widget .mw-empty {
+    font-size: calc(13px * var(--text-scale, 1));
+  }
+}
+
+@container widget-card (max-height: 150px) {
+  .widget {
+    padding: 8px 14px;
+    gap: 4px;
+  }
+
+  .now-playing .art {
+    width: 36px;
+    height: 36px;
+  }
+
+  .now-playing .controls button {
     width: 34px;
     height: 34px;
   }
 
-  .guidance-widget .guidance-distance {
-    font-size: calc(28px * var(--text-scale, 1));
+  .now-playing .artist,
+  .job .dw-track,
+  .messages-widget .mw-preview {
+    display: none;
   }
 
-  .guidance-widget .guidance-instruction {
-    font-size: calc(16px * var(--text-scale, 1));
+  .job .destination,
+  .vehicle-widget .vw-range {
+    font-size: calc(17px * var(--text-scale, 1));
   }
 
-  .guidance-widget .guidance-then {
-    gap: 8px;
-    margin-top: 6px;
-    padding-top: 6px;
-    font-size: calc(15px * var(--text-scale, 1));
+  .weather .weather-glyph {
+    width: 40px;
+    height: 40px;
   }
 
-  .guidance-widget .guidance-then .maneuver-glyph {
-    width: 22px;
-    height: 22px;
+  .weather .condition {
+    font-size: calc(20px * var(--text-scale, 1));
+  }
+}
+
+@container widget-card (max-width: 155px) {
+  .widget {
+    padding: 8px 10px;
+  }
+
+  .vehicle-widget .vw-badge,
+  .job .dw-pct,
+  .weather .place {
+    display: none;
   }
 }

@@ -72,6 +72,8 @@ pub struct Player {
     pub currency: Option<u32>,
     /// The active currency's code, exchange ratio, and prefix/suffix from `def/economy_data.sii`.
     pub currency_info: Option<GameCurrency>,
+    /// In-game emails extracted from the save's `mail_ctrl` / `mail_def` units.
+    pub mails: Vec<crate::mail::MailItem>,
 }
 
 /// The speakers of the parts of the truck the SDK names (`None`: not found in the save, or no part with any).
@@ -108,6 +110,14 @@ impl PlayerWatch {
             let mut last: Option<(PathBuf, SystemTime, Vec<(PathBuf, SystemTime)>, Option<SystemTime>)> = None;
             // Cached `def/economy_data.sii` currency table for the current `(game_dir, mod_files)`.
             let mut economy_cache: Option<(PathBuf, Vec<PathBuf>, Vec<GameCurrency>)> = None;
+            // Cached in-game mail templates and locale strings for `(game_dir, mod_files, language)`.
+            let mut mail_assets_cache: Option<(
+                PathBuf,
+                Vec<PathBuf>,
+                Option<String>,
+                std::collections::HashMap<String, crate::mail::MailTemplate>,
+                Option<locale::Strings>,
+            )> = None;
             // The truck the player is in, the save's trucks and the profile's mods' files (in load order), and
             // what the parts' speakers were last found from.
             let mut truck: Option<TruckInfo> = None;
@@ -122,7 +132,8 @@ impl PlayerWatch {
                     documents = places::game_documents(kind);
                     game = game::find(kind).into_iter().next();
                     // Its saves, its trucks and its mods, from the start.
-                    (last, economy_cache, saved, mod_files, found_from) = (None, None, Vec::new(), Vec::new(), None);
+                    (last, economy_cache, mail_assets_cache, saved, mod_files, found_from) =
+                        (None, None, None, Vec::new(), Vec::new(), None);
                     log!("player: {} ({:?})", kind.name(), documents.as_deref().map(Path::display));
                 }
                 // The newest save of the profile the game has selected (its log), else the newest of all: of the
@@ -210,10 +221,43 @@ impl PlayerWatch {
                                     info.suffix
                                 );
                             }
+                            let language = global_text.as_deref().and_then(locale::game_language);
+                            let mails = match game.as_ref() {
+                                Some(installed) => {
+                                    let needs_mail_assets = match mail_assets_cache.as_ref() {
+                                        Some((dir, cached_mods, cached_lang, _, _)) => {
+                                            dir != &installed.dir
+                                                || cached_mods != &mod_files
+                                                || cached_lang != &language
+                                        }
+                                        None => true,
+                                    };
+                                    if needs_mail_assets {
+                                        let (templates, strings) = crate::mail::load_game_mail_assets(
+                                            &installed.dir,
+                                            &mod_files,
+                                            language.as_deref(),
+                                        );
+                                        mail_assets_cache = Some((
+                                            installed.dir.clone(),
+                                            mod_files.clone(),
+                                            language.clone(),
+                                            templates,
+                                            strings,
+                                        ));
+                                    }
+                                    if let Some((_, _, _, templates, strings)) = mail_assets_cache.as_ref() {
+                                        crate::mail::parse_game_mails(&units, templates, strings.as_ref())
+                                    } else {
+                                        crate::mail::parse_game_mails(&units, &std::collections::HashMap::new(), None)
+                                    }
+                                }
+                                None => crate::mail::parse_game_mails(&units, &std::collections::HashMap::new(), None),
+                            };
                             let player = Player {
                                 garages: save::garages(&units),
                                 hvt_map,
-                                language: global_text.as_deref().and_then(locale::game_language),
+                                language,
                                 time_zones: config_texts
                                     .iter()
                                     .find(|text| text.contains("g_time_zones"))
@@ -221,6 +265,7 @@ impl PlayerWatch {
                                 mph: config_texts.iter().find_map(|text| mph(text)),
                                 currency: currency_idx,
                                 currency_info,
+                                mails,
                             };
                             if sender.send(player).is_err() {
                                 return;

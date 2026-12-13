@@ -18,6 +18,7 @@ import { Sidebar } from './Sidebar'
 import { startLiquidGlass } from './liquidGlass'
 import { useSidebarPeek } from './sidebarPeek'
 import { VolumeHud } from './VolumeHud'
+import { MailBanner } from '../apps/messages/MailBanner'
 import './transitions.css'
 import './reduceTransparency.css'
 import { Wallpaper } from './Wallpaper'
@@ -164,6 +165,7 @@ export function Shell({ children, overlay, entering = false }: ShellProps) {
           <TwitchPlayer />
           <Keyboard />
           <VolumeHud />
+          <MailBanner />
           <div ref={corners} className="screen-corners" aria-hidden />
         </div>
       </div>

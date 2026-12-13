@@ -86,7 +86,7 @@ export function MapView({ interactive = false }: { interactive?: boolean }) {
               {speed > 0 && <div className={`speed-badge${limit > 0 && speed > limit ? ' over' : ''}`}>{speed}</div>}
             </div>
           </div>
-          {interactive && <GuidanceCard variant="banner" />}
+          {interactive ? <GuidanceCard variant="banner" /> : <GuidanceCard variant="overlay" />}
           {data && interactive && <MapControls />}
           {data && !interactive && <DashboardMapControls />}
           {data && interactive && <MapSearch />}

@@ -19,46 +19,51 @@ import {
   useYouTubeMusicSource,
 } from '../apps/youtubeMusic/youtubeMusic'
 import { playOrPause as playOrPausePlayer, skip as skipPlayer, usePlayer, usePlayerSource } from '../apps/player/player'
+import { countUnread, latestMessage, useMail } from '../apps/messages/mail'
 import type { MediaAction, MediaSource } from '../../shared/media'
 import { useLook } from '../state/hooks'
-import { go, useCabin } from '../state/store'
+import { go, useCabin, useLive } from '../state/store'
 import { useMapData } from '../maps/mapData'
-import { useLive } from '../state/store'
 import { useText } from '../state/text'
 import { nearestCity } from './destination'
+import type { WidgetSize } from './gridLayout'
 import { useNowPlaying } from './useNowPlaying'
 import { weatherView } from './weather'
 import { WeatherGlyph } from './WeatherGlyph'
-import { EMPTY, useDestinationView, useGuided } from './widgetState'
+import { EMPTY, useDestinationView } from './widgetState'
 import { cabClock } from '../../shared/host'
 import { clampPercent, formatDistanceKm, formatFuelEconomy, wearTone } from '../apps/vehicle/units'
 
-/**
- * Now Playing: what plays, the video YouTube plays first (VideoWidget), then the Spotify app's music, then
- * Apple Music's (the Music app), then YouTube Music's, then Player's; nothing playing, what played last
- * (nowPlaying.ts); none of them with anything, Not Playing. Turned off in Settings, its room goes to the others.
- */
-export function NowPlayingWidget() {
-  const shown = useCabin((state) => state.dashboardWidgets.nowPlaying)
-  const { showing, spotify, appleMusic, youtubeMusic, player } = useNowPlaying()
-  return (
-    <div className={`widget-slot${shown ? ' open' : ''}`}>
-      {shown && showing === 'video' && <VideoWidget />}
-      {shown && showing === 'spotify' && spotify && <SpotifyWidget spotify={spotify} />}
-      {shown && showing === 'appleMusic' && appleMusic && <AppleMusicWidget appleMusic={appleMusic} />}
-      {shown && showing === 'youtubeMusic' && youtubeMusic && <YouTubeMusicWidget youtubeMusic={youtubeMusic} />}
-      {shown && showing === 'player' && player && <PlayerWidget player={player} />}
-      {shown && showing === null && <MusicWidget source={null} artwork={null} onControl={() => {}} />}
-    </div>
-  )
+export interface WidgetProps {
+  size?: WidgetSize
 }
 
-/** Apple Music's music (the Music app's): what plays, its controls, opening Music on Now Playing. */
-function AppleMusicWidget({ appleMusic }: { appleMusic: NonNullable<ReturnType<typeof useAppleMusicSource>> }) {
+/**
+ * Now Playing: what plays, the video YouTube plays first (VideoWidget), then Spotify, Apple Music,
+ * YouTube Music, or Player; otherwise Not Playing.
+ */
+export function NowPlayingWidget({ size = 'M' }: WidgetProps) {
+  const { showing, spotify, appleMusic, youtubeMusic, player } = useNowPlaying()
+  if (showing === 'video') return <VideoWidget />
+  if (showing === 'spotify' && spotify) return <SpotifyWidget spotify={spotify} size={size} />
+  if (showing === 'appleMusic' && appleMusic) return <AppleMusicWidget appleMusic={appleMusic} size={size} />
+  if (showing === 'youtubeMusic' && youtubeMusic) return <YouTubeMusicWidget youtubeMusic={youtubeMusic} size={size} />
+  if (showing === 'player' && player) return <PlayerWidget player={player} size={size} />
+  return <MusicWidget source={null} artwork={null} size={size} onControl={() => {}} />
+}
+
+function AppleMusicWidget({
+  appleMusic,
+  size,
+}: {
+  appleMusic: NonNullable<ReturnType<typeof useAppleMusicSource>>
+  size: WidgetSize
+}) {
   return (
     <MusicWidget
       source={appleMusic.source}
       artwork={appleMusic.artwork}
+      size={size}
       onOpen={() => {
         useAppleMusic.setState({ nowPlaying: true })
         go({ type: 'openApp', app: 'music' })
@@ -72,12 +77,18 @@ function AppleMusicWidget({ appleMusic }: { appleMusic: NonNullable<ReturnType<t
   )
 }
 
-/** YouTube Music's music: what plays, its controls, opening YouTube Music on Now Playing. */
-function YouTubeMusicWidget({ youtubeMusic }: { youtubeMusic: NonNullable<ReturnType<typeof useYouTubeMusicSource>> }) {
+function YouTubeMusicWidget({
+  youtubeMusic,
+  size,
+}: {
+  youtubeMusic: NonNullable<ReturnType<typeof useYouTubeMusicSource>>
+  size: WidgetSize
+}) {
   return (
     <MusicWidget
       source={youtubeMusic.source}
       artwork={youtubeMusic.artwork}
+      size={size}
       onOpen={() => {
         useYouTubeMusic.setState({ nowPlaying: true })
         go({ type: 'openApp', app: 'youtubeMusic' })
@@ -91,12 +102,18 @@ function YouTubeMusicWidget({ youtubeMusic }: { youtubeMusic: NonNullable<Return
   )
 }
 
-/** Player's music (the game's music folder): what plays, its controls, opening Player on Now Playing. */
-function PlayerWidget({ player }: { player: NonNullable<ReturnType<typeof usePlayerSource>> }) {
+function PlayerWidget({
+  player,
+  size,
+}: {
+  player: NonNullable<ReturnType<typeof usePlayerSource>>
+  size: WidgetSize
+}) {
   return (
     <MusicWidget
       source={player.source}
       artwork={player.artwork}
+      size={size}
       onOpen={() => {
         usePlayer.setState({ nowPlaying: true })
         go({ type: 'openApp', app: 'player' })
@@ -110,12 +127,18 @@ function PlayerWidget({ player }: { player: NonNullable<ReturnType<typeof usePla
   )
 }
 
-/** The Spotify app's music: what Spotify plays, its controls, opening the Spotify app on Now Playing. */
-function SpotifyWidget({ spotify }: { spotify: NonNullable<ReturnType<typeof useSpotifySource>> }) {
+function SpotifyWidget({
+  spotify,
+  size,
+}: {
+  spotify: NonNullable<ReturnType<typeof useSpotifySource>>
+  size: WidgetSize
+}) {
   return (
     <MusicWidget
       source={spotify.source}
       artwork={spotify.artwork}
+      size={size}
       onOpen={() => {
         useSpotify.setState({ nowPlaying: true })
         go({ type: 'openApp', app: 'spotify' })
@@ -129,32 +152,27 @@ function SpotifyWidget({ spotify }: { spotify: NonNullable<ReturnType<typeof use
   )
 }
 
-/** Behind Now Playing's words, in each look: the blurred cover at its opacity (dashboard.css) over the look's
- * glass, on the page behind an app (what's under the glass, roughly). */
 const WIDGET_BACKDROPS: Record<Look, Backdrop> = {
   dark: { cover: 0.55, rest: [40, 40, 42] },
   light: { cover: 0.55, rest: [248, 248, 250] },
 }
 
-/**
- * Now Playing's music: a source's track, tinted by its album art (a blurred copy behind the glass). Track
- * changes animate (the new cover waited for, the text sliding, cover and tint crossfading). The track opens
- * its app (if WestPlay has one for it); the controls work in place, on what's playing now. Over a cover the
- * look's words wouldn't read on, the other look's (a light cover: dark words); the glass and tint stay.
- */
 function MusicWidget({
   source,
   artwork,
+  size,
   onOpen,
   onControl,
 }: {
   source: MediaSource | null
   artwork: string | null
+  size: WidgetSize
   onOpen?(): void
   onControl(action: MediaAction): void
 }) {
   const transition = useTrackTransition(source, artwork)
   const albumArt = useCabin((state) => state.albumArt)
+  const details = useCabin((state) => state.dashboardLayout.details)
   const cover = albumArt ? (transition.shown?.artwork ?? null) : null
   const controls = source?.controls
   const playing = source?.status === 'playing'
@@ -162,7 +180,7 @@ function MusicWidget({
   const ink = useWordsOver(cover, useLook().appearance, WIDGET_BACKDROPS)
 
   return (
-    <article className={`widget glass lg-system now-playing ${wordsClass(ink)}`}>
+    <article className={`widget glass lg-system now-playing ${wordsClass(ink)}`} data-size={size}>
       <Crossfade value={cover} className="np-tint" render={(url) => url && <img src={url} alt="" aria-hidden />} />
       <button type="button" className="np-top" onClick={onOpen} disabled={!onOpen}>
         <Crossfade
@@ -173,7 +191,7 @@ function MusicWidget({
               <img src={url} alt="" />
             ) : (
               <span className="art-placeholder" aria-hidden>
-                <NoteGlyph size={36} />
+                <NoteGlyph size={32} />
               </span>
             )
           }
@@ -185,48 +203,55 @@ function MusicWidget({
           render={(track) => (
             <>
               <span className="title">{track?.source.title ?? text.notPlaying}</span>
-              {track && <span className="artist">{track.source.artist}</span>}
+              {track && details.nowPlayingArtist && <span className="artist">{track.source.artist}</span>}
             </>
           )}
         />
       </button>
-      <div className="controls">
-        <button
-          type="button"
-          aria-label={text.previous}
-          disabled={!controls?.previous}
-          onClick={() => onControl('previous')}
-        >
-          <PreviousGlyph size={34} />
-        </button>
-        <button
-          type="button"
-          aria-label={playing ? text.pause : text.play}
-          disabled={!controls?.playPause}
-          onClick={() => onControl('playPause')}
-        >
-          {playing ? <PauseGlyph size={40} /> : <PlayGlyph size={40} />}
-        </button>
-        <button type="button" aria-label={text.next} disabled={!controls?.next} onClick={() => onControl('next')}>
-          <NextGlyph size={34} />
-        </button>
-      </div>
+      {details.nowPlayingControls && (
+        <div className="controls">
+          <button
+            type="button"
+            className="np-skip"
+            aria-label={text.previous}
+            disabled={!controls?.previous}
+            onClick={() => onControl('previous')}
+          >
+            <PreviousGlyph size={30} />
+          </button>
+          <button
+            type="button"
+            className="np-play"
+            aria-label={playing ? text.pause : text.play}
+            disabled={!controls?.playPause}
+            onClick={() => onControl('playPause')}
+          >
+            {playing ? <PauseGlyph size={34} /> : <PlayGlyph size={34} />}
+          </button>
+          <button
+            type="button"
+            className="np-skip"
+            aria-label={text.next}
+            disabled={!controls?.next}
+            onClick={() => onControl('next')}
+          >
+            <NextGlyph size={30} />
+          </button>
+        </div>
+      )}
     </article>
   )
 }
 
 /**
- * Where the truck is headed, our "live activity" (destination.ts): the job's pickup and then its delivery
- * (deadline and distance left), or where the game's route ends; folded away without either, as the
- * guidance card comes and goes.
+ * Job / GPS destination summary card: clicking opens Job Info (or Maps for free-roam routes).
  */
-export function DestinationWidget() {
+export function DestinationWidget({ size = 'M' }: WidgetProps) {
   const view = useDestinationView()
   const job = useLive((state) => state.job)
   const telemetry = useLive((state) => state.telemetry)
-  const shown = useCabin((state) => state.dashboardWidgets.destination) && view !== EMPTY
+  const details = useCabin((state) => state.dashboardLayout.details)
 
-  // Track initial distance for free-roam GPS routes (no active job) so the truck marker advances cleanly too.
   const routeKey = view !== EMPTY ? `${view.kicker}|${view.title}|${view.subtitle ?? ''}` : ''
   const navMeters = Math.max(0, telemetry?.navigationDistance ?? 0)
   const routeOrigin = useRef<{ key: string; totalMeters: number }>({ key: '', totalMeters: 0 })
@@ -236,9 +261,11 @@ export function DestinationWidget() {
     routeOrigin.current.totalMeters = navMeters
   }
 
+  if (view === EMPTY) return null
+
   const hasJobTotal = Boolean(job && job.active && job.plannedDistanceKm > 0)
   const totalMeters = hasJobTotal && job ? job.plannedDistanceKm * 1000 : routeOrigin.current.totalMeters
-  const hasTrack = view !== EMPTY && (totalMeters > 0 || navMeters > 0)
+  const hasTrack = totalMeters > 0 || navMeters > 0
   const progress =
     hasTrack && totalMeters > 0
       ? hasJobTotal && job && !job.cargoLoaded
@@ -247,49 +274,55 @@ export function DestinationWidget() {
       : 4
 
   return (
-    <div className={`widget-slot${shown ? ' open' : ''}`}>
-      {shown && (
-        <article
-          role="button"
-          tabIndex={0}
-          className="widget glass lg-system job clickable-widget"
-          onClick={() => go({ type: 'openApp', app: job?.active ? 'job' : 'maps' })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              go({ type: 'openApp', app: job?.active ? 'job' : 'maps' })
-            }
-          }}
-        >
-          <div className="dw-top">
-            <span className="kicker">{view.kicker}</span>
-            {hasTrack && <span className="dw-pct">{progress}%</span>}
+    <article
+      role="button"
+      tabIndex={0}
+      className="widget glass lg-system job clickable-widget"
+      data-size={size}
+      onClick={() => go({ type: 'openApp', app: job?.active ? 'job' : 'maps' })}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          go({ type: 'openApp', app: job?.active ? 'job' : 'maps' })
+        }
+      }}
+    >
+      <div className="dw-top">
+        <span className="kicker">{view.kicker}</span>
+        {hasTrack && <span className="dw-pct">{progress}%</span>}
+      </div>
+      <div className="dw-place-line">
+        <span className="destination">{view.title}</span>
+        {view.subtitle && <span className="dw-sub">{view.subtitle}</span>}
+      </div>
+      {hasTrack && details.destinationProgress && (
+        <div className="dw-track" aria-hidden>
+          <span className="dw-dot start" />
+          <div className="dw-bar">
+            <div className="dw-fill" style={{ width: `${progress}%` }} />
           </div>
-          <div className="dw-place-line">
-            <span className="destination">{view.title}</span>
-            {view.subtitle && <span className="dw-sub">{view.subtitle}</span>}
-          </div>
-          {hasTrack && (
-            <div className="dw-track" aria-hidden>
-              <span className="dw-dot start" />
-              <div className="dw-bar">
-                <div className="dw-fill" style={{ width: `${progress}%` }} />
-              </div>
-              <span className="dw-truck" style={{ left: `${progress}%` }}>
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M2 7h12v9H2z" />
-                  <path d="M14 10h4.5L21 13v3h-7v-6z" />
-                  <circle cx="6.5" cy="17.5" r="2" />
-                  <circle cx="17.5" cy="17.5" r="2" />
-                </svg>
-              </span>
-              <span className="dw-dot end" />
-            </div>
-          )}
-          <div className={`deadline${view.late ? ' late' : ''}`}>{view.detail}</div>
-        </article>
+          <span className="dw-truck" style={{ left: `${progress}%` }}>
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M2 7h12v9H2z" />
+              <path d="M14 10h4.5L21 13v3h-7v-6z" />
+              <circle cx="6.5" cy="17.5" r="2" />
+              <circle cx="17.5" cy="17.5" r="2" />
+            </svg>
+          </span>
+          <span className="dw-dot end" />
+        </div>
       )}
-    </div>
+      {details.destinationDeadline && <div className={`deadline${view.late ? ' late' : ''}`}>{view.detail}</div>}
+    </article>
   )
 }
 
@@ -297,18 +330,15 @@ export function DestinationWidget() {
  * Compact Vehicle Status summary card: fuel percentage & range, average consumption, and highest wear
  * (or active warning count). Clicking opens the full Vehicle Info app.
  */
-export function VehicleWidget() {
+export function VehicleWidget({ size = 'M' }: WidgetProps) {
   const text = useText()
   const w = text.markplay.vehicle
-  const enabled = useCabin((state) => state.dashboardWidgets.vehicle)
+  const details = useCabin((state) => state.dashboardLayout.details)
   const t = useLive((state) => state.telemetry)
   const truck = useLive((state) => state.truck)
   const mph = useLive((state) => state.mph)
-  const shown = enabled && t !== null
 
-  if (!shown || !t) {
-    return <div className="widget-slot" />
-  }
+  if (!t) return null
 
   const fuelCap = Math.max(0, truck?.fuelCapacity ?? 0)
   const fuelPct = fuelCap > 0 ? Math.min(100, Math.round((Math.max(0, t.fuel) / fuelCap) * 100)) : null
@@ -334,67 +364,53 @@ export function VehicleWidget() {
   ].filter(Boolean).length
 
   return (
-    <div className="widget-slot open">
-      <article
-        role="button"
-        tabIndex={0}
-        className="widget glass lg-system vehicle-widget clickable-widget"
-        onClick={() => go({ type: 'openApp', app: 'vehicle' })}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            go({ type: 'openApp', app: 'vehicle' })
-          }
-        }}
-      >
-        <div className="vw-head">
-          <span className="vw-kicker">{w.widgetTitle}</span>
-          {warnCount > 0 ? (
-            <span className="vw-badge critical">▲ {w.widgetWarnings(warnCount)}</span>
-          ) : (
-            <span className={`vw-badge ${maxWearTone}`}>
-              {w.widgetMaxWear} {maxWearPct}%
-            </span>
-          )}
-        </div>
-        <div className="vw-main">
-          <span className={`vw-range${fuelLow ? ' warn' : ''}`}>
-            {formatDistanceKm(t.fuelRange, mph, text.locale)}
+    <article
+      role="button"
+      tabIndex={0}
+      className="widget glass lg-system vehicle-widget clickable-widget"
+      data-size={size}
+      onClick={() => go({ type: 'openApp', app: 'vehicle' })}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          go({ type: 'openApp', app: 'vehicle' })
+        }
+      }}
+    >
+      <div className="vw-head">
+        <span className="vw-kicker">{w.widgetTitle}</span>
+        {warnCount > 0 ? (
+          <span className="vw-badge critical">▲ {w.widgetWarnings(warnCount)}</span>
+        ) : (
+          <span className={`vw-badge ${maxWearTone}`}>
+            {w.widgetMaxWear} {maxWearPct}%
           </span>
-          <span className="vw-econ">{formatFuelEconomy(t.fuelAvgConsumption ?? 0, mph, text.decimal)}</span>
-        </div>
-        {fuelPct !== null && (
-          <div className="vw-fuel-bar">
-            <div className={`vw-fuel-fill${fuelLow ? ' low' : ''}`} style={{ width: `${fuelPct}%` }} />
-          </div>
         )}
-      </article>
-    </div>
+      </div>
+      <div className="vw-main">
+        <span className={`vw-range${fuelLow ? ' warn' : ''}`}>
+          {formatDistanceKm(t.fuelRange, mph, text.locale)}
+        </span>
+        {details.vehicleEconomy && (
+          <span className="vw-econ">{formatFuelEconomy(t.fuelAvgConsumption ?? 0, mph, text.decimal)}</span>
+        )}
+      </div>
+      {fuelPct !== null && details.vehicleFuelBar && (
+        <div className="vw-fuel-bar">
+          <div className={`vw-fuel-fill${fuelLow ? ' low' : ''}`} style={{ width: `${fuelPct}%` }} />
+        </div>
+      )}
+    </article>
   )
 }
 
-/** How many widgets the column holds at most: the weather comes in only where there's room. */
-const COLUMN = 3
-
 /**
- * The weather where the truck is, as CarPlay's weather widget (weather.ts): the nearest city, the weather
- * and its symbol. The column holds three widgets: it comes in where there's room (turn-by-turn, Now Playing,
- * destination or vehicle not showing), as they come and go; and not without the weather, or turned off itself.
+ * Weather summary card: nearest city, current weather condition and glyph. Clicking opens Weather.
  */
-export function WeatherWidget() {
+export function WeatherWidget({ size = 'S' }: WidgetProps) {
   const text = useText()
   const labels = useMapData()?.labels
-  const widgets = useCabin((state) => state.dashboardWidgets)
-  const guided = useGuided()
-  const destination = useDestinationView()
-  const hasTelemetry = useLive((state) => state.telemetry !== null)
-  const others = [
-    guided,
-    widgets.nowPlaying,
-    widgets.destination && destination !== EMPTY,
-    widgets.vehicle && hasTelemetry,
-  ].filter(Boolean).length
-  const room = widgets.weather && others < COLUMN
+  const details = useCabin((state) => state.dashboardLayout.details)
   const weather = useLive((state) => state.weather)
   const gameTime = useLive((state) => (state.telemetry ? cabClock(state.telemetry, state.clockShift) : 0))
   const place = useLive((state) => {
@@ -402,20 +418,74 @@ export function WeatherWidget() {
     return t && labels ? nearestCity([t.x, t.z], labels) : null
   })
   const view = weather ? weatherView(weather, gameTime, place, text) : null
+  if (!view) return null
+
   return (
-    <div className={`widget-slot${room && view ? ' open' : ''}`}>
-      {view && (
-        <article
-          className="widget glass lg-system weather"
-          aria-label={[view.place, view.condition].filter(Boolean).join(', ')}
-        >
-          <div className="weather-text">
-            {view.place && <div className="place">{view.place}</div>}
-            <div className="condition">{view.condition}</div>
-          </div>
-          <WeatherGlyph symbol={view.symbol} size={84} />
-        </article>
+    <article
+      role="button"
+      tabIndex={0}
+      className="widget glass lg-system weather clickable-widget"
+      data-size={size}
+      aria-label={[view.place, view.condition].filter(Boolean).join(', ')}
+      onClick={() => go({ type: 'openApp', app: 'weather' })}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          go({ type: 'openApp', app: 'weather' })
+        }
+      }}
+    >
+      <div className="weather-text">
+        {view.place && details.weatherLocation && <div className="place">{view.place}</div>}
+        <div className="condition">{view.condition}</div>
+      </div>
+      <WeatherGlyph symbol={view.symbol} size={64} />
+    </article>
+  )
+}
+
+/**
+ * Messages summary card: shows unread count and the latest in-game or IMAP message.
+ * Clicking opens the Messages app.
+ */
+export function MessagesWidget({ size = 'S' }: WidgetProps) {
+  const text = useText()
+  const isZh = text.locale.toLowerCase().startsWith('zh')
+  const details = useCabin((state) => state.dashboardLayout.details)
+  const game = useMail((state) => state.game)
+  const imap = useMail((state) => state.imap)
+  const localRead = useMail((state) => state.localRead)
+  const unread = countUnread(game, localRead) + countUnread(imap, localRead)
+  const latest = latestMessage(game, imap, localRead)
+
+  return (
+    <article
+      role="button"
+      tabIndex={0}
+      className="widget glass lg-system messages-widget clickable-widget"
+      data-size={size}
+      aria-label={text.apps.messages}
+      onClick={() => go({ type: 'openApp', app: 'messages' })}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          go({ type: 'openApp', app: 'messages' })
+        }
+      }}
+    >
+      <div className="mw-head">
+        <span className="mw-kicker">{text.apps.messages}</span>
+        {unread > 0 && <span className="mw-badge">{unread > 99 ? '99+' : unread}</span>}
+      </div>
+      {latest ? (
+        <>
+          <div className="mw-sender">{latest.sender}</div>
+          <div className="mw-subject">{latest.subject}</div>
+          {details.messagesPreview && latest.preview && <div className="mw-preview">{latest.preview}</div>}
+        </>
+      ) : (
+        <div className="mw-empty">{isZh ? '目前沒有新訊息' : 'No new messages'}</div>
       )}
-    </div>
+    </article>
   )
 }

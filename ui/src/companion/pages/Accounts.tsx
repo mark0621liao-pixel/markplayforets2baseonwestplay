@@ -1,5 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Service, SignedIn } from '../accounts'
+import {
+  clearMailAccount,
+  getMailAccount,
+  IMAP_PRESETS,
+  type ImapAccountPublic,
+  mailCopy,
+  openGoogleAppPasswords,
+  saveMailAccount,
+  testMailAccount,
+} from '../mail'
 import type { Note, Words } from '../onboarding/words'
 import { Button, Checking, Group, Panel, Row } from '../room/parts'
 import { banner, useSignOut, useWords } from '../room/room'
@@ -17,6 +27,7 @@ import {
   youtubeSignOut,
 } from '../useHostStatus'
 import type { PageProps } from './page'
+import './mailAccount.css'
 
 /** Each service: its name, its app on the screen, its sign-in and sign-out, and what its status says. */
 const SERVICES: Record<
@@ -92,10 +103,12 @@ const ORDER: Service[] = ['youtube', 'spotify', 'appleMusic', 'twitch']
  */
 export function Accounts({ status, cw, signedIn }: PageProps) {
   const words = useWords()
-  const [shown, setShown] = useState<Service>('youtube')
+  const [shown, setShown] = useState<Service | 'messages'>('youtube')
   const signingIn = ORDER.find((service) => SERVICES[service].signingIn(status)) ?? null
-  const service = SERVICES[signingIn ?? shown]
-  useScreenAt(service.app, service.glow, signingIn ? banner(service.words(words).signingIn, true) : null)
+  const activeService = signingIn ?? (shown === 'messages' ? null : shown)
+  const previewApp: AppId = activeService ? SERVICES[activeService].app : 'messages'
+  const previewGlow = activeService ? SERVICES[activeService].glow : '#34c759'
+  useScreenAt(previewApp, previewGlow, signingIn ? banner(SERVICES[signingIn].words(words).signingIn, true) : null)
   return (
     <Panel place="page" title={cw.accounts.title} sub={cw.accounts.sub}>
       <Group place={4}>
@@ -103,7 +116,208 @@ export function Accounts({ status, cw, signedIn }: PageProps) {
           <Account key={each} service={each} status={status} signedIn={signedIn} hover={() => setShown(each)} />
         ))}
       </Group>
+      <ImapAccountSection locale={words.locale} hover={() => setShown('messages')} />
     </Panel>
+  )
+}
+
+function ImapAccountSection({ locale, hover }: { locale: string; hover(): void }) {
+  const copy = mailCopy(locale)
+  const [info, setInfo] = useState<ImapAccountPublic>({ configured: false, host: '', port: 993, email: '' })
+  const [host, setHost] = useState('')
+  const [port, setPort] = useState('993')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState<'test' | 'save' | 'clear' | null>(null)
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [guideOpen, setGuideOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getMailAccount()
+      .then((loaded) => {
+        if (!active) return
+        setInfo(loaded)
+        setHost(loaded.host)
+        setPort(String(loaded.port || 993))
+        setEmail(loaded.email)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const payload = () => ({
+    host: host.trim(),
+    port: Number.parseInt(port, 10) || 993,
+    email: email.trim(),
+    password: password.trim() || undefined,
+  })
+
+  const applyPreset = (preset: (typeof IMAP_PRESETS)['gmail'] | (typeof IMAP_PRESETS)['outlook']) => {
+    setHost(preset.host)
+    setPort(String(preset.port))
+    setFeedback(null)
+  }
+
+  const onTest = async () => {
+    setBusy('test')
+    setFeedback(null)
+    try {
+      const count = await testMailAccount(payload())
+      setFeedback({ kind: 'ok', text: copy.testOk(count) })
+    } catch (err) {
+      setFeedback({ kind: 'err', text: String(err) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const onSave = async () => {
+    setBusy('save')
+    setFeedback(null)
+    try {
+      const saved = await saveMailAccount(payload())
+      setInfo(saved)
+      setPassword('')
+      setFeedback({ kind: 'ok', text: copy.savedOk })
+    } catch (err) {
+      setFeedback({ kind: 'err', text: String(err) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const onClear = async () => {
+    setBusy('clear')
+    setFeedback(null)
+    try {
+      await clearMailAccount()
+      setInfo({ configured: false, host: '', port: 993, email: '' })
+      setHost('')
+      setPort('993')
+      setEmail('')
+      setPassword('')
+      setFeedback({ kind: 'ok', text: copy.clearedOk })
+    } catch (err) {
+      setFeedback({ kind: 'err', text: String(err) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Group title={copy.groupTitle} place={5}>
+      <Row
+        title={copy.groupTitle}
+        detail={info.configured ? copy.statusConnected(info.email) : copy.statusOff}
+        hover={hover}
+      />
+      <div className="mail-card" onPointerEnter={hover}>
+        <div className="mail-presets">
+          <span className="mail-presets-label">{copy.presetsLabel}</span>
+          <div className="mail-preset-buttons">
+            <Button glass small onClick={() => applyPreset(IMAP_PRESETS.gmail)}>
+              {IMAP_PRESETS.gmail.label}
+            </Button>
+            <Button glass small onClick={() => applyPreset(IMAP_PRESETS.outlook)}>
+              {IMAP_PRESETS.outlook.label}
+            </Button>
+          </div>
+        </div>
+
+        <div className="mail-fields">
+          <div className="mail-field">
+            <label htmlFor="mp-imap-host">{copy.hostLabel}</label>
+            <input
+              id="mp-imap-host"
+              type="text"
+              value={host}
+              placeholder="imap.gmail.com"
+              onChange={(e) => setHost(e.target.value)}
+            />
+          </div>
+          <div className="mail-field">
+            <label htmlFor="mp-imap-port">{copy.portLabel}</label>
+            <input
+              id="mp-imap-port"
+              type="number"
+              min={1}
+              max={65535}
+              value={port}
+              onChange={(e) => setPort(e.target.value)}
+            />
+          </div>
+          <div className="mail-field full">
+            <label htmlFor="mp-imap-email">{copy.emailLabel}</label>
+            <input
+              id="mp-imap-email"
+              type="email"
+              value={email}
+              placeholder="you@gmail.com"
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          <div className="mail-field full">
+            <label htmlFor="mp-imap-pass">{copy.passwordLabel}</label>
+            <input
+              id="mp-imap-pass"
+              type="password"
+              value={password}
+              placeholder={info.configured ? copy.passwordPlaceholderSaved : copy.passwordPlaceholderNew}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="mail-actions">
+          <Button glass small busy={busy === 'test'} disabled={busy !== null} onClick={() => void onTest()}>
+            {busy === 'test' ? copy.testing : copy.testBtn}
+          </Button>
+          <Button small busy={busy === 'save'} disabled={busy !== null} onClick={() => void onSave()}>
+            {busy === 'save' ? copy.saving : copy.saveBtn}
+          </Button>
+          {info.configured && (
+            <Button glass small danger busy={busy === 'clear'} disabled={busy !== null} onClick={() => void onClear()}>
+              {copy.clearBtn}
+            </Button>
+          )}
+        </div>
+
+        {feedback && <p className={`mail-feedback ${feedback.kind}`}>{feedback.text}</p>}
+
+        <button type="button" className="mail-guide-toggle" onClick={() => setGuideOpen((v) => !v)}>
+          {guideOpen ? `▾ ${copy.guideToggleClose}` : `▸ ${copy.guideToggleOpen}`}
+        </button>
+
+        {guideOpen && (
+          <div className="mail-guide">
+            <div>
+              <h4>{copy.guideGmailTitle}</h4>
+              <ul>
+                {copy.guideGmailSteps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <Button glass small onClick={() => void openGoogleAppPasswords()}>
+                {copy.guideGmailLink}
+              </Button>
+            </div>
+            <div>
+              <h4>{copy.guideOutlookTitle}</h4>
+              <p>{copy.guideOutlookText}</p>
+            </div>
+            <div className="mail-guide-privacy">
+              <h4>{copy.guidePrivacyTitle}</h4>
+              <p>{copy.guidePrivacyText}</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </Group>
   )
 }
 

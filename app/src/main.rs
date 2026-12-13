@@ -10,7 +10,7 @@ mod update;
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -39,6 +39,12 @@ struct Accounts(Arc<AccountRequests>);
 struct SettingsStore {
     file: SettingsFile,
     shared: Arc<SharedSettings>,
+}
+
+/// DPAPI-encrypted IMAP account store shared between companion commands and the host mail watcher.
+struct MailStore {
+    data_dir: PathBuf,
+    changed: Arc<AtomicU64>,
 }
 
 /// The companion window starts hidden and shows once its page has drawn its first screen
@@ -170,6 +176,45 @@ fn open_support_page() {
     westplay_host::browser::open(SUPPORT_PAGE);
 }
 
+/// Opens Google's official App Passwords page in the player's browser for IMAP setup guidance.
+#[tauri::command]
+fn open_google_app_passwords() {
+    westplay_host::browser::open("https://myaccount.google.com/apppasswords");
+}
+
+#[tauri::command]
+fn mail_account_info(store: State<MailStore>) -> westplay_host::mail::ImapAccountPublic {
+    westplay_host::mail::public_account_info(&store.data_dir)
+}
+
+#[tauri::command]
+fn mail_account_save(
+    input: westplay_host::mail::ImapAccountInput,
+    store: State<MailStore>,
+) -> Result<westplay_host::mail::ImapAccountPublic, String> {
+    let saved = westplay_host::mail::save_imap_account(&store.data_dir, &input)?;
+    store.changed.fetch_add(1, Ordering::AcqRel);
+    Ok(saved)
+}
+
+#[tauri::command]
+fn mail_account_clear(store: State<MailStore>) -> Result<(), String> {
+    westplay_host::mail::clear_imap_account(&store.data_dir)?;
+    store.changed.fetch_add(1, Ordering::AcqRel);
+    Ok(())
+}
+
+#[tauri::command]
+async fn mail_account_test(
+    input: westplay_host::mail::ImapAccountInput,
+    store: State<'_, MailStore>,
+) -> Result<usize, String> {
+    let data_dir = store.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || westplay_host::mail::test_imap_account(&data_dir, &input))
+        .await
+        .map_err(|e| format!("Connection test failed: {e}"))?
+}
+
 /// MarkPlay's community link, at the foot of the companion's list.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -258,6 +303,11 @@ fn main() {
             twitch_sign_out,
             twitch_check,
             open_support_page,
+            open_google_app_passwords,
+            mail_account_info,
+            mail_account_save,
+            mail_account_clear,
+            mail_account_test,
             open_social,
             app_log_place,
             customize::customize_list,
@@ -299,8 +349,13 @@ fn main() {
             let shared = Arc::new(SharedSettings::new(file.load()));
             let setup = SetupStore::load(&config_dir, app.handle());
             setup::watch_installed_mods(&setup);
+            let local_data_dir = app.path().app_local_data_dir()?;
             let customize = customize::Customize {
-                dir: app.path().app_local_data_dir()?.join(westplay_host::customize::FOLDER),
+                dir: local_data_dir.join(westplay_host::customize::FOLDER),
+                changed: Arc::default(),
+            };
+            let mail_store = MailStore {
+                data_dir: local_data_dir,
                 changed: Arc::default(),
             };
             let host = start_host(
@@ -309,9 +364,14 @@ fn main() {
                 accounts.clone(),
                 shared.clone(),
                 setup.game(),
-                Looks { config_dir: config_dir.clone(), customize_changed: customize.changed.clone() },
+                Looks {
+                    config_dir: config_dir.clone(),
+                    customize_changed: customize.changed.clone(),
+                    mail_changed: mail_store.changed.clone(),
+                },
             )?;
             app.manage(customize);
+            app.manage(mail_store);
             app.manage(SettingsStore { file, shared });
             app.manage(setup);
             app.manage(std::sync::Mutex::new(host));
@@ -345,6 +405,7 @@ pub(crate) fn stop_host(app: &AppHandle) {
 struct Looks {
     config_dir: PathBuf,
     customize_changed: Arc<std::sync::atomic::AtomicU64>,
+    mail_changed: Arc<AtomicU64>,
 }
 
 /// How a run of the host ended.
@@ -396,6 +457,7 @@ fn start_host(
             let status_events = events.clone();
             let (settings_events, settings_dir) = (events.clone(), looks.config_dir.clone());
             let customize_changed = looks.customize_changed.clone();
+            let mail_changed = looks.mail_changed.clone();
             let run = std::thread::Builder::new().name("westplay-host".into()).spawn(move || {
                 let config = Config {
                     width: SCREEN_WIDTH,
@@ -418,6 +480,7 @@ fn start_host(
                         let _ = settings_events.emit("settings-changed", settings);
                     }),
                     customize_changed,
+                    mail_changed,
                 };
                 match westplay_host::run(config, stop) {
                     Ok(()) => Ended::Stopped,

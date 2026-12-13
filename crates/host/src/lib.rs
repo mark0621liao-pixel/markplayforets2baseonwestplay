@@ -18,6 +18,7 @@ mod gpu;
 pub mod graphics;
 mod handover;
 mod lyrics;
+pub mod mail;
 mod map_process;
 pub mod maps;
 mod music_folder;
@@ -233,6 +234,8 @@ pub struct Config {
     pub on_settings: Box<dyn FnMut(&settings::Settings) + Send>,
     /// Bumped whenever the player's wallpapers or icon sets change (`customize`): the page is told again.
     pub customize_changed: Arc<std::sync::atomic::AtomicU64>,
+    /// Bumped whenever the player updates or clears IMAP mail credentials in the companion window.
+    pub mail_changed: Arc<std::sync::atomic::AtomicU64>,
     /// The game WestPlay is set up in (the companion's setup sets it): its map is built for the cab.
     pub game: Arc<maps::SetUpGame>,
     /// WestPlay's map builder (`westplay-maps.exe`), each map built in a process of its own; `None`: built in
@@ -366,6 +369,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     // What the player's latest save says (their garages, a map WestPlay doesn't allow), kept to send again
     // when the page reloads.
     let player_watch = PlayerWatch::start(bridge.clone());
+    // In-game emails + optional read-only IMAP inbox watcher.
+    let mail_watch = mail::MailWatch::start(config.data_dir.clone(), config.mail_changed.clone());
+    let mut mail_message_cached: Option<String> = None;
     // The speakers of the parts of the truck the player is in, for the trucks whose speakers come with them.
     let mut part_speakers: Option<PartSpeakers> = None;
     // The coach the player is in: its driver's and its passengers' speakers, by its body as the game tells it the
@@ -875,10 +881,16 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         }
 
         while let Ok(player) = player_watch.updates.try_recv() {
+            mail_watch.set_game_mails(player.mails.clone());
             player_messages = player_messages_for(&player);
             for message in &player_messages {
                 let _ = webview.post_json(message);
             }
+        }
+        while let Ok(snapshot) = mail_watch.updates.try_recv() {
+            let msg = mail::mail_message(&snapshot);
+            let _ = webview.post_json(&msg);
+            mail_message_cached = Some(msg);
         }
         while let Ok(found) = player_watch.speakers.try_recv() {
             part_speakers = Some(found);
@@ -941,6 +953,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     }
                     if let Some(listing) = &music_listing {
                         let _ = webview.post_json(listing);
+                    }
+                    if let Some(mail_msg) = &mail_message_cached {
+                        let _ = webview.post_json(mail_msg);
                     }
                     if music_player.is_some()
                         && let Some(playback) = &music_player_playback
@@ -1089,6 +1104,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                         let _ = player.command(&command);
                     }
                 }
+                Some(PageMessage::Mail { command }) => match command {
+                    mail::Command::Refresh => mail_watch.refresh_now(),
+                },
                 Some(PageMessage::Spotify { command }) => {
                     if spotify.is_none() && matches!(command, spotify::Command::Pause) {
                         // Nothing to pause: Spotify isn't running.
@@ -2718,6 +2736,8 @@ enum PageMessage {
     Youtube { command: youtube::Command },
     /// A command for Twitch's native player and feed engine (`twitch`).
     Twitch { command: twitch::Command },
+    /// A command for Messages (`mail`: refresh IMAP/in-game inbox).
+    Mail { command: mail::Command },
     /// A command for Spotify's web player (`spotify`): its sign-in, a question, its controls.
     Spotify { command: spotify::Command },
     /// A command for Apple Music's web player (`appleMusic`): its sign-in, a question, its controls.
@@ -3326,6 +3346,7 @@ mod tests {
             mph: Some(true),
             currency: None,
             currency_info: None,
+            mails: Vec::new(),
         };
         assert_eq!(
             super::player_messages_for(&player),

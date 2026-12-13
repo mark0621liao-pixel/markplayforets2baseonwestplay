@@ -844,6 +844,11 @@ export function showLiveMap(
   }
 }
 
+/** Resizes the live MapLibre canvas once (called when Dashboard grid geometry changes). */
+export function resizeLiveMap() {
+  live?.map.resize()
+}
+
 /** Puts the map in the latest screen showing it, following the truck while any does. */
 function place() {
   if (!live) return

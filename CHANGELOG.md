@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.0-beta.2 (2026-12-13)
+### [zh-TW] 繁體中文
+- **Beta 搶先版（6×4 自由桌面網格）**：首頁改為全畫面 6×4 響應式網格，地圖與小卡皆可自由調整尺寸（地圖 `4×4`/`3×4`/`6×3`/`6×4` 與靠左／靠右／上／下；小卡 `S`/`M`/`L`/`XL`、排序與細項開關），並支援一鍵還原預設版面。
+- **導航轉彎提示去背疊層**：轉彎提示移至地圖右上角去背浮動顯示，深淺色地圖皆清晰易讀且不再額外佔用桌面格位。
+- **訊息 App（遊戲信箱＋真實信箱 IMAP 唯讀）**：支援閱讀 ETS2 / ATS 遊戲內信件與可選的真實信箱（伴生視窗「帳號」內建 Gmail／Outlook 一鍵填入與 16 碼應用程式密碼步驟教學，採 Windows DPAPI 本機加密與純唯讀 `EXAMINE INBOX`，不改動原信箱已讀狀態）；新增首頁「訊息」小卡與新信件頂部通知橫幅。
+
+### [zh-CN] 简体中文
+- **Beta 抢先版（6×4 自由桌面网格）**：首页升级为全画面 6×4 响应式网格，地图与小卡均可自由调节尺寸（地图 `4×4`/`3×4`/`6×3`/`6×4` 与左／右／上／下；小卡 `S`/`M`/`L`/`XL`、排序与细项开关），并支持一键还原默认版面。
+- **导航转向提示去背叠层**：转向提示浮动显示于地图右上角，深浅色地图皆清晰可读，不再额外占用桌面格位。
+- **信息 App（游戏信箱＋真实邮箱 IMAP 只读）**：支持阅读 ETS2 / ATS 游戏内邮件与可选真实邮箱（伴生窗口「账号」内置 Gmail／Outlook 一键填入与 16 位应用专用密码步骤说明，采用 Windows DPAPI 本地加密与纯只读 `EXAMINE INBOX`，不改动原邮箱已读状态）；新增首页「信息」小卡与新邮件顶部通知横幅。
+
+### [ja] 日本語
+- **Beta 先行版（6×4 自由デスクトップグリッド）**：ホーム画面を 6×4 グリッドに刷新し、マップ（`4×4`/`3×4`/`6×3`/`6×4`・配置選択）とカード（`S`/`M`/`L`/`XL`・並び替え・表示項目設定）を自由にカスタマイズ可能（ワンクリック初期レイアウト復元対応）。
+- **ナビ案内をマップ右上へ透過オーバーレイ表示**：背景枠を外し、ライト／ダークマップ両対応で見やすく配置。
+- **メッセージ App（ゲーム内メール＋リアルメール IMAP 読み取り専用）**：ETS2 / ATS のゲーム内メールに加え、任意のリアルメール受信トレイを同期可能（コンパニオン画面「アカウント」に Gmail／Outlook かんたん入力と 16 桁アプリパスワード手順ガイド内蔵・Windows DPAPI 暗号化・既読状態を変えない読み取り専用 `EXAMINE INBOX`）。ホーム用メッセージカードと新着通知バナーも追加。
+
+### [en] English
+- **Beta Preview (6×4 Free Dashboard Grid)**: Full-screen 6×4 responsive grid where both the Map (`4×4`/`3×4`/`6×3`/`6×4`, left/right/top/bottom) and widget cards (`S`/`M`/`L`/`XL`, ordering, and per-card detail toggles) can be customized freely, with one-click Reset Default Layout.
+- **Transparent Top-Right Turn-by-Turn Overlay**: Navigation guidance floats cleanly in the map widget's own top-right corner with light/dark adaptive contrast and no extra grid slot taken.
+- **Messages App (Game Mail + Read-Only IMAP Inbox)**: Read ETS2 / ATS in-game emails alongside an optional real inbox configured in the companion window's Accounts page (Gmail / Outlook quick-fill, built-in 16-digit App Password guide, local Windows DPAPI encryption, strictly read-only `EXAMINE INBOX` that never alters read flags), plus a Messages dashboard widget and top notification banner.
+
 ## 2.5.0-beta.1 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **Beta 搶先版（Convoy 聯運顯示）**：ETS2 / ATS 原生 Convoy 聯運免隊友安裝即可在地圖即時顯示隊友位置，並於伴生視窗自動進行版本特徵碼相容健檢與安全降級保護。

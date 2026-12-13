@@ -1,83 +1,84 @@
-import { useEffect, useState } from 'react'
-import { GuidanceCard } from '../maps/GuidanceCard'
+import { type CSSProperties, useEffect, useMemo } from 'react'
+import { resizeLiveMap } from '../maps/liveMap'
 import { useCabin } from '../state/store'
+import { type DashboardCardId, type GridRect, resolveDashboardGrid } from './gridLayout'
 import { useMapGrown } from './idle'
 import { MapView } from './MapView'
-import { useAnyWidget } from './widgetState'
-import { DestinationWidget, NowPlayingWidget, VehicleWidget, WeatherWidget } from './widgets'
+import { useActiveDashboardCards } from './widgetState'
+import { DestinationWidget, MessagesWidget, NowPlayingWidget, VehicleWidget, WeatherWidget } from './widgets'
 import './dashboard.css'
 
-/** Must match --motion-duration in shell.css: how long the map takes to grow or shrink. */
+/** Must match --motion-duration in shell.css: how long the auto-expand transition takes. */
 const MOTION_MS = 650
 
-/**
- * Where the map's growing is (dashboard.css): resting beside the widgets; `wide`, its content made the whole
- * width a frame before it grows; grown; shrinking back, still the whole width until it has.
- */
-type Growth = 'rest' | 'wide' | 'grown' | 'shrinking'
+function gridAreaStyle(rect: GridRect): CSSProperties {
+  return {
+    gridColumn: `${rect.col} / span ${rect.colSpan}`,
+    gridRow: `${rect.row} / span ${rect.rowSpan}`,
+  }
+}
 
 /**
- * CarPlay-style Dashboard: the map takes most of the space (with one ETA pill), and a column of one-job
- * widgets sits on the right: turn-by-turn on top while there's a route, the weather where
- * there's room. Driving at 30 km/h or more with the screen left alone 30 s, the widgets slide away to the right
- * and the map grows into their room; any use of the screen, or slowing below it, brings them back (owner
- * 2026-11-03; a setting, Settings › Dashboard).
+ * Full-screen 6×4 free Dashboard grid: the Map itself is a resizable/movable widget (with turn-by-turn
+ * guidance floating transparently in its own top-right corner), surrounded by phone-style S/M/L/XL cards.
+ * Driving at 30 km/h+ with the screen idle for 30 s smoothly expands the map to cover the whole grid.
  */
 export function Dashboard() {
-  // No widget to show (those turned on in Settings have nothing, and no route): the map has the whole width.
-  const anyWidget = useAnyWidget()
+  const layout = useCabin((state) => state.dashboardLayout)
   const growing = useCabin((state) => state.mapGrows)
-  const grown = useMapGrown(growing && anyWidget)
-  const growth = useGrowth(grown)
-  const classes = ['screen', 'dashboard']
-  if (anyWidget) classes.push('has-widgets')
-  if (growth !== 'rest') classes.push('map-wide')
-  if (growth === 'grown') classes.push('map-grown')
-  if (growth === 'grown' || growth === 'shrinking') classes.push('map-moving')
+  const activeCards = useActiveDashboardCards()
+
+  const resolved = useMemo(() => resolveDashboardGrid(layout, activeCards), [layout, activeCards])
+  const hasVisibleCards = resolved.cards.length > 0 && layout.mapSize !== '6x4'
+  const grown = useMapGrown(growing && hasVisibleCards)
+
+  // Resize MapLibre ONCE when map grid geometry changes or when auto-expand toggles — never per frame.
+  const mapGeoKey = `${resolved.map.col}:${resolved.map.row}:${resolved.map.colSpan}:${resolved.map.rowSpan}:${grown ? 1 : 0}`
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => resizeLiveMap())
+    const settled = setTimeout(() => resizeLiveMap(), MOTION_MS + 40)
+    return () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(settled)
+    }
+  }, [mapGeoKey])
+
+  const classes = ['screen', 'dashboard', 'dashboard-grid']
+  if (hasVisibleCards) classes.push('has-widgets')
+  if (grown) classes.push('map-grown')
+
   return (
     <section className={classes.join(' ')} aria-label="Dashboard">
-      <MapView />
-      <div className="widgets" hidden={!anyWidget}>
-        <GuidanceCard variant="widget" />
-        <NowPlayingWidget />
-        <DestinationWidget />
-        <VehicleWidget />
-        <WeatherWidget />
+      <div
+        className={`dashboard-map-cell${grown ? ' grown' : ''}`}
+        style={grown ? undefined : gridAreaStyle(resolved.map)}
+      >
+        <MapView />
       </div>
+      {resolved.cards.map((card) => (
+        <div
+          key={card.id}
+          className={`dashboard-card-cell size-${card.effectiveSize.toLowerCase()}`}
+          style={gridAreaStyle(card.rect)}
+        >
+          <CardContent id={card.id} size={card.effectiveSize} />
+        </div>
+      ))}
     </section>
   )
 }
 
-/**
- * The map's growing as `grown` asks for it, by transforms alone (dashboard.css): growing, the map's content is
- * made the whole width first (the map drawn at that size once, before anything moves), and grows only once that
- * has been on the screen; shrunk back, it's made just what shows again.
- */
-function useGrowth(grown: boolean): Growth {
-  const [growth, setGrowth] = useState<Growth>('rest')
-  useEffect(() => {
-    setGrowth((now) => {
-      if (grown) return now === 'rest' ? 'wide' : now === 'shrinking' ? 'grown' : now
-      return now === 'grown' ? 'shrinking' : now === 'wide' ? 'rest' : now
-    })
-  }, [grown])
-  useEffect(() => {
-    if (growth === 'wide') {
-      // Two frames: the whole width laid out, the map drawn at it and shown, before the move starts from there.
-      let second = 0
-      const first = requestAnimationFrame(() => {
-        second = requestAnimationFrame(() => setGrowth('grown'))
-      })
-      return () => {
-        cancelAnimationFrame(first)
-        cancelAnimationFrame(second)
-      }
-    }
-    if (growth === 'shrinking') {
-      // Once the move has surely ended (it starts a little after this, as the page draws the change).
-      const done = setTimeout(() => setGrowth('rest'), MOTION_MS + 100)
-      return () => clearTimeout(done)
-    }
-  }, [growth])
-  return growth
+function CardContent({ id, size }: { id: DashboardCardId; size: 'S' | 'M' | 'L' | 'XL' }) {
+  switch (id) {
+    case 'nowPlaying':
+      return <NowPlayingWidget size={size} />
+    case 'destination':
+      return <DestinationWidget size={size} />
+    case 'vehicle':
+      return <VehicleWidget size={size} />
+    case 'weather':
+      return <WeatherWidget size={size} />
+    case 'messages':
+      return <MessagesWidget size={size} />
+  }
 }

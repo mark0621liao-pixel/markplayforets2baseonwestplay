@@ -51,6 +51,19 @@ import {
   receiveTwitchSignIn,
   receiveTwitchState,
 } from '../apps/twitch/twitch'
+import { receiveMail } from '../apps/messages/mail'
+import {
+  type CardDetailOptions,
+  cloneDefaultLayout,
+  type DashboardCardId,
+  type DashboardLayout,
+  type MapPosition,
+  type MapPreset,
+  moveCardOrder,
+  normalizeMapPosition,
+  sanitizeDashboardLayout,
+  type WidgetSize,
+} from '../dashboard/gridLayout'
 import { useKeyboard } from '../keyboard/store'
 import { receiveMapFolder } from '../maps/mapData'
 import { receiveDetours, receiveFollowed, receiveRouteAnswer, receiveRoutes } from '../maps/routeChange'
@@ -74,10 +87,16 @@ import { isScreenLayoutId, type ScreenLayoutId } from './screen'
 import { DEFAULT_TEXT_SIZE, STEPS_ADDED_BELOW, toTextSize } from './textSize'
 import { type CurrencySetting, isCurrencySetting } from '../apps/vehicle/units'
 
-/** The Dashboard's widgets the player can turn off (turn-by-turn always shows while there's a route). */
-export type DashboardWidget = 'nowPlaying' | 'destination' | 'vehicle' | 'weather'
+/** The Dashboard's widgets the player can turn off (turn-by-turn floats on the map). */
+export type DashboardWidget = DashboardCardId
 
-export const DASHBOARD_WIDGETS: readonly DashboardWidget[] = ['nowPlaying', 'destination', 'vehicle', 'weather']
+export const DASHBOARD_WIDGETS: readonly DashboardWidget[] = [
+  'nowPlaying',
+  'destination',
+  'vehicle',
+  'weather',
+  'messages',
+]
 
 /**
  * Cabin state that the UI renders from. Telemetry lives in its own store (`useLive`) because it updates
@@ -89,6 +108,10 @@ interface CabinState {
   wallpaperId: string
   /** The Dashboard's widgets shown (Settings, Dashboard). */
   dashboardWidgets: Record<DashboardWidget, boolean>
+  /** Free 6×4 dashboard grid layout (map size/position, card order, S/M/L/XL sizes, detail toggles). */
+  dashboardLayout: DashboardLayout
+  /** Show a lightweight top banner in the cab when a new unread message arrives. */
+  mailBanner: boolean
   /** Album art on Now Playing and in Music (Settings, Now Playing): off, a plain note instead. */
   albumArt: boolean
   /** The Dashboard's map filling it while driving, the screen left alone (Settings › Dashboard; owner
@@ -139,6 +162,13 @@ interface CabinState {
   setAppearanceMode(mode: AppearanceMode): void
   setWallpaper(id: string): void
   setDashboardWidget(widget: DashboardWidget, shown: boolean): void
+  setMapPreset(preset: MapPreset): void
+  setMapPosition(position: MapPosition): void
+  setCardSize(card: DashboardCardId, size: WidgetSize): void
+  moveCard(card: DashboardCardId, delta: -1 | 1): void
+  setCardDetail<K extends keyof CardDetailOptions>(key: K, shown: boolean): void
+  resetDashboardLayout(): void
+  setMailBanner(on: boolean): void
   setAlbumArt(shown: boolean): void
   setMapGrows(on: boolean): void
   setMapSpeedZoom(on: boolean): void
@@ -176,6 +206,8 @@ type Persisted = Pick<
   | 'appearanceMode'
   | 'wallpaperId'
   | 'dashboardWidgets'
+  | 'dashboardLayout'
+  | 'mailBanner'
   | 'albumArt'
   | 'mapGrows'
   | 'mapSpeedZoom'
@@ -196,6 +228,7 @@ const ALL_WIDGETS: Record<DashboardWidget, boolean> = {
   destination: true,
   vehicle: true,
   weather: true,
+  messages: true,
 }
 
 export const useCabin = create<CabinState>()(
@@ -205,6 +238,8 @@ export const useCabin = create<CabinState>()(
       appearanceMode: 'auto',
       wallpaperId: DEFAULT_WALLPAPER_ID,
       dashboardWidgets: ALL_WIDGETS,
+      dashboardLayout: cloneDefaultLayout(),
+      mailBanner: true,
       albumArt: true,
       mapGrows: true,
       mapSpeedZoom: true,
@@ -233,6 +268,48 @@ export const useCabin = create<CabinState>()(
       },
       setDashboardWidget: (widget, shown) =>
         set((state) => ({ dashboardWidgets: { ...state.dashboardWidgets, [widget]: shown } })),
+      setMapPreset: (mapSize) =>
+        set((state) => ({
+          dashboardLayout: {
+            ...state.dashboardLayout,
+            mapSize,
+            mapPosition: normalizeMapPosition(mapSize, state.dashboardLayout.mapPosition),
+          },
+        })),
+      setMapPosition: (mapPosition) =>
+        set((state) => ({
+          dashboardLayout: {
+            ...state.dashboardLayout,
+            mapPosition: normalizeMapPosition(state.dashboardLayout.mapSize, mapPosition),
+          },
+        })),
+      setCardSize: (card, size) =>
+        set((state) => ({
+          dashboardLayout: {
+            ...state.dashboardLayout,
+            sizes: { ...state.dashboardLayout.sizes, [card]: size },
+          },
+        })),
+      moveCard: (card, delta) =>
+        set((state) => ({
+          dashboardLayout: {
+            ...state.dashboardLayout,
+            order: moveCardOrder(state.dashboardLayout.order, card, delta),
+          },
+        })),
+      setCardDetail: (key, shown) =>
+        set((state) => ({
+          dashboardLayout: {
+            ...state.dashboardLayout,
+            details: { ...state.dashboardLayout.details, [key]: shown },
+          },
+        })),
+      resetDashboardLayout: () =>
+        set({
+          dashboardWidgets: { ...ALL_WIDGETS },
+          dashboardLayout: cloneDefaultLayout(),
+        }),
+      setMailBanner: (mailBanner) => set({ mailBanner }),
       setAlbumArt: (albumArt) => set({ albumArt }),
       setMapGrows: (mapGrows) => {
         set({ mapGrows })
@@ -317,6 +394,8 @@ export const useCabin = create<CabinState>()(
         appearanceMode: state.appearanceMode,
         wallpaperId: state.wallpaperId,
         dashboardWidgets: state.dashboardWidgets,
+        dashboardLayout: state.dashboardLayout,
+        mailBanner: state.mailBanner,
         albumArt: state.albumArt,
         mapGrows: state.mapGrows,
         mapSpeedZoom: state.mapSpeedZoom,
@@ -360,6 +439,10 @@ function sanitize(stored: Partial<Persisted> | undefined): Partial<Persisted> {
       DASHBOARD_WIDGETS.map((widget) => [widget, widgets[widget] !== false]),
     ) as Record<DashboardWidget, boolean>
   }
+  if (stored.dashboardLayout !== undefined) {
+    result.dashboardLayout = sanitizeDashboardLayout(stored.dashboardLayout)
+  }
+  if (typeof stored.mailBanner === 'boolean') result.mailBanner = stored.mailBanner
   if (typeof stored.albumArt === 'boolean') result.albumArt = stored.albumArt
   if (typeof stored.mapGrows === 'boolean') result.mapGrows = stored.mapGrows
   if (typeof stored.mapSpeedZoom === 'boolean') result.mapSpeedZoom = stored.mapSpeedZoom
@@ -820,6 +903,9 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         receiveTwitchAnswer(answer)
         break
       }
+      case 'mail':
+        receiveMail(message.snapshot, useCabin.getState().mailBanner)
+        break
     }
   }
 }
