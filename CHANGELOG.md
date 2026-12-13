@@ -3,6 +3,19 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.1 (2026-12-13)
+### [zh-TW] 繁體中文
+- **2.5.0 fix（伴生視窗信箱說明按鈕修正）**：修正「帳號 → 真實信箱」設定教學中「開啟 Google 應用程式密碼頁面」按鈕文字過長導致撐破高度與右側裁切的問題，並將網址獨立顯示於按鈕下方。
+
+### [zh-CN] 简体中文
+- **2.5.0 fix（伴生窗口邮箱说明按钮修复）**：修复「账号 → 真实邮箱」配置指南中「打开 Google 应用专用密码页面」按钮文字过长导致撑破高度与右侧裁切的问题，并将网址独立显示于按钮下方。
+
+### [ja] 日本語
+- **2.5.0 fix（コンパニオン画面メール手順ボタンの修正）**：「アカウント → リアルメール」ガイド内の「Google アプリパスワードを開く」ボタンが長文で縦横にはみ出していた問題を修正し、URL をボタン下部に分離表示。
+
+### [en] English
+- **2.5.0 fix (Companion Mail Guide Button Layout)**: Fixed the "Open Google App Passwords" button in the Accounts → Real Inbox setup guide overflowing vertically and clipping horizontally; the URL is now displayed cleanly beneath the button.
+
 ## 2.5.0 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **Twitch 全螢幕播放修正**：修正 Twitch 網頁容器改版導致的畫面縮小與右下方裁切問題，恢復滿版顯示與正常自動畫質。
