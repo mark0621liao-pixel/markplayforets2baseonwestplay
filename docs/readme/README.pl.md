@@ -58,6 +58,7 @@
 
 ## Lista zmian
 
+- **v2.5.7 (2026-12-16)**: orientacja tabletu RHD, ikony 256×64 i obsługa japońskich modów (Fuso); ochrona fokusu/jasności, skróty/`1–5` oraz izolacja pisania/IME; poprawka strzałki na mapie podczas cofania; osobne wiersze gier i zwijana sekcja IMAP.
 - **v2.5.6 (2026-12-13)**: natywne dekodowanie kodowań Big5/GBK/Shift_JIS/Windows-1252 i czyszczenie encji HTML (`&zwnj;`) usuwające krzaki w mailach oraz wyświetlanie i powiększanie obrazów w wiadomościach.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — powiększone (~1,5×), kontrastowe znaczniki kropli i wyświetlanie prawdziwych nazw graczy Convoy.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — poprawka filtrowania graczy Convoy na mapie.

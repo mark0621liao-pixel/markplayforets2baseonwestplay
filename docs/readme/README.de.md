@@ -58,6 +58,7 @@
 
 ## Änderungsprotokoll
 
+- **v2.5.7 (2026-12-16)**: RHD-Tablet-Ausrichtung, 256×64-Shop-Vorschau &amp; Fuso-/Japan-Truck-Mod-Erkennung; Fokus-Helligkeitsschutz, Hotkey-/`1–5`-Konflikte &amp; Tipp-/IME-Lecks behoben; Kartenpfeil beim Rückwärtsfahren korrigiert; zweizeilige Spielanzeige &amp; einklappbares IMAP-Konto.
 - **v2.5.6 (2026-12-13)**: Native Big5/GBK/Shift_JIS/Windows-1252-E-Mail-Dekodierung &amp; HTML-Entity-Bereinigung (behebt Zeichensalat in Bank-Mails) sowie E-Mail-Bildanzeige mit Tipp-Zoom.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — Größere, kontrastreiche Tropfen-Marker (~1,5×) für Hell-/Dunkelmodus und echte Convoy-Spielernamen.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — Filterproblem beim Auslesen von Convoy-Mitspielern behoben.

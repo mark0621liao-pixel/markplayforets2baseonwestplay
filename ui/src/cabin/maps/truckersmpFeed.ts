@@ -33,11 +33,12 @@ export function areaQuery([x0, z0, x1, z1]: Area): string {
   return `x1=${at(x0)}&y1=${at(z1)}&x2=${at(x1)}&y2=${at(z0)}`
 }
 
-/** Where the feed placed a truck, and when (s, the feed's clock). */
+/** Where the feed placed a truck, its heading (radians, from the feed), and when (s, the feed's clock). */
 export interface Sample {
   t: number
   x: number
   z: number
+  heading?: number
 }
 
 /** How many of a truck's last places are kept: enough to draw it a few seconds behind. */
@@ -63,26 +64,54 @@ export function withRead(
       player.id,
       last && last.t >= player.time
         ? [...before]
-        : [...before, { t: player.time, x: player.x, z: player.z }].slice(-TRACK_SAMPLES),
+        : [...before, { t: player.time, x: player.x, z: player.z, heading: player.heading }].slice(-TRACK_SAMPLES),
     )
   }
   return next
 }
 
-/** Where a truck was at `t` (the feed's clock), between the places the feed gave it: before the first, at
- * the first; past the last, at the last (it waits for the next, never driving on by itself). */
-export function trackAt(samples: readonly Sample[], t: number): [x: number, z: number] {
+const radToTurns = (rad: number) => (((rad / (2 * Math.PI)) % 1) + 1) % 1
+
+const lerpTurns = (a: number, b: number, k: number) => {
+  const diff = ((((b - a) % 1) + 1.5) % 1) - 0.5
+  return (((a + diff * k) % 1) + 1) % 1
+}
+
+/** Where a truck was at `t` (the feed's clock) and which way its nose faced (turns, 0..1; `null` if samples
+ * carry no feed heading), smoothly interpolated between samples so reversing or parked trucks keep their true
+ * nose direction instead of flipping with displacement. */
+export function trackPoseAt(
+  samples: readonly Sample[],
+  t: number,
+): { x: number; z: number; heading: number | null } {
   const first = samples[0]
-  if (t <= first.t) return [first.x, first.z]
+  if (t <= first.t) {
+    return { x: first.x, z: first.z, heading: first.heading !== undefined ? radToTurns(first.heading) : null }
+  }
   for (let i = 1; i < samples.length; i++) {
     const [a, b] = [samples[i - 1], samples[i]]
     if (t <= b.t) {
-      const k = (t - a.t) / (b.t - a.t)
-      return [a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k]
+      const k = b.t === a.t ? 1 : (t - a.t) / (b.t - a.t)
+      const heading =
+        a.heading !== undefined && b.heading !== undefined
+          ? lerpTurns(radToTurns(a.heading), radToTurns(b.heading), k)
+          : b.heading !== undefined
+            ? radToTurns(b.heading)
+            : a.heading !== undefined
+              ? radToTurns(a.heading)
+              : null
+      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, heading }
     }
   }
   const last = samples[samples.length - 1]
-  return [last.x, last.z]
+  return { x: last.x, z: last.z, heading: last.heading !== undefined ? radToTurns(last.heading) : null }
+}
+
+/** Where a truck was at `t` (the feed's clock), between the places the feed gave it: before the first, at
+ * the first; past the last, at the last (it waits for the next, never driving on by itself). */
+export function trackAt(samples: readonly Sample[], t: number): [x: number, z: number] {
+  const { x, z } = trackPoseAt(samples, t)
+  return [x, z]
 }
 
 /** How far (s) the feed's clock is from the page's, kept steady: each read's measure (`measured`, the read's

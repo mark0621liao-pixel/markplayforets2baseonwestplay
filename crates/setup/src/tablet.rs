@@ -38,23 +38,32 @@ use westplay_shared::SCREEN_HEIGHT;
 const SOURCE_PMG: &[u8] = include_bytes!("../../../assets/tablet/ipad.pmg");
 const SOURCE_PMD: &[u8] = include_bytes!("../../../assets/tablet/Kedi739.pmd");
 const SOURCE_DDS: &[u8] = include_bytes!("../../../assets/tablet/ipad.dds");
-/// The shop's icon: WestPlay's own (256 x 256).
+/// The shop's icon: MarkPlay's own (256 x 256 source, fitted into ETS2's 256 x 64 accessory icon slot).
 const ICON_PNG: &[u8] = include_bytes!("../../../app/icons/128x128@2x.png");
+/// ETS2 accessory shop icon dimensions (4:1 banner) and the drawn square size of the centered logo.
+const ICON_WIDTH: u32 = 256;
+const ICON_HEIGHT: u32 = 64;
+const ICON_DRAW: u32 = 56;
 
 /// Where the tablet's files live in the game's file system.
 const DIR: &str = "vehicle/truck/upgrade/westplay_tablet";
 /// Its icon (`icon: "westplay_tablet"`: the shop's icons are under `ICON_DIR`).
 const ICON_DIR: &str = "material/ui/accessory";
 const NAME: &str = "westplay_tablet";
-/// The hanging one's model.
+const NAME_RHD: &str = "westplay_tablet_rhd";
+/// The hanging one's model (LHD / RHD).
 const HANGING: &str = "westplay_tablet_hang";
-/// The one on a dashboard set's toy spot (a table's red slots: owner 2026-10-26).
+const HANGING_RHD: &str = "westplay_tablet_hang_rhd";
+/// The one on a dashboard set's toy spot or a dedicated `tablet` locator (LHD / RHD).
 const ON_SLOT: &str = "westplay_tablet_slot";
+const ON_SLOT_RHD: &str = "westplay_tablet_slot_rhd";
 /// Its hookup, beside the game's (`def/vehicle/addon_hookup_storage.sii` asks mods for a file of their own so named).
 const HOOKUPS: &str = "def/vehicle/addon_hookup_storage.westplay.sii";
 /// Its accessory's name, the first of its unit name's parts: each a token, 12 characters at the most (the game
 /// refused `westplay_tablet.scania.s_2016.toystand`: "the unit name ... is in wrong format", 2026-10-24).
 const UNIT: &str = "wp_tablet";
+/// The right-hand-drive variant's unit prefix (9 chars, valid SCS token).
+const UNIT_RHD: &str = "wp_tabl_r";
 
 /// Where a truck takes the tablet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -64,16 +73,20 @@ pub enum Slot {
     /// Its dashboard sets, the tablet a set of its own, standing where a set's toys stand (a set's spots are a few
     /// centimetres either side of where it's fitted: the DAF XF Euro 6's 14 cm).
     DashboardSet,
+    /// A truck's dedicated dashboard tablet locator (`tablet` / `tablet_0`, e.g. Japanese truck mods such as Fuso
+    /// Super Great and Hino Profia).
+    Tablet,
 }
 
 impl Slot {
-    const ALL: [Self; 2] = [Self::Hanging, Self::DashboardSet];
+    const ALL: [Self; 3] = [Self::Hanging, Self::DashboardSet, Self::Tablet];
 
     /// Its folder among a truck's accessories, its definitions' units' last part.
     pub fn folder(self) -> &'static str {
         match self {
             Self::Hanging => "toyhang",
             Self::DashboardSet => "set_dashbrd",
+            Self::Tablet => "tablet",
         }
     }
 }
@@ -102,6 +115,8 @@ const TOWARD_DRIVER: f32 = 20.0;
 /// turning each toy's spot round to face back into the cab, so the tablet turns round itself, then toward the
 /// driver. (It stood facing out of the windscreen: owner 2026-10-26.)
 const ON_A_SET: f32 = 180.0 + TOWARD_DRIVER;
+/// The same for a right-hand drive cab: turned 180° back into the cab, then 20° right (+x_cab).
+const ON_A_SET_RHD: f32 = 180.0 - TOWARD_DRIVER;
 /// On its stand: leaning back (degrees), its bottom edge held this high above the stand's underside and this far
 /// forward of the spot (metres), in front of the stand's arm, which meets the tablet's back this share of the way
 /// up it.
@@ -140,14 +155,14 @@ enum Origin {
     /// Its bar's foot, where hanging toys hang from, the tablet hanging below it; the hanging point's pitch
     /// (degrees, its front up), undone so the tablet hangs upright and its top edge level in the cab (owner
     /// 2026-10-26: a corner was higher than the other, the truck's pitch tilting the tablet turned toward the
-    /// driver).
-    Top(f32),
+    /// driver), and how far it turns toward the driver (`+TOWARD_DRIVER` for LHD, `-TOWARD_DRIVER` for RHD).
+    Top { level: f32, turn: f32 },
 }
 
-/// A hanging tablet's turn: toward the driver about its upright, then the hanging point's pitch (`level`)
+/// A hanging tablet's turn: toward the driver about its upright (`turn`), then the hanging point's pitch (`level`)
 /// undone (the game turns the model by the point's: 180 degrees about the upright, and that pitch).
-fn hanging_turn(p: [f32; 3], level: f32) -> [f32; 3] {
-    rotate_x(rotate_y(p, TOWARD_DRIVER), -level)
+fn hanging_turn(p: [f32; 3], level: f32, turn: f32) -> [f32; 3] {
+    rotate_x(rotate_y(p, turn), -level)
 }
 
 /// The source model's pieces: the tablet's body and its glass.
@@ -201,8 +216,12 @@ pub fn files(
     let mut files = vec![
         (format!("{DIR}/{NAME}.pmg"), model(texture_height, Origin::Base(ON_A_SET))?),
         (format!("{DIR}/{NAME}.pmd"), descriptor()?),
+        (format!("{DIR}/{NAME_RHD}.pmg"), model(texture_height, Origin::Base(ON_A_SET_RHD))?),
+        (format!("{DIR}/{NAME_RHD}.pmd"), descriptor()?),
         (format!("{DIR}/{ON_SLOT}.pmg"), model(texture_height, Origin::Base(TOWARD_DRIVER))?),
         (format!("{DIR}/{ON_SLOT}.pmd"), descriptor()?),
+        (format!("{DIR}/{ON_SLOT_RHD}.pmg"), model(texture_height, Origin::Base(-TOWARD_DRIVER))?),
+        (format!("{DIR}/{ON_SLOT_RHD}.pmd"), descriptor()?),
         (HOOKUPS.to_owned(), hookup().into_bytes()),
         (format!("{DIR}/body.mat"), body_material().into_bytes()),
         (format!("{DIR}/screen.mat"), screen_material(screen_texture).into_bytes()),
@@ -213,28 +232,71 @@ pub fn files(
         (format!("{ICON_DIR}/{NAME}.dds"), icon()?),
     ];
     for &pitch in &hanging {
-        let name = hanging_model(pitch);
-        files.push((format!("{DIR}/{name}.pmg"), model(texture_height, Origin::Top(pitch as f32 / 10.0))?));
-        files.push((format!("{DIR}/{name}.pmd"), descriptor()?));
+        let level = pitch as f32 / 10.0;
+        let lhd = hanging_model(HANGING, pitch);
+        files.push((format!("{DIR}/{lhd}.pmg"), model(texture_height, Origin::Top { level, turn: TOWARD_DRIVER })?));
+        files.push((format!("{DIR}/{lhd}.pmd"), descriptor()?));
+        let rhd = hanging_model(HANGING_RHD, pitch);
+        files.push((format!("{DIR}/{rhd}.pmg"), model(texture_height, Origin::Top { level, turn: -TOWARD_DRIVER })?));
+        files.push((format!("{DIR}/{rhd}.pmd"), descriptor()?));
     }
     for spot in spots.iter().filter(|spot| !vehicle_apart(&spot.truck)) {
-        let model = match spot.slot {
-            Slot::Hanging => hanging_model(tenths(&spot.truck)),
-            Slot::DashboardSet => NAME.to_owned(),
+        let (lhd_model, rhd_model) = match spot.slot {
+            Slot::Hanging => {
+                let pitch = tenths(&spot.truck);
+                (hanging_model(HANGING, pitch), hanging_model(HANGING_RHD, pitch))
+            }
+            Slot::DashboardSet => (NAME.to_owned(), NAME_RHD.to_owned()),
+            Slot::Tablet => (ON_SLOT.to_owned(), ON_SLOT_RHD.to_owned()),
         };
-        files.push((definition_path(spot), accessory(spot, &model).into_bytes()));
+        files.push((definition_path(spot), accessory(spot, UNIT, "MarkPlay tablet (LHD)", &lhd_model).into_bytes()));
+        files.push((
+            rhd_definition_path(spot),
+            accessory(spot, UNIT_RHD, "MarkPlay tablet (RHD)", &rhd_model).into_bytes(),
+        ));
     }
     Ok(files)
 }
 
-/// The hanging tablet's model for a hanging point pitched `tenths` of a degree: `westplay_tablet_hang`, or with
+/// The hanging tablet's model for a hanging point pitched `tenths` of a degree: `<base>`, or with
 /// the pitch (`_p80`: 8 degrees up, `_m34`: 3.4 down).
-fn hanging_model(tenths: i32) -> String {
+fn hanging_model(base: &str, tenths: i32) -> String {
     match tenths {
-        0 => HANGING.to_owned(),
-        up if up > 0 => format!("{HANGING}_p{up}"),
-        down => format!("{HANGING}_m{}", -down),
+        0 => base.to_owned(),
+        up if up > 0 => format!("{base}_p{up}"),
+        down => format!("{base}_m{}", -down),
     }
+}
+
+/// The interior `.pmg` paths (no leading slash) named by `truck`'s interior definitions in `files`.
+fn interior_models(files: &GameFiles, truck: &str) -> BTreeSet<String> {
+    let dir = format!("def/vehicle/truck/{truck}/interior");
+    files
+        .list(&dir)
+        .unwrap_or_default()
+        .iter()
+        .filter(|name| name.ends_with(".sii"))
+        .filter_map(|name| files.read(&format!("{dir}/{name}")).ok().flatten())
+        .flat_map(|bytes| {
+            String::from_utf8_lossy(&bytes)
+                .lines()
+                .filter_map(|line| {
+                    let rest = line.trim().strip_prefix("model:")?.trim();
+                    let value = rest.strip_prefix('"').and_then(|s| s.split('"').next()).unwrap_or(rest);
+                    value.ends_with(".pmd").then(|| value.trim_start_matches('/').replace(".pmd", ".pmg"))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// Whether an interior `.pmg` locator named `name` belongs to `slot` (`toyhang`, `set_dashbrd`, `tablet`, or
+/// numbered variants such as `tablet_0` / `tablet0`).
+fn locator_matches_slot(name: &str, slot: Slot) -> bool {
+    let Some(rest) = name.strip_prefix(slot.folder()) else { return false };
+    rest.is_empty()
+        || rest.bytes().all(|b| b.is_ascii_digit())
+        || rest.strip_prefix('_').is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Each of `spots`' hanging trucks' hanging point's pitch (degrees, its front up), read from `files` (the game):
@@ -243,28 +305,11 @@ fn hanging_model(tenths: i32) -> String {
 pub fn hanging_pitches(files: &GameFiles, spots: &[Spot]) -> BTreeMap<String, f32> {
     let mut pitches = BTreeMap::new();
     for spot in spots.iter().filter(|spot| spot.slot == Slot::Hanging) {
-        let dir = format!("def/vehicle/truck/{}/interior", spot.truck);
-        let models: BTreeSet<String> = files
-            .list(&dir)
-            .unwrap_or_default()
-            .iter()
-            .filter(|name| name.ends_with(".sii"))
-            .filter_map(|name| files.read(&format!("{dir}/{name}")).ok().flatten())
-            .flat_map(|bytes| {
-                String::from_utf8_lossy(&bytes)
-                    .lines()
-                    .filter_map(|line| {
-                        line.trim().strip_prefix("model:").map(|rest| rest.trim().trim_matches('"').to_owned())
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect();
         let mut counts: BTreeMap<i32, usize> = BTreeMap::new();
-        for model in &models {
-            let path = model.trim_start_matches('/').replace(".pmd", ".pmg");
+        for path in interior_models(files, &spot.truck) {
             let Some(pmg) = files.read(&path).ok().flatten() else { continue };
             let Some(locators) = buildings::model_locators(&pmg) else { continue };
-            if let Some(hang) = locators.iter().find(|locator| locator.name == Slot::Hanging.folder()) {
+            if let Some(hang) = locators.iter().find(|locator| locator_matches_slot(&locator.name, Slot::Hanging)) {
                 *counts.entry((pitch_of(hang.rotation) * 10.0).round() as i32).or_default() += 1;
             }
         }
@@ -282,25 +327,52 @@ fn pitch_of([w, x, y, z]: [f32; 4]) -> f32 {
     up.clamp(-1.0, 1.0).asin().to_degrees()
 }
 
-/// Where a spot's accessory is defined.
+/// Where a spot's LHD accessory is defined.
 fn definition_path(spot: &Spot) -> String {
     format!("def/vehicle/truck/{}/accessory/{}/{NAME}.sii", spot.truck, spot.slot.folder())
 }
 
-/// The trucks' slots for the tablet in `files` (the game, its DLCs, a mod), sorted: each truck's hanging items
-/// and dashboard sets it has, of those whose name the tablet's own can be made of (each part a token: a mod's
-/// folder named otherwise is no truck the game has). The coaches whose Gps part WestPlay draws on too: the tablet
-/// fitted in one takes WestPlay over from it (owner 2026-11-13).
+/// Where a spot's RHD accessory is defined.
+fn rhd_definition_path(spot: &Spot) -> String {
+    format!("def/vehicle/truck/{}/accessory/{}/{NAME_RHD}.sii", spot.truck, spot.slot.folder())
+}
+
+/// The trucks' slots for the tablet in `files` (the game, its DLCs, a mod), sorted: each truck's hanging items,
+/// dashboard sets, and dedicated `tablet` mounts it has (either as an `accessory/<slot>/` folder or as a locator in
+/// its interior `.pmg` model, so truck mods that place locators without shipping an empty accessory folder still get
+/// customization pins), of those whose name the tablet's own can be made of (each part a token: a mod's folder
+/// named otherwise is no truck the game has). The coaches whose Gps part WestPlay draws on too: the tablet fitted
+/// in one takes WestPlay over from it (owner 2026-11-13).
 pub fn trucks(files: &GameFiles) -> Result<Vec<Spot>, String> {
     let mut spots = Vec::new();
     for truck in files.dirs("def/vehicle/truck").map_err(|error| error.to_string())? {
         if !truck.split('.').all(|part| string_to_token(part).is_some()) {
             continue;
         }
-        let slots = files.dirs(&format!("def/vehicle/truck/{truck}/accessory")).map_err(|error| error.to_string())?;
-        for slot in Slot::ALL {
+        let slots = files.dirs(&format!("def/vehicle/truck/{truck}/accessory")).unwrap_or_default();
+        let mut found = [false; Slot::ALL.len()];
+        for (i, slot) in Slot::ALL.iter().enumerate() {
             if slots.iter().any(|folder| folder == slot.folder()) {
-                spots.push(Spot::new(&truck, slot));
+                found[i] = true;
+            }
+        }
+        if found.iter().any(|&has| !has) {
+            for path in interior_models(files, &truck) {
+                let Some(pmg) = files.read(&path).ok().flatten() else { continue };
+                let Some(locators) = buildings::model_locators(&pmg) else { continue };
+                for (i, slot) in Slot::ALL.iter().enumerate() {
+                    if !found[i] && locators.iter().any(|loc| locator_matches_slot(&loc.name, *slot)) {
+                        found[i] = true;
+                    }
+                }
+                if found.iter().all(|&has| has) {
+                    break;
+                }
+            }
+        }
+        for (i, slot) in Slot::ALL.iter().enumerate() {
+            if found[i] {
+                spots.push(Spot::new(&truck, *slot));
             }
         }
     }
@@ -407,28 +479,50 @@ pub fn trucks_in_mod(path: &Path) -> Vec<Spot> {
         .collect()
 }
 
+/// Whether the tablet assets in a built mod (`westplay.scs`) are up to date (including the RHD models/hookup and
+/// the 256 x 64 shop icon).
+pub fn current(path: &Path) -> bool {
+    let Ok(archive) = Archive::open(path) else { return false };
+    let files = GameFiles::new(vec![Mount::Archive(archive)]);
+    let has_rhd = files.read(&format!("{DIR}/{NAME_RHD}.pmd")).ok().flatten().is_some()
+        && files.read(&format!("{DIR}/{ON_SLOT_RHD}.pmd")).ok().flatten().is_some()
+        && files
+            .read(HOOKUPS)
+            .ok()
+            .flatten()
+            .is_some_and(|bytes| String::from_utf8_lossy(&bytes).contains(UNIT_RHD));
+    let icon_ok = files
+        .read(&format!("{ICON_DIR}/{NAME}.dds"))
+        .ok()
+        .flatten()
+        .is_some_and(|dds| word(&dds, 3) == Ok(ICON_HEIGHT) && word(&dds, 4) == Ok(ICON_WIDTH));
+    has_rhd && icon_ok
+}
+
 /// A spot's tablet, as the game's dashboard sets are defined (`dashbrd_set1.daf.xf_euro6.set_dashbrd`): a part
 /// with an `interior_model` and no `exterior_model`, drawn with the camera in the cab only (see the module's
 /// header). Hanging, it's fixed where the hanging toys hang from (theirs swing on a rope below it: a screen
 /// shouldn't).
-fn accessory(spot: &Spot, model: &str) -> String {
+fn accessory(spot: &Spot, unit: &str, label: &str, model: &str) -> String {
     let (truck, slot) = (&spot.truck, spot.slot.folder());
     format!(
-        "SiiNunit\n{{\naccessory_addon_data : {UNIT}.{truck}.{slot}\n{{\n\tname: \"WestPlay tablet\"\n\tprice: 1\n\tunlock: 0\n\ticon: \"{NAME}\"\n\tpart_type: aftermarket\n\n\tinterior_model: \"/{DIR}/{model}.pmd\"\n}}\n}}\n"
+        "SiiNunit\n{{\naccessory_addon_data : {unit}.{truck}.{slot}\n{{\n\tname: \"{label}\"\n\tprice: 1\n\tunlock: 0\n\ticon: \"{NAME}\"\n\tpart_type: aftermarket\n\n\tinterior_model: \"/{DIR}/{model}.pmd\"\n}}\n}}\n"
     )
 }
 
 /// The tablet on a dashboard set's toy spot (a table's red slots), as the game's dashboard toys are defined
-/// (`gr_owl.addon_hookup`): any truck's set with spots takes it, so it can't be kept out of a vehicle (the plugin
-/// keeps its screen blank in those it mustn't show in: [`apart_marks`]). One model for every view, as a hookup's
-/// is: drawn from outside the cab too, so the camera system goes by the cab's mark where the truck has one.
+/// (`gr_owl.addon_hookup`): both LHD (angled left) and RHD (angled right) variants. Any truck's set with spots
+/// takes it, so it can't be kept out of a vehicle (the plugin keeps its screen blank in those it mustn't show in:
+/// [`apart_marks`]). One model for every view, as a hookup's is: drawn from outside the cab too, so the camera
+/// system goes by the cab's mark where the truck has one.
 fn hookup() -> String {
+    let slot = Slot::DashboardSet.folder();
     format!(
         "SiiNunit
 {{
 accessory_hookup_int_data : {UNIT}.addon_hookup
 {{
-	name: \"WestPlay tablet\"
+	name: \"MarkPlay tablet (LHD)\"
 	price: 1
 	unlock: 0
 	icon: \"{NAME}\"
@@ -436,11 +530,23 @@ accessory_hookup_int_data : {UNIT}.addon_hookup
 
 	model: \"/{DIR}/{ON_SLOT}.pmd\"
 
-	suitable_for[]: \"{}\"
+	suitable_for[]: \"{slot}\"
+}}
+
+accessory_hookup_int_data : {UNIT_RHD}.addon_hookup
+{{
+	name: \"MarkPlay tablet (RHD)\"
+	price: 1
+	unlock: 0
+	icon: \"{NAME}\"
+	part_type: aftermarket
+
+	model: \"/{DIR}/{ON_SLOT_RHD}.pmd\"
+
+	suitable_for[]: \"{slot}\"
 }}
 }}
-",
-        Slot::DashboardSet.folder()
+"
     )
 }
 
@@ -573,7 +679,7 @@ fn stand(body: &Piece, turn: f32, height: f32, thickness: f32) -> Result<Piece, 
 /// wider foot; turned with the tablet (`level`: the hanging point's pitch, undone). `front`, `back`: the tablet's
 /// front (its glass) and back (the camera's bump left out), from its middle along its depth. As the stand, of the
 /// body's material and colour.
-fn mount(body: &Piece, front: f32, back: f32, level: f32) -> Result<Piece, String> {
+fn mount(body: &Piece, front: f32, back: f32, level: f32, turn: f32) -> Result<Piece, String> {
     let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     // A box from its least corner to its greatest.
     let span = |low: [f32; 3], high: [f32; 3]| -> Block {
@@ -600,7 +706,7 @@ fn mount(body: &Piece, front: f32, back: f32, level: f32) -> Result<Piece, Strin
             [ARM_WIDTH / 2.0, BAR_UP, middle + ARM_DEPTH / 2.0],
         ),
     ];
-    blocks(body, &boxes, |v| hanging_turn(v, level))
+    blocks(body, &boxes, |v| hanging_turn(v, level, turn))
 }
 
 /// A box: its centre, three axes (each the cross of the two before it), half its size along each.
@@ -678,7 +784,7 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
     let (low, high) = piece_box(&pieces[0])?;
     let height = match origin {
         Origin::Base(_) => low[1],
-        Origin::Top(_) => high[1] + HANG_DROP,
+        Origin::Top { .. } => high[1] + HANG_DROP,
     };
     let centre = [(low[0] + high[0]) / 2.0, height, (low[2] + high[2]) / 2.0];
     // Its back: the furthest of the body's points from the glass, the camera's bump left out.
@@ -696,7 +802,7 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
             let p = if direction { p } else { [p[0], p[1] + STAND_LIFT, p[2] + STAND_SEAT] };
             rotate_y(p, turn)
         }
-        Origin::Top(level) => hanging_turn(p, level),
+        Origin::Top { level, turn } => hanging_turn(p, level, turn),
     };
     // The texture's rows as its coordinate counts them: from its first (0) down to its last (1).
     let frame_bottom = SCREEN_HEIGHT as f32 / texture_height as f32;
@@ -724,7 +830,7 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
     }
     let added = match origin {
         Origin::Base(turn) => stand(&pieces[0], turn, high[1] - low[1], high[2] - low[2])?,
-        Origin::Top(level) => mount(&pieces[0], low[2] - centre[2], back - centre[2], level)?,
+        Origin::Top { level, turn } => mount(&pieces[0], low[2] - centre[2], back - centre[2], level, turn)?,
     };
     pieces.push(added);
     for piece in &mut pieces {
@@ -813,7 +919,9 @@ fn descriptor() -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// The shop's icon: WestPlay's, as a texture the mod's screens are made of (`game_mod::screen_dds`).
+/// The shop's icon: MarkPlay's logo fitted into ETS2's 256 x 64 accessory icon banner (centered 56 x 56,
+/// premultiplied-alpha area-averaged from `ICON_PNG`), as a texture the mod's screens are made of
+/// (`game_mod::screen_dds`).
 fn icon() -> Result<Vec<u8>, String> {
     let mut reader =
         png::Decoder::new(std::io::Cursor::new(ICON_PNG)).read_info().map_err(|error| error.to_string())?;
@@ -822,11 +930,44 @@ fn icon() -> Result<Vec<u8>, String> {
     if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
         return Err("the icon isn't 8-bit RGBA".into());
     }
-    let mut bgra = pixels[..info.buffer_size()].to_vec();
-    for pixel in bgra.chunks_exact_mut(4) {
-        pixel.swap(0, 2);
+    let src = &pixels[..info.buffer_size()];
+    let (sw, sh) = (info.width as usize, info.height as usize);
+    if sw == 0 || sh == 0 {
+        return Err("the icon is empty".into());
     }
-    Ok(crate::game_mod::screen_dds(info.width, info.height, &bgra))
+    let (dw, dh) = (ICON_WIDTH as usize, ICON_HEIGHT as usize);
+    let draw = ICON_DRAW as usize;
+    let (ox, oy) = ((dw - draw) / 2, (dh - draw) / 2);
+    let mut bgra = vec![0u8; dw * dh * 4];
+    for dy in 0..draw {
+        let y0 = dy * sh / draw;
+        let y1 = ((dy + 1) * sh / draw).clamp(y0 + 1, sh);
+        for dx in 0..draw {
+            let x0 = dx * sw / draw;
+            let x1 = ((dx + 1) * sw / draw).clamp(x0 + 1, sw);
+            let (mut r, mut g, mut b, mut a, mut count) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+            for sy in y0..y1 {
+                for sx in x0..x1 {
+                    let i = (sy * sw + sx) * 4;
+                    let alpha = f64::from(src[i + 3]) / 255.0;
+                    r += f64::from(src[i]) * alpha;
+                    g += f64::from(src[i + 1]) * alpha;
+                    b += f64::from(src[i + 2]) * alpha;
+                    a += alpha;
+                    count += 1.0;
+                }
+            }
+            let out_a = a / count;
+            let dst = ((oy + dy) * dw + (ox + dx)) * 4;
+            if out_a > 0.0 {
+                bgra[dst] = (b / a).round().clamp(0.0, 255.0) as u8;
+                bgra[dst + 1] = (g / a).round().clamp(0.0, 255.0) as u8;
+                bgra[dst + 2] = (r / a).round().clamp(0.0, 255.0) as u8;
+                bgra[dst + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    Ok(crate::game_mod::screen_dds(ICON_WIDTH, ICON_HEIGHT, &bgra))
 }
 
 #[cfg(test)]
@@ -862,7 +1003,7 @@ mod tests {
 
     #[test]
     fn the_hanging_tablet_hangs_on_its_bar() {
-        let pmg = model(HEIGHT, Origin::Top(0.0)).unwrap();
+        let pmg = model(HEIGHT, Origin::Top { level: 0.0, turn: TOWARD_DRIVER }).unwrap();
         let (least, most) = extent(&pmg);
         // The bar from up in the trim, the tablet below it.
         assert!((tablet_height() - 0.1793).abs() < 0.001, "{}", tablet_height());
@@ -881,7 +1022,7 @@ mod tests {
     fn the_hanging_tablet_is_held_by_its_clamp() {
         // The mount where the tablet is (turned back from toward the driver): nothing of it inside the tablet, its
         // plate on the top edge, its lips past the glass and the back, down over each.
-        let pmg = model(HEIGHT, Origin::Top(0.0)).unwrap();
+        let pmg = model(HEIGHT, Origin::Top { level: 0.0, turn: TOWARD_DRIVER }).unwrap();
         let points = |piece: usize| -> Vec<[f32; 3]> {
             let at = word(&pmg, PIECES_AT).unwrap() as usize + piece * PIECE_SIZE;
             let (positions, count) = (
@@ -929,7 +1070,7 @@ mod tests {
         // In the cab, every corner of the tablet and its bar where it is under a hanging point turned round with no
         // pitch (upright, its top edge as level as the model's own: within a millimetre across it).
         let in_cab = |rotation: [f32; 4], level: f32| -> Vec<[f32; 3]> {
-            let pmg = model(HEIGHT, Origin::Top(level)).unwrap();
+            let pmg = model(HEIGHT, Origin::Top { level, turn: TOWARD_DRIVER }).unwrap();
             let pmg = &pmg;
             (0..3)
                 .flat_map(|index| {
@@ -976,6 +1117,47 @@ mod tests {
         let normal = [0, 1, 2].map(|k| float(&pmg, normals + k * 4).unwrap());
         let turned = normal[0].atan2(-normal[2]).to_degrees();
         assert!(normal[2] < -0.5 && (turned - TOWARD_DRIVER).abs() < 3.0 && normal[1] > 0.2, "{normal:?}");
+    }
+
+    #[test]
+    fn rhd_tablet_models_face_the_right_hand_driver() {
+        // On a dashboard set (unturned locator): front points back (+z) and right (+x) by TOWARD_DRIVER.
+        let set_pmg = model(HEIGHT, Origin::Base(ON_A_SET_RHD)).unwrap();
+        let at = word(&set_pmg, PIECES_AT).unwrap() as usize + PIECE_SIZE;
+        let normals = word(&set_pmg[at..], PIECE_NORMALS).unwrap() as usize;
+        let normal = [0, 1, 2].map(|k| float(&set_pmg, normals + k * 4).unwrap());
+        let turned = normal[0].atan2(normal[2]).to_degrees();
+        assert!(normal[2] > 0.5 && (turned - TOWARD_DRIVER).abs() < 3.0 && normal[1] > 0.2, "{normal:?}");
+
+        // On a dashboard table spot or `tablet` locator (180° Y locator): local front (-z) turns toward -x,
+        // which the locator's 180° Y turns to +x (right driver).
+        let slot_pmg = model(HEIGHT, Origin::Base(-TOWARD_DRIVER)).unwrap();
+        let at = word(&slot_pmg, PIECES_AT).unwrap() as usize + PIECE_SIZE;
+        let normals = word(&slot_pmg[at..], PIECE_NORMALS).unwrap() as usize;
+        let normal = [0, 1, 2].map(|k| float(&slot_pmg, normals + k * 4).unwrap());
+        let turned = (-normal[0]).atan2(-normal[2]).to_degrees();
+        assert!(normal[2] < -0.5 && (turned - TOWARD_DRIVER).abs() < 3.0 && normal[1] > 0.2, "{normal:?}");
+
+        // Hanging RHD: local front (-z) turns toward -x (becomes +x in cab after 180° Y locator).
+        let hang_pmg = model(HEIGHT, Origin::Top { level: 0.0, turn: -TOWARD_DRIVER }).unwrap();
+        let at = word(&hang_pmg, PIECES_AT).unwrap() as usize + PIECE_SIZE;
+        let normals = word(&hang_pmg[at..], PIECE_NORMALS).unwrap() as usize;
+        let normal = [0, 1, 2].map(|k| float(&hang_pmg, normals + k * 4).unwrap());
+        let turned = (-normal[0]).atan2(-normal[2]).to_degrees();
+        assert!(normal[2] < -0.5 && (turned - TOWARD_DRIVER).abs() < 3.0, "{normal:?}");
+    }
+
+    #[test]
+    fn locator_slot_matching_handles_numbered_locators() {
+        assert!(locator_matches_slot("toyhang", Slot::Hanging));
+        assert!(locator_matches_slot("toyhang_0", Slot::Hanging));
+        assert!(locator_matches_slot("set_dashbrd", Slot::DashboardSet));
+        assert!(locator_matches_slot("tablet", Slot::Tablet));
+        assert!(locator_matches_slot("tablet_0", Slot::Tablet));
+        assert!(locator_matches_slot("tablet1", Slot::Tablet));
+        assert!(!locator_matches_slot("tablet_big", Slot::Tablet));
+        assert!(!locator_matches_slot("set_glass", Slot::DashboardSet));
+        assert!(!locator_matches_slot("toystand_1", Slot::Hanging));
     }
 
     #[test]
@@ -1103,40 +1285,68 @@ mod tests {
             [
                 "def/vehicle/addon_hookup_storage.westplay.sii",
                 "def/vehicle/truck/daf.xf/accessory/toyhang/westplay_tablet.sii",
+                "def/vehicle/truck/daf.xf/accessory/toyhang/westplay_tablet_rhd.sii",
                 "def/vehicle/truck/daf.xf/accessory/set_dashbrd/westplay_tablet.sii",
+                "def/vehicle/truck/daf.xf/accessory/set_dashbrd/westplay_tablet_rhd.sii",
                 "def/vehicle/truck/mercedes.actros2014/accessory/toyhang/westplay_tablet.sii",
+                "def/vehicle/truck/mercedes.actros2014/accessory/toyhang/westplay_tablet_rhd.sii",
                 "def/vehicle/truck/setradt531/accessory/toyhang/westplay_tablet.sii",
-                "def/vehicle/truck/setradt531/accessory/set_dashbrd/westplay_tablet.sii"
+                "def/vehicle/truck/setradt531/accessory/toyhang/westplay_tablet_rhd.sii",
+                "def/vehicle/truck/setradt531/accessory/set_dashbrd/westplay_tablet.sii",
+                "def/vehicle/truck/setradt531/accessory/set_dashbrd/westplay_tablet_rhd.sii"
             ]
         );
         let text =
             |name: &str| String::from_utf8(files.iter().find(|(path, _)| path.contains(name)).unwrap().1.clone());
         // Both the kind of part the game draws with the camera in the cab only: an interior model, none for outside.
-        let hanging = text("daf.xf/accessory/toyhang").unwrap();
+        let hanging = text("daf.xf/accessory/toyhang/westplay_tablet.sii").unwrap();
         assert!(hanging.contains("accessory_addon_data : wp_tablet.daf.xf.toyhang"));
+        assert!(hanging.contains("name: \"MarkPlay tablet (LHD)\""));
         assert!(
             hanging.contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_hang_m50.pmd\"")
         );
-        let set = text("daf.xf/accessory/set_dashbrd").unwrap();
+        let hanging_rhd = text("daf.xf/accessory/toyhang/westplay_tablet_rhd.sii").unwrap();
+        assert!(hanging_rhd.contains("accessory_addon_data : wp_tabl_r.daf.xf.toyhang"));
+        assert!(hanging_rhd.contains("name: \"MarkPlay tablet (RHD)\""));
+        assert!(hanging_rhd
+            .contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_hang_rhd_m50.pmd\""));
+        let set = text("daf.xf/accessory/set_dashbrd/westplay_tablet.sii").unwrap();
         assert!(set.contains("accessory_addon_data : wp_tablet.daf.xf.set_dashbrd"));
         assert!(set.contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet.pmd\""));
-        for def in [&hanging, &set] {
+        let set_rhd = text("daf.xf/accessory/set_dashbrd/westplay_tablet_rhd.sii").unwrap();
+        assert!(set_rhd.contains("accessory_addon_data : wp_tabl_r.daf.xf.set_dashbrd"));
+        assert!(set_rhd.contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_rhd.pmd\""));
+        for def in [&hanging, &hanging_rhd, &set, &set_rhd] {
             assert!(!def.contains("exterior_model") && !def.contains("accessory_addon_int_data"), "{def}");
         }
-        // On any set's toy spots (a table's red slots), a hookup: its model the one standing as the spot faces.
+        // On any set's toy spots (a table's red slots), both LHD and RHD hookups.
         let hookup = text("addon_hookup_storage.westplay.sii").unwrap();
         assert!(hookup.contains("accessory_hookup_int_data : wp_tablet.addon_hookup"));
+        assert!(hookup.contains("accessory_hookup_int_data : wp_tabl_r.addon_hookup"));
         assert!(hookup.contains("suitable_for[]: \"set_dashbrd\""));
         assert!(hookup.contains("model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_slot.pmd\""));
+        assert!(hookup.contains("model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_slot_rhd.pmd\""));
         // Every unit name's parts tokens, as the game reads them (12 characters at the most).
         for (path, text) in files.iter().filter(|(path, _)| path.starts_with("def/")) {
             let text = String::from_utf8_lossy(text);
-            let unit = text.lines().find_map(|line| line.split_once(" : ").map(|(_, unit)| unit)).unwrap();
-            assert!(unit.split('.').all(|part| string_to_token(part).is_some()), "{path}: {unit}");
+            let units: Vec<&str> = text.lines().filter_map(|line| line.split_once(" : ").map(|(_, u)| u)).collect();
+            assert!(!units.is_empty(), "{path}");
+            for unit in units {
+                assert!(unit.split('.').all(|part| string_to_token(part).is_some()), "{path}: {unit}");
+            }
         }
-        // Both models, each with its descriptor beside it.
-        // The standing one, and a hanging one per pitch: the DAF XF's (5 degrees down), the Actros' (none read).
-        for model in ["westplay_tablet", "westplay_tablet_slot", "westplay_tablet_hang", "westplay_tablet_hang_m50"] {
+        // Both LHD and RHD models, each with its descriptor beside it.
+        // The standing ones, and hanging ones per pitch: the DAF XF's (5 degrees down), the Actros' (none read).
+        for model in [
+            "westplay_tablet",
+            "westplay_tablet_rhd",
+            "westplay_tablet_slot",
+            "westplay_tablet_slot_rhd",
+            "westplay_tablet_hang",
+            "westplay_tablet_hang_rhd",
+            "westplay_tablet_hang_m50",
+            "westplay_tablet_hang_rhd_m50",
+        ] {
             for kind in ["pmg", "pmd"] {
                 let path = format!("vehicle/truck/upgrade/westplay_tablet/{model}.{kind}");
                 assert!(files.iter().any(|(file, _)| *file == path), "{path}");
@@ -1147,10 +1357,10 @@ mod tests {
         // Lit less than the trucks' own screens by day (owner: "unacceptably bright"), as they are at night.
         let lit = String::from_utf8_lossy(&screen.1);
         assert!(lit.contains("luminance_output : 1500.000000") && lit.contains("luminance_night : 10.000000"), "{lit}");
-        // The icon: 256 x 256.
+        // The shop icon: ETS2's 256 x 64 accessory banner (DDS word 3 = height 64, word 4 = width 256).
         let icon =
             &files.iter().find(|(path, _)| path.ends_with("westplay_tablet.dds") && path.contains("ui")).unwrap().1;
-        assert_eq!((word(icon, 3).unwrap(), word(icon, 4).unwrap()), (256, 256));
+        assert_eq!((word(icon, 3).unwrap(), word(icon, 4).unwrap()), (ICON_HEIGHT, ICON_WIDTH));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1238,7 +1448,9 @@ mod tests {
             written,
             [
                 "def/vehicle/truck/daf.xf/accessory/toyhang/westplay_tablet.sii",
-                "def/vehicle/truck/setradt531/accessory/toyhang/westplay_tablet.sii"
+                "def/vehicle/truck/daf.xf/accessory/toyhang/westplay_tablet_rhd.sii",
+                "def/vehicle/truck/setradt531/accessory/toyhang/westplay_tablet.sii",
+                "def/vehicle/truck/setradt531/accessory/toyhang/westplay_tablet_rhd.sii"
             ]
         );
         // Built with them: the game's and the mods', each once; read back from the mod's file.
@@ -1248,6 +1460,8 @@ mod tests {
         let built_at = root.join("westplay.scs");
         std::fs::write(&built_at, bytes).unwrap();
         assert_eq!(trucks_in_mod(&built_at), hanging(&["daf.xf", "hw.actros_l", "jasper.daf_2021"]));
+        assert!(current(&built_at));
+        assert!(!current(&root.join("none.scs")));
         assert!(trucks_in_mod(&root.join("none.scs")).is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }

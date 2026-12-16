@@ -68,7 +68,7 @@ import {
 } from './style'
 import { corridorOf, type TrafficStretch, trafficAlong } from './traffic'
 import { setMapView, setRouteAhead, useTruckersMp } from './truckersmp'
-import { type Area, type OtherPlayer, trackAt } from './truckersmpFeed'
+import { type Area, type OtherPlayer, trackAt, trackPoseAt } from './truckersmpFeed'
 import { addSeaProtocol } from './seaTiles'
 
 /**
@@ -658,11 +658,14 @@ function syncPlayers(target: LiveMap, now: number) {
     ...[...tracks]
       .filter(([id]) => !close.has(id))
       .map(([id, samples]) => {
-        const [x, z] = trackAt(samples, t)
-        const [px, pz] = trackAt(samples, t - 0.5)
-        const dx = x - px
-        const dz = z - pz
-        const heading = dx * dx + dz * dz > 0.01 ? (((Math.atan2(-dx, -dz) / (Math.PI * 2)) % 1) + 1) % 1 : 0
+        const { x, z, heading: feedHeading } = trackPoseAt(samples, t)
+        let heading = feedHeading
+        if (heading === null) {
+          const [px, pz] = trackAt(samples, t - 0.5)
+          const dx = x - px
+          const dz = z - pz
+          heading = dx * dx + dz * dz > 0.01 ? (((Math.atan2(-dx, -dz) / (Math.PI * 2)) % 1) + 1) % 1 : 0
+        }
         const coords = toLngLat(x, z)
         const label = names.get(id) || ''
         if (label) rendered.push({ id, coords, name: label, priority: 1 })

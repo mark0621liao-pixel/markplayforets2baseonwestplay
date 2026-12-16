@@ -35,7 +35,9 @@ use windows::Win32::Devices::HumanInterfaceDevice::{
     IDirectInputDevice8A, IDirectInputDevice8W,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, MAPVK_VSC_TO_VK_EX, MapVirtualKeyW};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, MAPVK_VSC_TO_VK_EX, MapVirtualKeyW, VK_LMENU, VK_MENU, VK_RMENU, VK_TAB,
+};
 use windows::core::{GUID, HRESULT, Interface};
 
 use crate::hooks::{guarded, hook, vtable_entry};
@@ -84,10 +86,30 @@ fn outermost<T>(call: impl FnOnce() -> T) -> (T, bool) {
     (result, depth == 0)
 }
 
-/// The DirectInput keyboard's keys (by their `DIK_` code, the offset in its state) whose press the game is kept
-/// from, until their release: down while bound to WestPlay and its binding counting ([`keybinds::taken`]).
-static DIK_TAKEN: [AtomicBool; KEYBOARD_STATE_SIZE as usize] =
+/// The DirectInput keyboard's keys (by their `DIK_` code) kept from the game until their release, tracked
+/// independently for immediate (`GetDeviceState`) and buffered (`GetDeviceData`) reads so an immediate release
+/// read never prematurely clears a queued buffered event (8.2).
+static DIK_STATE_TAKEN: [AtomicBool; KEYBOARD_STATE_SIZE as usize] =
     [const { AtomicBool::new(false) }; KEYBOARD_STATE_SIZE as usize];
+static DIK_DATA_TAKEN: [AtomicBool; KEYBOARD_STATE_SIZE as usize] =
+    [const { AtomicBool::new(false) }; KEYBOARD_STATE_SIZE as usize];
+/// Keys pressed while typing into WestPlay (by `DIK_` code), swallowed until release even after typing ends
+/// (e.g. `Esc` / `Enter`), tracked separately for immediate and buffered reads (8.4).
+static DIK_STATE_TYPING_HELD: [AtomicBool; KEYBOARD_STATE_SIZE as usize] =
+    [const { AtomicBool::new(false) }; KEYBOARD_STATE_SIZE as usize];
+static DIK_DATA_TYPING_HELD: [AtomicBool; KEYBOARD_STATE_SIZE as usize] =
+    [const { AtomicBool::new(false) }; KEYBOARD_STATE_SIZE as usize];
+
+/// Monotonic origin for [`LAST_INTERACTION_MS`].
+static CLOCK_START: LazyLock<Instant> = LazyLock::new(Instant::now);
+/// Timestamp (ms since [`CLOCK_START`] + 1, 0 = never) when `interaction_active()` was last true, giving
+/// buffered key events a short grace window after the interaction key is released.
+static LAST_INTERACTION_MS: AtomicU64 = AtomicU64::new(0);
+const INTERACTION_GRACE_MS: u64 = 80;
+
+fn clock_ms() -> u64 {
+    CLOCK_START.elapsed().as_millis() as u64 + 1
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DeviceKind {
@@ -352,10 +374,12 @@ unsafe fn on_device_state(device: *mut c_void, size: u32, state: *mut u8) {
             let typing = typing::typing();
             for code in 0..KEYBOARD_STATE_SIZE {
                 let key = state.add(code as usize);
-                // While the player types into WestPlay, the keyboard's keys are its (but the game's own); a key
-                // bound to WestPlay is from its press to its release.
-                let typed = typing && !typing::stays_the_games_scancode(code);
-                if typed || dik_taken(code, *key & 0x80 != 0) {
+                let down = *key & 0x80 != 0;
+                // While the player types into WestPlay, keys are kept until release (but the game's own); a key
+                // bound to WestPlay is kept from its press to its release.
+                let typed = dik_typing_in(&DIK_STATE_TYPING_HELD, code, down, typing);
+                let taken = dik_taken_in(&DIK_STATE_TAKEN, code, down, true);
+                if typed || taken {
                     *key = 0;
                 }
             }
@@ -416,9 +440,9 @@ unsafe fn on_device_data(
         }
         let interacting = interaction_active();
         // No events to look at (the game counting or flushing them), or too short to read: none, while
-        // interacting.
+        // interacting or typing on a keyboard device.
         if data.is_null() || (object_size as usize) < EVENT_HEAD {
-            if interacting {
+            if interacting || (kind == DeviceKind::Keyboard && (typing::typing() || typing::any_held())) {
                 *count = 0;
             }
             return;
@@ -452,14 +476,21 @@ unsafe fn on_device_data(
             DeviceKind::Keyboard => {
                 let typing = typing::typing();
                 retain_events(events, object_size as usize, |offset, value| {
-                    let typed = typing && !typing::stays_the_games_scancode(offset);
+                    let down = value & 0x80 != 0;
                     // A peek is looked at again when it's read: it doesn't press or release anything yet.
+                    let typed = offset < KEYBOARD_STATE_SIZE
+                        && if peek {
+                            (!typing::stays_the_games_scancode(offset) && typing)
+                                || DIK_DATA_TYPING_HELD[offset as usize].load(Ordering::Acquire)
+                        } else {
+                            dik_typing_in(&DIK_DATA_TYPING_HELD, offset, down, typing)
+                        };
                     let taken = offset < KEYBOARD_STATE_SIZE
                         && if peek {
-                            DIK_TAKEN[offset as usize].load(Ordering::Acquire)
-                                || (value & 0x80 != 0 && keybinds::taken(vk_of_dik(offset)))
+                            DIK_DATA_TAKEN[offset as usize].load(Ordering::Acquire)
+                                || (down && keybinds::taken(vk_of_dik(offset)))
                         } else {
-                            dik_taken(offset, value & 0x80 != 0)
+                            dik_taken_in(&DIK_DATA_TAKEN, offset, down, true)
                         };
                     !typed && !taken
                 })
@@ -470,16 +501,44 @@ unsafe fn on_device_data(
     }
 }
 
-/// Whether the game is kept from the DirectInput keyboard's key `code` (a `DIK_` code) now, it being `down` or
-/// not: a press of a key bound to WestPlay while its binding counts is WestPlay's until the key is up again, its
-/// release included (as the `keyboard` module keeps a message's whole press from the game).
-fn dik_taken(code: u32, down: bool) -> bool {
-    let Some(ours) = DIK_TAKEN.get(code as usize) else { return false };
+/// Whether the game is kept from the DirectInput keyboard's key `code` (a `DIK_` code) now, tracked in `table`,
+/// it being `down` or not: a press of a key bound to WestPlay while its binding counts is WestPlay's until the
+/// key is up again, its release included.
+fn dik_taken_in(
+    table: &[AtomicBool; KEYBOARD_STATE_SIZE as usize],
+    code: u32,
+    down: bool,
+    record_press: bool,
+) -> bool {
+    let Some(ours) = table.get(code as usize) else { return false };
     if !down {
         return ours.swap(false, Ordering::AcqRel);
     }
-    if !ours.load(Ordering::Acquire) && keybinds::taken(vk_of_dik(code)) {
+    if !ours.load(Ordering::Acquire) {
+        let vk = vk_of_dik(code);
+        if keybinds::taken(vk) {
+            ours.store(true, Ordering::Release);
+            if record_press {
+                keybinds::note_press(vk);
+            }
+        }
+    }
+    ours.load(Ordering::Acquire)
+}
+
+/// Whether the game is kept from the DirectInput keyboard's key `code` while typing (or until a key pressed
+/// while typing is released), tracked in `table`.
+fn dik_typing_in(table: &[AtomicBool; KEYBOARD_STATE_SIZE as usize], code: u32, down: bool, typing: bool) -> bool {
+    if typing::stays_the_games_scancode(code) {
+        return false;
+    }
+    let Some(ours) = table.get(code as usize) else { return false };
+    if !down {
+        return ours.swap(false, Ordering::AcqRel) || typing;
+    }
+    if typing {
         ours.store(true, Ordering::Release);
+        return true;
     }
     ours.load(Ordering::Acquire)
 }
@@ -627,7 +686,11 @@ fn to_screen(object: Option<MouseObject>, value: u32) {
 pub fn interaction_active() -> bool {
     // Never while the game is paused: its menu and its map are used with the mouse (owner 2026-10-21: toggled
     // on, the menu couldn't be used).
-    let active = bridge::screen_on() && !crate::telemetry::paused() && interaction_key_held();
+    let active =
+        bridge::screen_on() && crate::d3d::game_focused() && !crate::telemetry::paused() && interaction_key_held();
+    if active {
+        LAST_INTERACTION_MS.store(clock_ms(), Ordering::Release);
+    }
     if ACTIVE.swap(active, Ordering::AcqRel) != active {
         log!("screen interaction {}", if active { "on" } else { "off" });
         if !active {
@@ -643,20 +706,47 @@ pub fn interaction_active() -> bool {
     active
 }
 
+/// Whether the player is using the screen now, or was within [`INTERACTION_GRACE_MS`] ago (for intercepting
+/// queued buffered keybinds when the interaction key is released milliseconds before the game drains input).
+pub fn interaction_active_or_recent() -> bool {
+    if interaction_active() {
+        return true;
+    }
+    if !bridge::screen_on() || !crate::d3d::game_focused() || crate::telemetry::paused() {
+        return false;
+    }
+    let last = LAST_INTERACTION_MS.load(Ordering::Acquire);
+    last != 0 && clock_ms().saturating_sub(last) <= INTERACTION_GRACE_MS
+}
+
 /// Whether the interaction key says the screen is used, whether or not WestPlay is on it: held, or (the
 /// player's choice) toggled on.
 fn interaction_key_held() -> bool {
     if toggle_mode() { TOGGLED.load(Ordering::Acquire) } else { interaction_key_down() }
 }
 
-/// Whether the interaction key is down.
-fn interaction_key_down() -> bool {
-    let key = match bridge::get().map(|bridge| bridge.host.interaction_key.load(Ordering::Acquire)) {
+/// Configured virtual-key code of the interaction key.
+fn interaction_key_code() -> u32 {
+    match bridge::get().map(|bridge| bridge.host.interaction_key.load(Ordering::Acquire)) {
         Some(key) if key != 0 => key,
         _ => DEFAULT_INTERACTION_KEY,
-    };
+    }
+}
+
+/// Whether the interaction key is down.
+fn interaction_key_down() -> bool {
+    let key = interaction_key_code();
     // SAFETY: a plain query, no pointers.
     unsafe { GetAsyncKeyState(key as i32) as u16 & 0x8000 != 0 }
+}
+
+/// Whether an `Alt+Tab` window switch is in progress while Alt is the interaction key.
+fn is_alt_tab_active(interaction_key: u32) -> bool {
+    let is_alt = interaction_key == u32::from(VK_MENU.0)
+        || interaction_key == u32::from(VK_LMENU.0)
+        || interaction_key == u32::from(VK_RMENU.0);
+    // SAFETY: plain key state query, no pointers.
+    is_alt && unsafe { GetAsyncKeyState(i32::from(VK_TAB.0)) as u16 & 0x8000 != 0 }
 }
 
 /// Whether the interaction key is pressed once to use the screen and again to stop, rather than held.
@@ -670,9 +760,19 @@ static TOGGLED: AtomicBool = AtomicBool::new(false);
 static KEY_WAS_DOWN: AtomicBool = AtomicBool::new(false);
 
 /// Once a frame: in toggle mode, each press of the interaction key turns using the screen on or off. It's
-/// off whenever WestPlay isn't on the screen, and as the game pauses.
+/// off whenever WestPlay isn't on the screen, the game loses focus, or the game pauses.
 pub fn on_frame() {
-    let pressed = newly_down(&KEY_WAS_DOWN, interaction_key_down());
+    if !crate::d3d::game_focused() {
+        KEY_WAS_DOWN.store(false, Ordering::Release);
+        LAST_INTERACTION_MS.store(0, Ordering::Release);
+        if TOGGLED.swap(false, Ordering::AcqRel) {
+            log!("screen use toggled off: the game lost focus");
+        }
+        return;
+    }
+    let key = interaction_key_code();
+    let down = interaction_key_down();
+    let pressed = newly_down(&KEY_WAS_DOWN, down);
     let off = if !toggle_mode() {
         Some("held mode")
     } else if !bridge::screen_on() {
@@ -689,7 +789,7 @@ pub fn on_frame() {
         }
         return;
     }
-    if pressed {
+    if pressed && !is_alt_tab_active(key) {
         TOGGLED.fetch_xor(true, Ordering::AcqRel);
     }
 }
@@ -769,15 +869,27 @@ mod tests {
     }
 
     /// A DirectInput press that's WestPlay's is kept from the game until its release, the release too; then the
-    /// key is the game's again. A key not bound is never kept.
+    /// key is the game's again. Immediate and buffered tables stay independent so one release never clears the
+    /// other. A key not bound is never kept.
     #[test]
     fn a_directinput_press_of_westplays_is_kept_to_its_release() {
-        assert!(!dik_taken(0x03, true), "not bound, not WestPlay's");
-        assert!(!dik_taken(0x03, false));
-        DIK_TAKEN[0x04].store(true, Ordering::Release);
-        assert!(dik_taken(0x04, true), "held");
-        assert!(dik_taken(0x04, false), "its release kept too");
-        assert!(!dik_taken(0x04, false) && !dik_taken(0x04, true), "the game's again");
+        assert!(!dik_taken_in(&DIK_DATA_TAKEN, 0x03, true, false), "not bound, not WestPlay's");
+        assert!(!dik_taken_in(&DIK_DATA_TAKEN, 0x03, false, false));
+        DIK_STATE_TAKEN[0x04].store(true, Ordering::Release);
+        DIK_DATA_TAKEN[0x04].store(true, Ordering::Release);
+        // Immediate release clears only DIK_STATE_TAKEN; buffered queue still intercepts DIK_DATA_TAKEN.
+        assert!(dik_taken_in(&DIK_STATE_TAKEN, 0x04, false, false), "immediate release kept");
+        assert!(dik_taken_in(&DIK_DATA_TAKEN, 0x04, true, false), "buffered press still kept");
+        assert!(dik_taken_in(&DIK_DATA_TAKEN, 0x04, false, false), "buffered release kept too");
+        assert!(
+            !dik_taken_in(&DIK_DATA_TAKEN, 0x04, false, false) && !dik_taken_in(&DIK_DATA_TAKEN, 0x04, true, false),
+            "the game's again"
+        );
+        // Typing key pressed while typing stays swallowed on release even after typing ends (e.g. Esc = 0x01).
+        assert!(dik_typing_in(&DIK_DATA_TYPING_HELD, 0x01, true, true));
+        assert!(dik_typing_in(&DIK_DATA_TYPING_HELD, 0x01, true, false), "repeat before release still kept");
+        assert!(dik_typing_in(&DIK_DATA_TYPING_HELD, 0x01, false, false), "release after typing ends still kept");
+        assert!(!dik_typing_in(&DIK_DATA_TYPING_HELD, 0x01, true, false), "next press belongs to the game");
     }
 
     #[test]

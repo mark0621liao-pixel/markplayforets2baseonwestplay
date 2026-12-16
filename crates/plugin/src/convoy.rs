@@ -29,6 +29,11 @@ const MIN_USER_ADDR: usize = 0x1_0000;
 const MAX_USER_ADDR: usize = 0x7FFF_FFFF_FFFF;
 const MOVE_HEADING_SQ: f64 = 0.25; // (0.5 m)^2 before updating velocity heading fallback
 const LOCAL_SELF_SQ: f64 = 0.09; // (0.3 m)^2 to ignore local player if listed in array
+/// Reverse speed ceiling (m/s, ~30 km/h): sudden ~180° motion reversals below this speed are treated as
+/// reversing so the map arrow keeps pointing toward the truck's nose instead of flipping backwards.
+const REVERSE_MAX_MPS: f64 = 8.5;
+/// Angular distance (in turns, 0.375 = 135°) beyond which low-speed movement is considered reversing.
+const REVERSE_MIN_TURN_DIFF: f32 = 0.375;
 const READABLE_PAGE_FLAGS: PAGE_PROTECTION_FLAGS = PAGE_PROTECTION_FLAGS(
     PAGE_READONLY.0
         | PAGE_READWRITE.0
@@ -56,7 +61,9 @@ struct Runtime {
 struct TrackedPeer {
     last_x: f64,
     last_z: f64,
+    last_move: Instant,
     heading: f32,
+    has_heading: bool,
 }
 
 static INIT: OnceLock<InitState> = OnceLock::new();
@@ -287,6 +294,35 @@ fn velocity_heading(dx: f64, dz: f64) -> f32 {
     (yaw / std::f32::consts::TAU).rem_euclid(1.0)
 }
 
+fn turns_apart(a: f32, b: f32) -> f32 {
+    let diff = (a - b).rem_euclid(1.0);
+    diff.min(1.0 - diff)
+}
+
+fn update_peer_heading(peer: &mut TrackedPeer, px: f64, pz: f64, now: Instant) {
+    let dx = px - peer.last_x;
+    let dz = pz - peer.last_z;
+    let dist_sq = dx * dx + dz * dz;
+    if dist_sq < MOVE_HEADING_SQ {
+        return;
+    }
+    let dt = now.saturating_duration_since(peer.last_move).as_secs_f64();
+    let speed_mps = if dt > 1e-3 { dist_sq.sqrt() / dt } else { f64::INFINITY };
+    let move_heading = velocity_heading(dx, dz);
+    peer.heading = if peer.has_heading
+        && speed_mps < REVERSE_MAX_MPS
+        && turns_apart(move_heading, peer.heading) >= REVERSE_MIN_TURN_DIFF
+    {
+        (move_heading + 0.5).rem_euclid(1.0)
+    } else {
+        move_heading
+    };
+    peer.has_heading = true;
+    peer.last_x = px;
+    peer.last_z = pz;
+    peer.last_move = now;
+}
+
 fn clear_nearby(state: &mut Runtime) {
     if state.was_publishing {
         if let Some(b) = bridge::get() {
@@ -469,14 +505,14 @@ pub fn tick(local_x: f64, local_z: f64) {
             continue;
         }
 
-        let peer = rt.tracked.entry(player_ptr).or_insert(TrackedPeer { last_x: px, last_z: pz, heading: 0.0 });
-        let dx = px - peer.last_x;
-        let dz = pz - peer.last_z;
-        if dx * dx + dz * dz >= MOVE_HEADING_SQ {
-            peer.heading = velocity_heading(dx, dz);
-            peer.last_x = px;
-            peer.last_z = pz;
-        }
+        let peer = rt.tracked.entry(player_ptr).or_insert(TrackedPeer {
+            last_x: px,
+            last_z: pz,
+            last_move: now,
+            heading: 0.0,
+            has_heading: false,
+        });
+        update_peer_heading(peer, px, pz, now);
         seen.push(player_ptr);
 
         let peer_name = read_peer_name(player_ptr, unit_ptr, emit_diag, idx)
@@ -504,5 +540,25 @@ pub fn tick(local_x: f64, local_z: f64) {
         rt.was_publishing = true;
     } else {
         clear_nearby(&mut rt);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn convoy_peer_keeps_nose_heading_when_reversing_at_low_speed() {
+        let t0 = Instant::now();
+        let mut peer = TrackedPeer { last_x: 0.0, last_z: 0.0, last_move: t0, heading: 0.0, has_heading: false };
+        // Drive north (-z) at 10 m/s -> heading 0.0 (north).
+        update_peer_heading(&mut peer, 0.0, -10.0, t0 + Duration::from_secs(1));
+        assert!(turns_apart(peer.heading, 0.0) < 1e-4, "heading={}", peer.heading);
+        // Reverse south (+z) slowly at 3 m/s -> nose keeps facing north (0.0), not south (0.5).
+        update_peer_heading(&mut peer, 0.0, -7.0, t0 + Duration::from_secs(2));
+        assert!(turns_apart(peer.heading, 0.0) < 1e-4, "reversing flipped heading to {}", peer.heading);
+        // Drive fast south (+z) at 15 m/s -> adopts south (0.5).
+        update_peer_heading(&mut peer, 0.0, 8.0, t0 + Duration::from_secs(3));
+        assert!(turns_apart(peer.heading, 0.5) < 1e-4, "fast south heading={}", peer.heading);
     }
 }

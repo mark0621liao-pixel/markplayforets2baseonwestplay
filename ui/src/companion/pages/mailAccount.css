@@ -4,6 +4,20 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.mail-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.mail-chevron[data-open] {
+  transform: rotate(180deg);
+  opacity: 0.85;
 }
 
 .mail-presets {

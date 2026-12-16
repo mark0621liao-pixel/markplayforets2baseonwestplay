@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.5.7 (2026-12-16)
+### [zh-TW] 繁體中文
+- **右駕平板與日卡 Mod 相容性**：修正右駕（RHD）卡車平板模型朝向與 256×64 改裝商店縮圖，並支援自動辨識 Fuso 等日卡 Mod 掛點帶出平板紅點。
+- **輸入鎖定、快捷鍵與焦點保護**：修正切出遊戲視窗誤觸 `4`／`5` 改亮度與 `Alt+Tab` 狀態殘留；修復快捷鍵漏接與 `1~5` 視角衝突；強化車機打字防漏鍵（`WM_CHAR`／`Esc`／`GetKeyboardState`）、中文輸入法相容與微溜坡防誤解鎖。
+- **倒車地圖箭頭與伴生視窗介面**：修正 TruckersMP 與 Convoy 倒車時地圖箭頭掉頭問題，維持指向車頭；伴生視窗「螢幕頁」雙遊戲改為分行完整顯示，「帳號頁」IMAP 區塊支援點擊展開／收合（已設定預設收合）。
+
+### [zh-CN] 简体中文
+- **右舵平板与日卡 Mod 兼容性**：修复右舵（RHD）卡车平板模型朝向与 256×64 改装商店缩略图，并支持自动识别 Fuso 等日卡 Mod 挂点带出平板红点。
+- **输入锁定、快捷键与焦点保护**：修复切出游戏窗口误触 `4`／`5` 改亮度与 `Alt+Tab` 状态残留；修复快捷键漏接与 `1~5` 视角冲突；强化车机打字防漏键（`WM_CHAR`／`Esc`／`GetKeyboardState`）、中文输入法兼容与微溜坡防误解锁。
+- **倒车地图箭头与伴生窗口界面**：修复 TruckersMP 与 Convoy 倒车时地图箭头掉头问题，保持指向车头；伴生窗口「屏幕页」双游戏改为分行完整显示，「账号页」IMAP 区块支持点击展开／收起（已配置默认收起）。
+
+### [ja] 日本語
+- **右ハンドル車タブレット＆日本トラック Mod 対応**：右ハンドル（RHD）車のタブレット向きと 256×64 ショップアイコンを修正し、Fuso などの日本車 Mod ロケータを自動検出してタブレット用スロットに対応。
+- **入力ロック・ショートカット・フォーカス保護**：ゲーム外での `4`／`5` 誤操作による輝度変更や `Alt+Tab` 残留を修正；ショートカット取りこぼしと `1~5` カメラ切替の競合を解消；文字入力時のキー漏れ（`WM_CHAR`／`Esc`／`GetKeyboardState`）、IME 入力、微速ずり下がり誤解除対策を強化。
+- **後退時の地図矢印＆コンパニオン UI 改善**：TruckersMP／Convoy で後退時に地図矢印が反転しないよう修正；コンパニオン「画面」ページの 2 タイトル同時表示を改行表示にし、「アカウント」ページの IMAP 設定を折りたたみ可能（設定済み時は既定で折りたたみ）にしました。
+
+### [en] English
+- **RHD Tablet & Japanese Truck Mod Support**: Fixed right-hand-drive (RHD) tablet orientation and 256×64 shop preview icons, and added automatic locator detection so Japanese truck mods such as Fuso expose the tablet accessory slot.
+- **Input Focus, Hotkey & Typing Protection**: Fixed out-of-focus `4`/`5` brightness triggers and `Alt+Tab` state leaks; eliminated missed hotkeys and `1–5` camera-view conflicts; hardened in-cab typing isolation (`WM_CHAR`/`Esc`/`GetKeyboardState`), IME handling, and low-speed creep debounce.
+- **Reverse Map Arrow & Companion UI**: Fixed TruckersMP and Convoy map arrows flipping backwards while reversing; split ETS2/ATS status onto separate lines on the Screen page, and made the IMAP mailbox section collapsible on Accounts (collapsed by default once configured).
+
 ## 2.5.6 (2026-12-13)
 ### [zh-TW] 繁體中文
 - **真實信箱多語編碼與亂碼修正**：新增 Windows 原生字元集轉碼（Big5、GBK、Shift_JIS、EUC-KR、Windows-1252 等）與純位元組 MIME 分段切割，徹底解決台灣銀行通知信（如中國信託）與各類舊式郵件內文亂碼問題；同步完整解碼 HTML 實體並清除 `&zwnj;` 等隱形填充字元與截斷尾碼。

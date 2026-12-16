@@ -58,6 +58,7 @@
 
 ## Değişiklik Günlüğü
 
+- **v2.5.7 (2026-12-16)**: RHD tablet yönü, 256×64 önizleme simgeleri ve Fuso gibi Japon çekici mod desteği; odak/parlaklık koruması, kısayol/`1–5` çakışmaları ve yazma/IME sızıntıları giderildi; geri viteste harita oku yönü düzeltildi; çift oyun ayrı satırlara alındı ve IMAP bölümü katlanabilir yapıldı.
 - **v2.5.6 (2026-12-13)**: Yerel Big5/GBK/Shift_JIS/Windows-1252 e-posta kod çözme ve `&zwnj;` HTML varlık temizliği (bozuk karakterleri giderir) ile e-posta görsellerini görüntüleme ve dokunarak büyütme.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — Daha büyük (~1,5×), yüksek kontrastlı damla işaretçiler ve gerçek Convoy oyuncu adları.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — Haritada Convoy takım arkadaşlarının filtrelenme sorunu giderildi.

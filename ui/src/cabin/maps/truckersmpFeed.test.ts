@@ -15,6 +15,7 @@ import {
   selfOnPath,
   TRACK_SAMPLES,
   trackAt,
+  trackPoseAt,
   withRead,
 } from './truckersmpFeed'
 
@@ -133,8 +134,8 @@ describe('tracks', () => {
     tracks = withRead(tracks, [at(1, 100, 0)], 113) // not moved on since
     tracks = withRead(tracks, [at(1, 102, 40)], 113)
     expect(tracks.get(1)).toEqual([
-      { t: 100, x: 0, z: 0 },
-      { t: 102, x: 40, z: 0 },
+      { t: 100, x: 0, z: 0, heading: 0 },
+      { t: 102, x: 40, z: 0, heading: 0 },
     ])
     expect(tracks.has(113)).toBe(false)
     // Only the last few kept; a truck not in a read is dropped.
@@ -153,6 +154,27 @@ describe('tracks', () => {
     expect(trackAt(samples, 101)).toEqual([20, 10])
     expect(trackAt(samples, 102.5)).toEqual([50, 20])
     expect(trackAt(samples, 110)).toEqual([60, 20])
+  })
+
+  it('preserves true nose heading while reversing or parked and interpolates across north', () => {
+    const northWest = 0.05 * 2 * Math.PI
+    const northEast = 0.95 * 2 * Math.PI
+    // Truck facing north (heading 0) while reversing south (z increasing): arrow stays facing north (0).
+    const reversing: Sample[] = [
+      { t: 100, x: 0, z: 0, heading: 0 },
+      { t: 102, x: 0, z: 10, heading: 0 },
+    ]
+    expect(trackPoseAt(reversing, 101)).toEqual({ x: 0, z: 5, heading: 0 })
+    // Parked truck facing east (0.75 turns): keeps heading instead of defaulting to 0.
+    const parked: Sample[] = [{ t: 100, x: 5, z: 5, heading: 0.75 * 2 * Math.PI }]
+    expect(trackPoseAt(parked, 105).heading).toBeCloseTo(0.75)
+    // Short-arc interpolation across 0 / 2π boundary: midpoint of 0.95 and 0.05 is 0.0 (north), not 0.5.
+    const wrapping: Sample[] = [
+      { t: 100, x: 0, z: 0, heading: northEast },
+      { t: 102, x: 0, z: -20, heading: northWest },
+    ]
+    const mid = trackPoseAt(wrapping, 101).heading!
+    expect(Math.min(mid, 1 - mid)).toBeLessThan(1e-6)
   })
 
   it("keeps the feed's clock steady through whole-second times", () => {

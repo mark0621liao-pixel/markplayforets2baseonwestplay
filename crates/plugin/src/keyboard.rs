@@ -19,17 +19,25 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, PCSTR, s, w};
 
+// Standard Win32 IME message IDs (kept as constants to avoid depending on the optional `Win32_UI_Input_Ime` feature).
+const WM_IME_STARTCOMPOSITION: u32 = 0x010D;
+const WM_IME_ENDCOMPOSITION: u32 = 0x010E;
+const WM_IME_COMPOSITION: u32 = 0x010F;
+const WM_IME_CHAR: u32 = 0x0286;
+
 use crate::hooks::{guarded, hook};
 use crate::{keybinds, typing};
 
 type PeekMessageWFn = unsafe extern "system" fn(*mut MSG, HWND, u32, u32, u32) -> BOOL;
 type GetMessageWFn = unsafe extern "system" fn(*mut MSG, HWND, u32, u32) -> BOOL;
 type GetKeyStateFn = unsafe extern "system" fn(i32) -> i16;
+type GetKeyboardStateFn = unsafe extern "system" fn(*mut u8) -> BOOL;
 
 static ORIG_PEEK_MESSAGE_W: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_MESSAGE_W: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_ASYNC_KEY_STATE: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_KEY_STATE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_GET_KEYBOARD_STATE: AtomicUsize = AtomicUsize::new(0);
 
 /// # Safety
 /// In the game's process, before the hooks are switched on ([`crate::hooks::enable_all`]).
@@ -37,11 +45,12 @@ pub unsafe fn install() -> Result<(), String> {
     // SAFETY: user32's own exports, hooked with detours of their exact signatures (below).
     unsafe {
         let user32 = GetModuleHandleW(w!("user32.dll")).map_err(|e| format!("user32.dll: {e}"))?;
-        let functions: [(PCSTR, *mut c_void, &AtomicUsize, &str); 4] = [
+        let functions: [(PCSTR, *mut c_void, &AtomicUsize, &str); 5] = [
             (s!("PeekMessageW"), peek_message_w as *mut c_void, &ORIG_PEEK_MESSAGE_W, "PeekMessageW"),
             (s!("GetMessageW"), get_message_w as *mut c_void, &ORIG_GET_MESSAGE_W, "GetMessageW"),
             (s!("GetAsyncKeyState"), get_async_key_state as *mut c_void, &ORIG_GET_ASYNC_KEY_STATE, "GetAsyncKeyState"),
             (s!("GetKeyState"), get_key_state as *mut c_void, &ORIG_GET_KEY_STATE, "GetKeyState"),
+            (s!("GetKeyboardState"), get_keyboard_state as *mut c_void, &ORIG_GET_KEYBOARD_STATE, "GetKeyboardState"),
         ];
         for (export, detour, original, name) in functions {
             let target = GetProcAddress(user32, export).ok_or_else(|| format!("{name} not found in user32.dll"))?;
@@ -115,37 +124,63 @@ unsafe extern "system" fn get_key_state(key: i32) -> i16 {
     }
 }
 
-/// Whether the game's polling sees `key` up whatever it is: any key but its own while the player types, and a
-/// key bound to WestPlay while its binding counts (`keybinds`).
+/// # Safety
+/// Called in place of `GetKeyboardState`, with its 256-byte output buffer.
+unsafe extern "system" fn get_keyboard_state(state: *mut u8) -> BOOL {
+    // SAFETY: the trampoline is the original function; `state` is the caller's 256-byte buffer when non-null.
+    unsafe {
+        let original: GetKeyboardStateFn = std::mem::transmute(ORIG_GET_KEYBOARD_STATE.load(Ordering::Acquire));
+        let result = original(state);
+        if result.as_bool() && !state.is_null() {
+            // Our own calls (`typing::typed` inside `guarded`) skip this block and receive the real state.
+            guarded(|| {
+                for key in 0..256u32 {
+                    if hidden(key) {
+                        *state.add(key as usize) &= !0x80;
+                    }
+                }
+            });
+        }
+        result
+    }
+}
+
+/// Whether the game's polling sees `key` up whatever it is: any key but its own while the player types (or
+/// still releasing after typing ends), and a key bound to WestPlay while its binding counts (`keybinds`).
 fn hidden(key: u32) -> bool {
-    (typing::typing() && !typing::stays_the_games(key)) || keybinds::taken(key)
+    (typing::typing() && !typing::stays_the_games(key)) || typing::held(key) || keybinds::taken(key)
 }
 
 /// While the player types, takes every key's messages (but the game's own) away from the game, turning them
 /// into `WM_NULL`, each press queued as what it types; and a bound key's presses while its binding counts.
 fn filter(msg: &mut MSG) {
     let key = msg.wParam.0 as u32;
-    let typed = typing::typing()
-        && matches!(
-            msg.message,
-            WM_KEYDOWN | WM_SYSKEYDOWN | WM_KEYUP | WM_SYSKEYUP | WM_CHAR | WM_SYSCHAR | WM_DEADCHAR | WM_SYSDEADCHAR
-        )
-        && !typing::stays_the_games(key);
-    if typed && matches!(msg.message, WM_KEYDOWN | WM_SYSKEYDOWN) {
-        // The scan code, with 0x100 for an extended key (bits 16-23 and 24 of the message's lParam).
-        let scancode = ((msg.lParam.0 >> 16) & 0xff) as u32 | (((msg.lParam.0 >> 24) & 1) as u32) << 8;
-        // SAFETY: a key message of the game's window, filtered on its own thread (`press`'s contract).
-        unsafe { typing::press(key, scancode) };
-    }
-    // A key bound to WestPlay: a press of it that's WestPlay's isn't the game's at all, its release neither (in
-    // ATS 1.62 the release of Alt+1's 1 still left the cab's camera).
-    let bound = !typed
-        && matches!(msg.message, WM_KEYDOWN | WM_SYSKEYDOWN | WM_KEYUP | WM_SYSKEYUP)
-        && keybinds::take_message(
-            keybinds::sided(key, msg.lParam.0),
-            matches!(msg.message, WM_KEYDOWN | WM_SYSKEYDOWN),
-        );
-    if typed || bound {
+    let swallow = match msg.message {
+        WM_KEYDOWN | WM_SYSKEYDOWN | WM_KEYUP | WM_SYSKEYUP => {
+            let down = matches!(msg.message, WM_KEYDOWN | WM_SYSKEYDOWN);
+            let sided = keybinds::sided(key, msg.lParam.0);
+            let typing_now = typing::typing();
+            let typed = typing::take_key_message(sided, down);
+            if typed && down && typing_now {
+                // The scan code, with 0x100 for an extended key (bits 16-23 and 24 of the message's lParam).
+                let scancode = ((msg.lParam.0 >> 16) & 0xff) as u32 | (((msg.lParam.0 >> 24) & 1) as u32) << 8;
+                // SAFETY: a key message of the game's window, filtered on its own thread (`press`'s contract).
+                unsafe { typing::press(key, scancode) };
+            }
+            let bound = !typed && keybinds::take_message(sided, down);
+            typed || bound
+        }
+        // Character & IME messages carry UTF-16 code units / IME flags in `wParam`, never virtual-key codes:
+        // never compare them against `stays_the_games()` (otherwise lowercase p-z, [, \, ], , leak into the game).
+        WM_CHAR | WM_SYSCHAR | WM_DEADCHAR | WM_SYSDEADCHAR | WM_IME_CHAR | WM_IME_COMPOSITION
+        | WM_IME_STARTCOMPOSITION | WM_IME_ENDCOMPOSITION => {
+            let typed_char = typing::typing() || typing::any_held();
+            let bound_char = !typed_char && matches!(msg.message, WM_CHAR | WM_SYSCHAR) && keybinds::char_taken(msg.lParam.0);
+            typed_char || bound_char
+        }
+        _ => false,
+    };
+    if swallow {
         msg.message = WM_NULL;
         msg.wParam = WPARAM(0);
         msg.lParam = LPARAM(0);

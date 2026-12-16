@@ -526,12 +526,13 @@ fn look_at_game_mods(game: &Game, looked: &mut HashMap<PathBuf, ModsStamp>) {
         .into_iter()
         .collect();
     let present = tablet::trucks_in_mod(&ours);
+    let tablet_current = tablet::current(&ours);
     // The game's own screens as it has them now (a DLC installed since, as the Coaches DLC's coaches, or a script a
     // game update changed).
     let game_screens_current = game_mod::game_screens_current(&files, &ours);
     let marks = cab_mark::for_tablet(&files, &mods, &mod_trucks, &profiles_mods(game));
     let marks_current = cab_mark::current(&marks, &ours);
-    if wanted != present || !game_screens_current || !marks_current {
+    if wanted != present || !tablet_current || !game_screens_current || !marks_current {
         if !game_screens_current {
             log!("setup: the game's screens in WestPlay's mod aren't as the game has them (a DLC since, an update)");
         }

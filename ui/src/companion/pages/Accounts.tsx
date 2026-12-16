@@ -131,6 +131,8 @@ function ImapAccountSection({ locale, hover }: { locale: string; hover(): void }
   const [busy, setBusy] = useState<'test' | 'save' | 'clear' | null>(null)
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
+  const [expanded, setExpanded] = useState<boolean | null>(null)
+  const isOpen = expanded ?? !info.configured
 
   useEffect(() => {
     let active = true
@@ -212,8 +214,25 @@ function ImapAccountSection({ locale, hover }: { locale: string; hover(): void }
       <Row
         title={copy.groupTitle}
         detail={info.configured ? copy.statusConnected(info.email) : copy.statusOff}
+        onClick={() => setExpanded(!isOpen)}
         hover={hover}
+        accessory={
+          <svg
+            className="mail-chevron"
+            data-open={isOpen || undefined}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        }
       />
+      {isOpen && (
       <div className="mail-card" onPointerEnter={hover}>
         <div className="mail-presets">
           <span className="mail-presets-label">{copy.presetsLabel}</span>
@@ -318,6 +337,7 @@ function ImapAccountSection({ locale, hover }: { locale: string; hover(): void }
           </div>
         )}
       </div>
+      )}
     </Group>
   )
 }

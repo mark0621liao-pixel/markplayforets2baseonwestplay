@@ -209,9 +209,9 @@
 
 ---
 
-## 8. 待修項目與已知問題（Backlog / Known Issues）
+## 8. 已修正項目紀錄（Resolved in v2.5.7）
 
-### 8.1 螢幕亮度會亂跑 ＋ 遊戲外誤觸 4／5 改亮度
+### 8.1 螢幕亮度會亂跑 ＋ 遊戲外誤觸 4／5 改亮度（✅ 已於 v2.5.7 修正）
 - **現象**：使用過程中車機螢幕亮度會亂跑；實測在**切出遊戲視窗（外部視窗）**時按鍵盤上的 `4`、`5`，竟然會直接改動 MarkPlay 亮度設定。
 - **已確認根因**：
   1. **`game_shown()` 未檢查視窗焦點**（`crates/plugin/src/d3d.rs:837-841`）：`game_shown()` 只判斷 `IsWindowVisible && !IsIconic`，**完全沒有檢查 `GetForegroundWindow()`**。在無邊框全螢幕、視窗化或雙螢幕情境下，即使切到桌面／瀏覽器／Discord，遊戲視窗仍屬可見且未最小化，導致 `game_shown()` 持續回傳 `true`。
@@ -226,7 +226,7 @@
   - **防 `Alt+Tab` 誤切 Toggle**：互動鍵為 `Alt` 且同時按下 `Tab`（或視窗隨即失焦）時不切換 `TOGGLED`。
   - **補上 `!typing::typing()` 與解綁選項**：`counts()` 無論是否搭配互動鍵都排除打字中，並檢視伴生 App 是否讓亮度快捷鍵可單獨設為「無綁定」；另同步改善 `BrightnessSlider` 拖曳門檻。
 
-### 8.2 快捷鍵偶爾偵測不到，且與遊戲切換視角鍵（`1`~`5`）衝突
+### 8.2 快捷鍵偶爾偵測不到，且與遊戲切換視角鍵（`1`~`5`）衝突（✅ 已於 v2.5.7 修正）
 - **現象**：在遊戲內按 MarkPlay 快捷鍵（預設 `Alt + 1~5`）時，偶爾沒有反應，同時按鍵會漏進遊戲觸發 ETS2／ATS 的切換視角（`1`~`5`）。
 - **已確認根因**：
   1. **每幀輪詢漏接快按（偵測不到）**（`crates/plugin/src/keybinds.rs:55-74`）：`keybinds::on_frame()` 只在每幀 `Present` 呼叫一次 `GetAsyncKeyState(key) & 0x8000`；若按鍵按下到放開的時間短於單幀間隔（或遇卡頓），`on_frame()` 兩幀都看到「未按下」，就會完全漏接，但遊戲的緩衝事件（`GetDeviceData` / `WM_KEYDOWN`）卻收到了該次點擊。
@@ -239,7 +239,7 @@
   - **互動鍵短暫釋放寬限（Grace Window）＋ 分離 Immediate／Buffered 狀態**：記錄互動鍵剛放開的極短時間戳（例如 ~50–80ms）供已入列的緩衝按鍵判斷，並讓 `GetDeviceState` 與 `GetDeviceData` 各自追蹤獨立攔截旗標，不再互相提前清除 `DIK_TAKEN`；同時一併攔截被吃掉按鍵衍生的 `WM_CHAR`／`WM_SYSCHAR`。
   - **確認預設鍵位／掃描碼對應**：核對數字列掃描碼（`DIK_1`..`DIK_5`）與非美式／中文輸入法狀態下的 `MapVirtualKeyW` 映射，避免輸入法開啟時攔截失效。
 
-### 8.3 倒車時地圖箭頭會跟隨移動方向，而非指向車頭
+### 8.3 倒車時地圖箭頭會跟隨移動方向，而非指向車頭（✅ 已於 v2.5.7 修正）
 - **現象**：倒車時地圖上的車輛方向箭頭會掉頭指向移動方向（車尾方向），而不是持續指向車頭朝向。
 - **初步排查與根因**：
   1. **Convoy 聯運隊友（已確認）**：`crates/plugin/src/convoy.rs` 目前透過相鄰座標差分 `(dx, dz)` 計算 `velocity_heading(dx, dz)`，因此隊友倒車時箭頭必然反轉 180° 指向倒車移動方向，且靜止時可能維持初始朝向。
@@ -250,7 +250,7 @@
   - **Convoy 聯運隊友**：遵循 `.agents/rules/convoy-maintenance.md`，從 `player_ptr`／`unit_ptr` 記憶體結構中定位並讀取卡車真實旋轉四元數或 yaw 偏移（比照 `crates/plugin/src/truckersmp.rs` 的 `heading_of()` 轉換），直接取得車頭朝向；若某偏移不可用時再做低速／180° 反轉防抖降級。
   - **本車驗證**：確認 `crates/plugin/src/telemetry.rs` 讀取的 `truck.world.placement.orientation.heading` 與前端 `liveMap.ts` 在倒車檔（`gear < 0`）下的箭頭與鏡頭表現。
 
-### 8.4 車機打字／輸入時按鍵漏進遊戲（全路徑健檢清單）
+### 8.4 車機打字／輸入時按鍵漏進遊戲（全路徑健檢清單）（✅ 已於 v2.5.7 修正）
 - **已確認 6 項根因**：
   1. **`WM_CHAR` 拿 UTF-16 字元碼去比對虛擬鍵碼 `stays_the_games()`（高嚴重度）**（`crates/plugin/src/keyboard.rs:127-133`）：`WM_CHAR`／`WM_SYSCHAR` 的 `wParam` 是字元碼而非 VK 碼，但程式拿它去比對 `VK_F1..=VK_F24`（`0x70..=0x87`）、`VK_LWIN..=VK_APPS`（`0x5B..=0x5D`）與 `VK_SNAPSHOT`（`0x2C`），導致小寫字母 **`p`～`z`**、**`[`、`\`、`]`**、**`,`（逗號）** 的 `WM_CHAR` 被誤判為遊戲保留鍵而直接放行。
   2. **打字結束瞬間（`Enter`／`Esc`／車輛滑動）未吞掉「已按下尚未放開的按鍵」**（`crates/plugin/src/keyboard.rs:126-152`、`crates/plugin/src/input.rs:351-361, 452-466`）：滑鼠有 `GAME_HELD`、快捷鍵有 `DIK_TAKEN`，唯獨打字完全沒有「已攔截按下、必須吞到放開（`KEYUP`）」的追蹤表；按下 `Enter`／`Esc` 送出後下一幀 `typing()` 變 `false`，幾毫秒後的按鍵放開或尚未鬆開的字鍵直接漏給遊戲（例如按 `Esc` 關閉搜尋框同時彈出遊戲暫停選單）。

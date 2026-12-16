@@ -34,7 +34,6 @@ export function ScreenPage({ status, settings, setup, cw }: PageProps) {
   const fps = status?.framesPerSecond ?? 0
   // The game connected; else the games set up (else both).
   const kinds = status?.game ? [status.game] : setup.games.length ? setup.games.map((game) => game.kind) : GAME_KINDS
-  const gameName = kinds.map((kind) => GAME_NAMES[kind]).join(' · ')
   return (
     <Panel place="page" title={w.titles[state]} sub={w.subs[state]}>
       <Group place={4}>
@@ -59,11 +58,17 @@ export function ScreenPage({ status, settings, setup, cw }: PageProps) {
           value={status?.error ? cw.values.failed : status ? w.engineRunning : w.engineStarting}
           accessory={<Status tone={status?.error ? 'bad' : status ? 'good' : 'busy'} />}
         />
-        <Row
-          title={gameName}
-          value={status?.gameConnected ? w.gameConnected : w.gameNotRunning}
-          accessory={<Status tone={status?.gameConnected ? 'good' : 'idle'} />}
-        />
+        {kinds.map((kind) => {
+          const connected = Boolean(status?.gameConnected && (!status?.game || status.game === kind))
+          return (
+            <Row
+              key={kind}
+              title={GAME_NAMES[kind]}
+              value={connected ? w.gameConnected : w.gameNotRunning}
+              accessory={<Status tone={connected ? 'good' : 'idle'} />}
+            />
+          )
+        })}
         <Row
           title={w.truckScreen}
           value={

@@ -19,21 +19,23 @@ use std::time::{Duration, Instant};
 
 use westplay_shared::{KEYBIND_COUNT, KEYBIND_HOLD_MS, Keybind, keybind_of};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_MENU, VK_RCONTROL, VK_RMENU,
-    VK_RSHIFT, VK_SHIFT, VK_XBUTTON2,
+    GetAsyncKeyState, MAPVK_VSC_TO_VK_EX, MapVirtualKeyW, VIRTUAL_KEY, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT,
+    VK_MENU, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_SHIFT, VK_XBUTTON2,
 };
 
 use crate::{bridge, input, log, typing};
 
 /// Whether each binding's key was down at the last frame.
 static WAS_DOWN: [AtomicBool; KEYBIND_COUNT] = [const { AtomicBool::new(false) }; KEYBIND_COUNT];
+/// Event-latched presses caught in `PeekMessageW` / DirectInput between frames so fast taps are never dropped.
+static PENDING_PRESS: [AtomicBool; KEYBIND_COUNT] = [const { AtomicBool::new(false) }; KEYBIND_COUNT];
 /// Each holdable binding's key, since it went down ([`Keybind::holds`]).
 static HELD: Mutex<[Held; KEYBIND_COUNT]> = Mutex::new([Held::UP; KEYBIND_COUNT]);
 
 /// Once a frame: counts each new press (and each hold) of a bound key whose binding counts, for the app.
 pub fn on_frame() {
     let Some(bridge) = bridge::get() else { return };
-    let in_game = crate::d3d::game_shown();
+    let in_game = crate::d3d::game_focused();
     let now = Instant::now();
     // A press of WestPlay's whose release never came as a message (the window lost the keyboard): over once
     // the key is up.
@@ -44,17 +46,27 @@ pub fn on_frame() {
         }
     }
     let mut held = HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !in_game {
+        for i in 0..KEYBIND_COUNT {
+            WAS_DOWN[i].store(false, Ordering::Release);
+            PENDING_PRESS[i].store(false, Ordering::Release);
+            held[i] = Held::UP;
+        }
+        return;
+    }
     for keybind in Keybind::ALL {
         let i = keybind as usize;
         let Some((key, with_interaction_key)) = keybind_of(bridge.host.keybinds[i].load(Ordering::Acquire)) else {
             WAS_DOWN[i].store(false, Ordering::Release);
+            PENDING_PRESS[i].store(false, Ordering::Release);
             held[i] = Held::UP;
             continue;
         };
         // SAFETY: a plain query, no pointers.
         let down = unsafe { GetAsyncKeyState(key as i32) } as u16 & 0x8000 != 0;
+        let pending = PENDING_PRESS[i].swap(false, Ordering::AcqRel);
         if keybind.holds() {
-            match held[i].step(down, || in_game && counts(with_interaction_key), now) {
+            match held[i].step(down, || counts(with_interaction_key) || pending, now) {
                 Some(Pressed::Press) => {
                     bridge.plugin.keybind_presses[i].fetch_add(1, Ordering::AcqRel);
                     log!("keybind {keybind:?} pressed");
@@ -63,12 +75,17 @@ pub fn on_frame() {
                     bridge.plugin.keybind_holds[i].fetch_add(1, Ordering::AcqRel);
                     log!("keybind {keybind:?} held");
                 }
+                None if !down && pending => {
+                    bridge.plugin.keybind_presses[i].fetch_add(1, Ordering::AcqRel);
+                    log!("keybind {keybind:?} pressed");
+                }
                 None => {}
             }
             continue;
         }
         // First: every frame's key state is kept, whether the press counts or not.
-        if input::newly_down(&WAS_DOWN[i], down) && in_game && counts(with_interaction_key) {
+        let edge = input::newly_down(&WAS_DOWN[i], down);
+        if (edge && (counts(with_interaction_key) || pending)) || (!down && pending) {
             bridge.plugin.keybind_presses[i].fetch_add(1, Ordering::AcqRel);
             log!("keybind {keybind:?} pressed");
         }
@@ -121,10 +138,22 @@ impl Held {
     }
 }
 
-/// Whether a binding counts now: with WestPlay on the screen, and either the screen in use (one with the
-/// interaction key) or the player not typing into WestPlay (one without it).
+/// Whether a binding counts now: with WestPlay on the screen, the game focused, not typing into WestPlay
+/// (whether or not the binding uses the interaction key), and (if required) the interaction key active.
 fn counts(with_interaction_key: bool) -> bool {
-    bridge::screen_on() && if with_interaction_key { input::interaction_active() } else { !typing::typing() }
+    bridge::screen_on()
+        && crate::d3d::game_focused()
+        && !typing::typing()
+        && (!with_interaction_key || input::interaction_active())
+}
+
+/// Like [`counts`], but allows a short grace window after the interaction key is released so buffered game
+/// events for `Alt + 1..5` never leak into the game's camera switcher.
+fn counts_for_intercept(with_interaction_key: bool) -> bool {
+    bridge::screen_on()
+        && crate::d3d::game_focused()
+        && !typing::typing()
+        && (!with_interaction_key || input::interaction_active_or_recent())
 }
 
 /// The bound keys whose press is WestPlay's, by virtual-key code: down while their binding counted, until let
@@ -132,6 +161,22 @@ fn counts(with_interaction_key: bool) -> bool {
 /// held too, however the binding counts meanwhile (the interaction key let go first). In ATS 1.62 Alt+1 left the
 /// cab's camera: the 1's release, or its state once Alt was up, still reached the game.
 static PRESSED_FOR_WESTPLAY: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
+
+/// Latches a press for any active keyboard keybind matching `key`, so fast taps between frames are never missed.
+pub fn note_press(key: u32) {
+    let Some(bridge) = bridge::get() else { return };
+    let sides = sides(key);
+    for keybind in Keybind::ALL {
+        let i = keybind as usize;
+        if let Some((bound, with_interaction_key)) = keybind_of(bridge.host.keybinds[i].load(Ordering::Acquire))
+            && !is_mouse_button(bound)
+            && sides.contains(&bound)
+            && counts_for_intercept(with_interaction_key)
+        {
+            PENDING_PRESS[i].store(true, Ordering::Release);
+        }
+    }
+}
 
 /// A key message's verdict (`key` its side's virtual-key code, `down` whether it's a key going down): whether
 /// the game is kept from it. Going down while its binding counts, the press becomes WestPlay's
@@ -141,10 +186,26 @@ pub fn take_message(key: u32, down: bool) -> bool {
     if !down {
         return ours.swap(false, Ordering::AcqRel);
     }
-    if counts_now(key) {
-        ours.store(true, Ordering::Release);
+    if counts_now_for_intercept(key) {
+        let was_ours = ours.swap(true, Ordering::AcqRel);
+        if !was_ours {
+            note_press(key);
+        }
+        return true;
     }
     ours.load(Ordering::Acquire)
+}
+
+/// Whether a `WM_CHAR` / `WM_SYSCHAR` message (identified by its `lParam` scan code) came from a key currently
+/// intercepted for WestPlay.
+pub fn char_taken(lparam: isize) -> bool {
+    let scancode = ((lparam >> 16) & 0xff) as u32 | if (lparam >> 24) & 1 != 0 { 0xe000 } else { 0 };
+    if scancode == 0 {
+        return false;
+    }
+    // SAFETY: plain scan-code lookup, no pointers.
+    let vk = unsafe { MapVirtualKeyW(scancode, MAPVK_VSC_TO_VK_EX) };
+    vk != 0 && taken(vk)
 }
 
 /// Whether the game is kept from `key` (a virtual-key code; the generic Shift, Ctrl and Alt stand for both
@@ -153,22 +214,22 @@ pub fn taken(key: u32) -> bool {
     let ours = sides(key)
         .iter()
         .any(|side| PRESSED_FOR_WESTPLAY.get(*side as usize).is_some_and(|k| k.load(Ordering::Acquire)));
-    ours || counts_now(key)
+    ours || counts_now_for_intercept(key)
 }
 
-/// Whether `key` (as [`taken`] takes it) is a keyboard key bound whose binding counts now.
-fn counts_now(key: u32) -> bool {
+/// Whether `key` (as [`taken`] takes it) is a keyboard key bound whose binding counts now (within grace window).
+fn counts_now_for_intercept(key: u32) -> bool {
     let Some(bridge) = bridge::get() else { return false };
     let sides = sides(key);
     bridge.host.keybinds.iter().filter_map(|value| keybind_of(value.load(Ordering::Acquire))).any(
         |(bound, with_interaction_key)| {
-            !is_mouse_button(bound) && sides.contains(&bound) && counts(with_interaction_key)
+            !is_mouse_button(bound) && sides.contains(&bound) && counts_for_intercept(with_interaction_key)
         },
     )
 }
 
 /// The keys `key` stands for: both sides for the generic Shift, Ctrl and Alt, else itself.
-fn sides(key: u32) -> [u32; 2] {
+pub(crate) fn sides(key: u32) -> [u32; 2] {
     match key {
         k if k == vk(VK_SHIFT) => [vk(VK_LSHIFT), vk(VK_RSHIFT)],
         k if k == vk(VK_CONTROL) => [vk(VK_LCONTROL), vk(VK_RCONTROL)],

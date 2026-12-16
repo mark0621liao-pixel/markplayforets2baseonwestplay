@@ -26,8 +26,8 @@ use windows::Win32::Graphics::Dxgi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, GetForegroundWindow, GetWindowRect, IsIconic, IsWindowVisible, WINDOW_EX_STYLE,
-    WS_OVERLAPPEDWINDOW,
+    CreateWindowExW, DestroyWindow, GetClassNameW, GetForegroundWindow, GetWindowRect, GetWindowTextW, IsIconic,
+    IsWindowVisible, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{BOOL, HRESULT, Interface, w};
 
@@ -838,6 +838,40 @@ pub fn game_shown() -> bool {
     let window = HWND(GAME_WINDOW.load(Ordering::Relaxed) as *mut c_void);
     // SAFETY: plain queries about a window handle (one gone answers no).
     !window.is_invalid() && unsafe { IsWindowVisible(window).as_bool() && !IsIconic(window).as_bool() }
+}
+
+/// Whether the game's window currently owns keyboard/input focus: visible, not minimised, and either the
+/// foreground window itself or behind a known transparent upscaler overlay (Lossless Scaling). Any other
+/// foreground window (browser, Discord, desktop) counts as unfocused so global key polling never fires outside
+/// the game.
+pub fn game_focused() -> bool {
+    let window = HWND(GAME_WINDOW.load(Ordering::Relaxed) as *mut c_void);
+    if window.is_invalid() {
+        return false;
+    }
+    // SAFETY: plain window state queries on HWND values; invalid handles return false / null.
+    unsafe {
+        if !IsWindowVisible(window).as_bool() || IsIconic(window).as_bool() {
+            return false;
+        }
+        let fg = GetForegroundWindow();
+        fg == window || (!fg.is_invalid() && is_lossless_scaling(fg))
+    }
+}
+
+/// Whether `window` is Lossless Scaling's transparent scaling overlay sitting in front of the game.
+fn is_lossless_scaling(window: HWND) -> bool {
+    let mut buf = [0u16; 64];
+    // SAFETY: `GetClassNameW` / `GetWindowTextW` write at most `buf.len()` UTF-16 units into `buf`.
+    unsafe {
+        let class_len = GetClassNameW(window, &mut buf);
+        if class_len > 0 && String::from_utf16_lossy(&buf[..class_len as usize]).eq_ignore_ascii_case("LosslessScaling")
+        {
+            return true;
+        }
+        let title_len = GetWindowTextW(window, &mut buf);
+        title_len > 0 && String::from_utf16_lossy(&buf[..title_len as usize]).eq_ignore_ascii_case("Lossless Scaling")
+    }
 }
 
 /// The window's mode as one number (never 0): exclusive 1, borderless 2, a window 3; 4 added in the background.

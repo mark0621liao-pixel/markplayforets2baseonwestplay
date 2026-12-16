@@ -9,36 +9,109 @@
 //! a "w" at a red light ([`Gate`]).
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use westplay_shared::{TypedKey, TypingState};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyboardLayout, GetKeyboardState, ToUnicodeEx, VK_APPS, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_F1, VK_F24, VK_LWIN,
-    VK_MENU, VK_RETURN, VK_RWIN, VK_SNAPSHOT,
+    GetAsyncKeyState, GetKeyboardLayout, GetKeyboardState, ToUnicodeEx, VK_APPS, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_F1,
+    VK_F24, VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN, VK_SNAPSHOT,
 };
 
-use crate::{bridge, log};
+use crate::{bridge, keybinds, log};
 
-/// Faster than this, the truck is moving, km/h.
-const MOVING_KMH: f32 = 1.0;
+/// Faster than this (continuously for [`MOVING_CONFIRM`]), the truck is moving, km/h.
+const MOVING_KMH: f32 = 2.5;
+/// How long speed must stay above [`MOVING_KMH`] before typing unlocks (prevents tiny brake creep or convoy
+/// bumps from dumping typed text into game hotkeys).
+const MOVING_CONFIRM: Duration = Duration::from_millis(350);
 
 /// Whether the keys type into the field right now (read by the keyboard hooks, on any thread).
 static TYPING: AtomicBool = AtomicBool::new(false);
+/// Whether the last frame could accept a newly focused field (`screen_on && !paused && !moving`).
+static LAST_CAN_TYPE: AtomicBool = AtomicBool::new(false);
+/// The selection id last processed by [`update`], used to eliminate the 1-frame lag on a brand-new selection.
+static LAST_SEEN_SELECTION: AtomicU32 = AtomicU32::new(0);
+/// Keys pressed while typing (by sided virtual-key code): kept from the game until their release even if
+/// typing ends mid-press (e.g. pressing Esc or Enter to close a search box).
+static TYPING_HELD: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
 static GATE: Mutex<Gate> = Mutex::new(Gate { seen: 0, armed: 0 });
+static MOVING_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// Whether the player's keys type into WestPlay's field (and so none reach the game but its own).
 pub fn typing() -> bool {
-    TYPING.load(Ordering::Acquire)
+    if TYPING.load(Ordering::Acquire) {
+        return true;
+    }
+    if LAST_CAN_TYPE.load(Ordering::Acquire)
+        && let Some(bridge) = bridge::get()
+    {
+        let sel = bridge.typing.selection.load(Ordering::Acquire);
+        if sel != 0 && sel != LAST_SEEN_SELECTION.load(Ordering::Acquire) {
+            return true;
+        }
+    }
+    false
+}
+
+/// A keystroke message's verdict (`key` its sided virtual-key code, `down` whether it's going down): while
+/// typing, any key that doesn't stay the game's is swallowed and tracked until its release so `Esc`/`Enter`
+/// never leaks a release or repeat into the game right as typing ends.
+pub fn take_key_message(key: u32, down: bool) -> bool {
+    if stays_the_games(key) {
+        return false;
+    }
+    let Some(ours) = TYPING_HELD.get(key as usize) else { return false };
+    if !down {
+        return ours.swap(false, Ordering::AcqRel) || typing();
+    }
+    if typing() {
+        ours.store(true, Ordering::Release);
+        return true;
+    }
+    ours.load(Ordering::Acquire)
+}
+
+/// Whether `key` (generic or sided VK) is still held from a press swallowed while typing.
+pub fn held(key: u32) -> bool {
+    keybinds::sides(key)
+        .iter()
+        .any(|side| TYPING_HELD.get(*side as usize).is_some_and(|k| k.load(Ordering::Acquire)))
+}
+
+/// Whether any key pressed while typing is still held down (used to swallow trailing `WM_CHAR` messages).
+pub fn any_held() -> bool {
+    TYPING_HELD.iter().any(|k| k.load(Ordering::Acquire))
 }
 
 /// Once a frame (the truck's `speed`, m/s, and whether the game is paused): whether the keys type, from
 /// the app's field selection; published for the app.
 pub fn update(speed: f32, paused: bool) {
     let Some(bridge) = bridge::get() else { return };
+    // Clear any key stuck in `TYPING_HELD` whose release message was missed (e.g. window lost focus).
+    for (key, ours) in TYPING_HELD.iter().enumerate() {
+        // SAFETY: plain key state query, no pointers.
+        if ours.load(Ordering::Acquire) && unsafe { GetAsyncKeyState(key as i32) } as u16 & 0x8000 == 0 {
+            ours.store(false, Ordering::Release);
+        }
+    }
     let block = &bridge.typing;
-    let selection = if bridge::screen_on() { block.selection.load(Ordering::Acquire) } else { 0 };
-    let moving = speed.abs() * 3.6 > MOVING_KMH;
+    let screen_on = bridge::screen_on();
+    let selection = if screen_on { block.selection.load(Ordering::Acquire) } else { 0 };
+    let fast_now = speed.abs() * 3.6 > MOVING_KMH;
+    let moving = {
+        let mut since = MOVING_SINCE.lock().unwrap_or_else(|e| e.into_inner());
+        if fast_now {
+            let started = *since.get_or_insert_with(Instant::now);
+            started.elapsed() >= MOVING_CONFIRM
+        } else {
+            *since = None;
+            false
+        }
+    };
     let state = GATE.lock().unwrap_or_else(|e| e.into_inner()).update(selection, moving);
+    LAST_SEEN_SELECTION.store(selection, Ordering::Release);
+    LAST_CAN_TYPE.store(screen_on && !paused && !moving, Ordering::Release);
     // Paused (a menu, the game's map): its keys are its own, without letting go of the selection.
     let typing = state == TypingState::Typing && !paused;
     if TYPING.swap(typing, Ordering::AcqRel) != typing {

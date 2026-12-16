@@ -60,6 +60,7 @@
 
 ## Changelog
 
+- **v2.5.7 (2026-12-16)**: Fixed RHD tablet orientation, 256×64 shop icons & Fuso/Japanese truck mod support; fixed out-of-focus brightness triggers, missed hotkeys/`1–5` conflicts & typing/IME key leaks; fixed reversing map arrow heading; split dual-game rows on Screen & made Accounts IMAP collapsible.
 - **v2.5.6 (2026-12-13)**: Native Big5/GBK/Shift_JIS/EUC-KR/Windows-1252 email decoding &amp; HTML entity/`&zwnj;` cleanup (fixes banking email mojibake), plus inline/HTML email image display with tap-to-zoom preview.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — Enlarged high-contrast peer teardrop icons (~1.5×) for light/dark maps and real Convoy teammate display names.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — Fixed Convoy peer filtering so teammates appear reliably on the map.
