@@ -28,7 +28,35 @@
       <img alt="Değişiklik Günlüğü" src="https://img.shields.io/badge/De%C4%9Fi%C5%9Fiklik%20G%C3%BCnl%C3%BC%C4%9F%C3%BC-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="MarkPlay Ana Ekran" />
+  </p>
 </div>
+
+## Özellik Önizlemesi
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Bento Pano" />
+      <p><strong>Bento Akıllı Pano</strong><br />Özelleştirilebilir 6×4 ızgara (S / M / L / XL) üzerinde 3D navigasyon ile Müzik, Hava Durumu, Araç ve Mesajlar bir arada.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="Haritalar ve Çok Oyunculu" />
+      <p><strong>Gerçek Oyun Haritası ve Çok Oyunculu</strong><br />ETS2 / ATS ve mod haritalardan (ProMods vb.) şerit çizgileri, akıllı yakınlaştırma ve Convoy / TruckersMP işaretçileri.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify ve 3D Ses" />
+      <p><strong>Yayın Uygulamaları ve 3D Kabin Sesi</strong><br />Spotify, YouTube, YouTube Music, Apple Music ve yerleşik Twitch (30 dil + canlı sohbet) ile HRTF uzamsal ses.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="Açık Tema ve Canlı Duvar Kağıtları" />
+      <p><strong>Temalar, Salt Okunur IMAP ve Canlı Arka Plan</strong><br />Otomatik açık/koyu tema, MP4 / WebM / GIF duvar kağıtları, salt okunur IMAP e-posta ve 43 senkronize dil.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

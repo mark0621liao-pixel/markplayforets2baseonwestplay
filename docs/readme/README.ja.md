@@ -28,7 +28,35 @@
       <img alt="更新履歴" src="https://img.shields.io/badge/%E6%9B%B4%E6%96%B0%E5%B1%A5%E6%AD%B4-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="MarkPlay ホーム画面" />
+  </p>
 </div>
+
+## 機能プレビュー（Features）
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Bento ダッシュボード" />
+      <p><strong>Bento スマートダッシュボード</strong><br />左側の 3D ナビ地図と右側の音楽・天気・車両状態・メッセージカードを 6×4 グリッドで自由に配置＆S / M / L / XL サイズ切替。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="3D ナビ＆マルチプレイ表示" />
+      <p><strong>実ゲーム地図＆マルチプレイ表示</strong><br />ETS2 / ATS 純正・MOD マップ（ProMods / Project Japan 等）に対応。実車線表示、スマートズーム、Convoy / TruckersMP マーカーを搭載。</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify & 3D 空間オーディオ" />
+      <p><strong>配信メディア＆3D 車内音響</strong><br />Spotify・YouTube・YouTube Music・Apple Music・Twitch（30 言語＆チャット）に対応し、純正・MOD 車向けの HRTF 空間音響を搭載。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="ライトテーマ＆動画壁紙" />
+      <p><strong>ライト／ダーク・IMAP メール・動画壁紙</strong><br />自動ライト／ダーク切替、MP4 / WebM / GIF 動画壁紙、読み取り専用 IMAP リアルメール、43 言語に対応。</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

@@ -28,7 +28,35 @@
       <img alt="Список изменений" src="https://img.shields.io/badge/%D0%A1%D0%BF%D0%B8%D1%81%D0%BE%D0%BA%20%D0%B8%D0%B7%D0%BC%D0%B5%D0%BD%D0%B5%D0%BD%D0%B8%D0%B9-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="Главный экран MarkPlay" />
+  </p>
 </div>
+
+## Обзор возможностей
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Панель Bento" />
+      <p><strong>Умная панель Bento</strong><br />3D-навигация рядом с виджетами музыки, погоды, грузовика и сообщений на настраиваемой сетке 6×4 (S / M / L / XL).</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="Карты и Мультиплеер" />
+      <p><strong>Карты из игры и Мультиплеер</strong><br />На базе ETS2 / ATS и модов (ProMods и др.) с реальными полосами, умным зумом и метками Convoy / TruckersMP.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify и 3D-звук" />
+      <p><strong>Стриминг и 3D-звук в кабине</strong><br />Spotify, YouTube, YouTube Music, Apple Music и нативный Twitch (30 языков + чат) с пространственным звуком HRTF.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="Светлая тема и Живые обои" />
+      <p><strong>Темы, IMAP-почта и Живые обои</strong><br />Авто/ручное переключение светлой/тёмной темы, обои MP4 / WebM / GIF, IMAP только для чтения и 43 языка.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

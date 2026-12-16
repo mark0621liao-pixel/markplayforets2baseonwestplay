@@ -28,7 +28,35 @@
       <img alt="更新日志" src="https://img.shields.io/badge/%E6%9B%B4%E6%96%B0%E6%97%A5%E5%BF%97-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="MarkPlay 主画面" />
+  </p>
 </div>
+
+## 画面预览（Features）
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Bento 智能仪表板" />
+      <p><strong>Bento 智能仪表板</strong><br />左侧 3D 导航地图搭配右侧音乐、天气、车辆状态与消息小卡，支持 6×4 自由拖拽与 S / M / L / XL 尺寸切换。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="3D 导航与多人联运" />
+      <p><strong>游戏真实地图与多人联运</strong><br />直接读取 ETS2 / ATS 与模组地图（含 ProMods、Project Japan），支持真实车道线、智能缩放与 Convoy／TruckersMP 玩家标注。</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify 与流媒体影音" />
+      <p><strong>流媒体影音与通用 3D 空间音效</strong><br />整合 Spotify、YouTube、YouTube Music、Apple Music 与原生 Twitch（30 语频道＋聊天室），并为原车与模组卡车提供 HRTF 空间声场。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="浅色主题与动态壁纸" />
+      <p><strong>深浅色主题、只读邮箱与动态壁纸</strong><br />支持自动／手动深浅色切换、MP4／WebM／GIF 动态壁纸、只读 IMAP 真实邮箱与 43 种同步游戏语系。</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

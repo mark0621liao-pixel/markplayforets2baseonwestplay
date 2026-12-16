@@ -28,7 +28,35 @@
       <img alt="Änderungsprotokoll" src="https://img.shields.io/badge/%C3%84nderungsprotokoll-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="MarkPlay Startseite" />
+  </p>
 </div>
+
+## Funktionen im Überblick
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Bento-Dashboard" />
+      <p><strong>Bento-Dashboard</strong><br />3D-Navigation neben Musik-, Wetter-, Fahrzeug- und Nachrichten-Widgets auf einem frei anpassbaren 6×4-Raster (S / M / L / XL).</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="Karten & Mehrspieler" />
+      <p><strong>Echte Spielkarten &amp; Multiplayer</strong><br />Direkt aus ETS2 / ATS und Map-Mods (ProMods usw.) mit echten Fahrspuren, Smart-Zoom sowie Convoy- und TruckersMP-Markern.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify & 3D-Raumklang" />
+      <p><strong>Streaming &amp; 3D-Kabinen-Raumklang</strong><br />Spotify, YouTube, YouTube Music, Apple Music &amp; Twitch (30 Sprachen + Live-Chat) mit HRTF-Raumklang für Serien- und Mod-Lkw.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="Helles Design & Live-Hintergründe" />
+      <p><strong>Hell-/Dunkelmodus, IMAP &amp; Live-Wallpaper</strong><br />Automatischer/manueller Hell-/Dunkelmodus, MP4 / WebM / GIF-Hintergründe, Read-Only-IMAP-Postfach und 43 Sprachen.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

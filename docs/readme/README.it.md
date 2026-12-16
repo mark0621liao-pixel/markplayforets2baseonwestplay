@@ -28,7 +28,35 @@
       <img alt="Registro modifiche" src="https://img.shields.io/badge/Registro%20modifiche-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="Home MarkPlay" />
+  </p>
 </div>
+
+## Anteprima delle funzioni
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Dashboard Bento" />
+      <p><strong>Dashboard Bento</strong><br />Navigazione 3D accanto ai widget Musica, Meteo, Veicolo e Messaggi su una griglia 6×4 personalizzabile (S / M / L / XL).</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="Mappe e Multigiocatore" />
+      <p><strong>Mappe reali e Multigiocatore</strong><br />Generate da ETS2 / ATS e mod (ProMods, ecc.) con corsie reali, zoom intelligente e indicatori Convoy / TruckersMP.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify e Audio 3D" />
+      <p><strong>Streaming e Audio spaziale 3D</strong><br />Spotify, YouTube, YouTube Music, Apple Music e Twitch nativo (30 lingue + chat) con audio spaziale HRTF in cabina.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="Tema chiaro e Sfondi animati" />
+      <p><strong>Temi, Posta IMAP e Sfondi animati</strong><br />Tema chiaro/scuro automatico, sfondi MP4 / WebM / GIF, casella IMAP in sola lettura e 43 lingue sincronizzate.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

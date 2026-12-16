@@ -28,7 +28,35 @@
       <img alt="Changelog" src="https://img.shields.io/badge/Changelog-Release%20Notes-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="MarkPlay Home" />
+  </p>
 </div>
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Bento Dashboard" />
+      <p><strong>Bento Dashboard</strong><br />Live 3D navigation beside Now Playing, Weather, Vehicle Status, and Messages widgets on a customizable 6×4 grid with S / M / L / XL card sizes.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="Maps & Multiplayer" />
+      <p><strong>Maps from Your Own Game</strong><br />Built straight from ETS2 / ATS and map mods (ProMods, Project Japan), featuring real lane markings, smart zoom, and Convoy / TruckersMP peer markers.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify & Streaming Audio" />
+      <p><strong>Streaming Media &amp; 3D Cab Sound</strong><br />Spotify, YouTube, YouTube Music, Apple Music, and native Twitch (30 stream languages + live chat) with HRTF spatial audio for stock and mod trucks.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="Light Theme & Live Wallpapers" />
+      <p><strong>Light / Dark Themes, Real Inbox &amp; Wallpapers</strong><br />Auto/manual light and dark appearance, MP4 / WebM / GIF live wallpapers, read-only IMAP email, and 43 game-synced languages.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

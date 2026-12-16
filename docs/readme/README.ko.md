@@ -28,7 +28,35 @@
       <img alt="변경 내역" src="https://img.shields.io/badge/%EB%B3%80%EA%B2%BD%20%EB%82%B4%EC%97%AD-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="MarkPlay 홈 화면" />
+  </p>
 </div>
+
+## 미리보기（Features）
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Bento 대시보드" />
+      <p><strong>Bento 스마트 대시보드</strong><br />왼쪽 3D 내비게이션과 오른쪽 음악·날씨·차량 상태·메시지 위젯을 6×4 그리드에서 자유롭게 배치하고 S / M / L / XL 크기로 조절합니다.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="3D 지도 및 멀티플레이" />
+      <p><strong>게임 실제 지도 및 멀티플레이</strong><br />ETS2 / ATS 및 모드 맵(ProMods 등)의 실제 차선, 스마트 줌, Convoy / TruckersMP 플레이어 마커를 지원합니다.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify 및 3D 공간 오디오" />
+      <p><strong>스트리밍 미디어 및 3D 캐빈 오디오</strong><br />Spotify, YouTube, YouTube Music, Apple Music, Twitch(30개 언어 및 채팅)와 순정·모드 트럭용 HRTF 공간 오디오를 제공합니다.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="라이트 테마 및 라이브 배경화면" />
+      <p><strong>라이트/다크 테마·IMAP 메일·라이브 배경</strong><br />자동·수동 테마 전환, MP4 / WebM / GIF 동영상 배경화면, 읽기 전용 IMAP 실제 메일함, 43개 언어를 지원합니다.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

@@ -34,7 +34,36 @@
     <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/markliao9453-pixelneon/markplayforets2baseonwestplay?style=flat-square&color=10B981" /></a>
     <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/License-GPL--3.0--or--later-6366F1?style=flat-square" /></a>
   </p>
+
+  <p>
+    <img src="docs/images/home-dark.jpg" width="840" alt="MarkPlay 主畫面" />
+  </p>
 </div>
+
+## 畫面預覽（Features）
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/dashboard-dark.jpg" alt="Bento 智慧儀表板" />
+      <p><strong>Bento 智慧儀表板</strong><br />左側 3D 導航地圖搭配右側音樂、天氣、車輛狀態與訊息小卡，支援 6×4 自由拖曳與 S / M / L / XL 尺寸切換。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/maps-light.jpg" alt="3D 導航與多人聯運" />
+      <p><strong>遊戲真實地圖與多人聯運</strong><br />直接讀取 ETS2 / ATS 與模組地圖（含 ProMods、Project Japan），支援真實車道線、智慧放大與 Convoy／TruckersMP 玩家標註。</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/spotify.jpg" alt="Spotify 與串流影音" />
+      <p><strong>串流影音與通用 3D 空間音效</strong><br />整合 Spotify、YouTube、YouTube Music、Apple Music 與原生 Twitch（30 語頻道＋聊天室），並提供原車與模組車 HRTF 空間音場。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/home-light.jpg" alt="淺色主題與動態桌布" />
+      <p><strong>深淺色主題、唯讀信箱與動態桌布</strong><br />支援自動／手動深淺色切換、MP4／WebM／GIF 動態桌布、唯讀 IMAP 真實信箱與 43 種同步遊戲語系。</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

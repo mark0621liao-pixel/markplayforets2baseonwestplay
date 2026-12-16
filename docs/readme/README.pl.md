@@ -28,7 +28,35 @@
       <img alt="Lista zmian" src="https://img.shields.io/badge/Lista%20zmian-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="Ekran główny MarkPlay" />
+  </p>
 </div>
+
+## Podgląd funkcji
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Panel Bento" />
+      <p><strong>Inteligentny panel Bento</strong><br />Nawigacja 3D obok widżetów Muzyki, Pogody, Pojazdu i Wiadomości na siatce 6×4 (rozmiary S / M / L / XL).</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="Mapy i Tryb wieloosobowy" />
+      <p><strong>Mapy z gry i Multiplayer</strong><br />Tworzone z ETS2 / ATS i modów (ProMods itp.) z pasami ruchu, inteligentnym zoomem oraz znacznikami Convoy / TruckersMP.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify i Dźwięk 3D" />
+      <p><strong>Streaming i Dźwięk przestrzenny 3D</strong><br />Spotify, YouTube, YouTube Music, Apple Music oraz natywny Twitch (30 języków + czat) z dźwiękiem HRTF w kabinie.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="Jasny motyw i Animowane tapety" />
+      <p><strong>Motywy, Poczta IMAP i Żywe tapety</strong><br />Automatyczny tryb jasny/ciemny, tapety MP4 / WebM / GIF, skrzynka IMAP tylko do odczytu i 43 języki.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

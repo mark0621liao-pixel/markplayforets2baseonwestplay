@@ -28,7 +28,35 @@
       <img alt="Registro de cambios" src="https://img.shields.io/badge/Registro%20de%20cambios-Changelog-10B981?style=for-the-badge" />
     </a>
   </p>
+  <p>
+    <img src="../images/home-dark.jpg" width="840" alt="Inicio de MarkPlay" />
+  </p>
 </div>
+
+## Vista previa de funciones
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/dashboard-dark.jpg" alt="Panel Bento" />
+      <p><strong>Panel inteligente Bento</strong><br />Navegación 3D junto a widgets de Música, Clima, Vehículo y Mensajes en una cuadrícula 6×4 personalizable (S / M / L / XL).</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/maps-light.jpg" alt="Mapas y Multijugador" />
+      <p><strong>Mapas del juego y Multijugador</strong><br />Generados desde ETS2 / ATS y mods (ProMods, etc.) con carriles reales, zoom inteligente y marcadores Convoy / TruckersMP.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="../images/spotify.jpg" alt="Spotify y Audio 3D" />
+      <p><strong>Streaming y Audio espacial 3D</strong><br />Spotify, YouTube, YouTube Music, Apple Music y Twitch nativo (30 idiomas + chat) con audio espacial HRTF en cabina.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="../images/home-light.jpg" alt="Tema claro y Fondos animados" />
+      <p><strong>Temas, Correo IMAP y Fondos animados</strong><br />Modo claro/oscuro automático, fondos MP4 / WebM / GIF, bandeja IMAP de solo lectura y 43 idiomas sincronizados.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
