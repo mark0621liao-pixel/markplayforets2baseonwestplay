@@ -96,7 +96,7 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
 ### v2.5.7（2026-12-16）
-- **右駕平板與日卡 Mod 相容性**：修正右駕（RHD）卡車平板朝向與 256×64 商店縮圖，並自動辨識 Fuso 等日卡 Mod 掛點帶出平板紅點。
+- **右駕平板與日卡 Mod 相容性**：修正右駕（RHD）卡車平板朝向與 256×64 商店縮圖，並自動辨識 Fuso 等日卡 Mod 掛點帶出平板紅點（實際是否支援平板視該模組車輛是否具備相容掛載點而定）。
 - **輸入鎖定、快捷鍵與焦點保護**：修正切出遊戲誤觸 `4`／`5` 改亮度、快捷鍵漏接與 `1~5` 視角衝突，並強化車機打字防漏鍵、IME 與防溜坡誤解鎖。
 - **倒車地圖箭頭與伴生視窗介面**：修正 TruckersMP 與 Convoy 倒車時箭頭掉頭問題；伴生視窗雙遊戲改為分行顯示，IMAP 區塊支援點擊展開／收合。
 

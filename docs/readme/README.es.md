@@ -58,7 +58,7 @@
 
 ## Registro de cambios
 
-- **v2.5.7 (2026-12-16)**: corrección de tableta RHD, iconos 256×64 y soporte para mods como Fuso; protección de foco/brillo, atajos/`1–5` y escritura/IME; corrección de flecha del mapa al dar marcha atrás; filas separadas por juego y sección IMAP plegable.
+- **v2.5.7 (2026-12-16)**: corrección de tableta RHD, iconos 256×64 y soporte para mods como Fuso (según disponibilidad de punto de montaje compatible en el vehículo); protección de foco/brillo, atajos/`1–5` y escritura/IME; corrección de flecha del mapa al dar marcha atrás; filas separadas por juego y sección IMAP plegable.
 - **v2.5.6 (2026-12-13)**: decodificación nativa Big5/GBK/Shift_JIS/Windows-1252 y limpieza de entidades HTML (`&zwnj;`) para corregir texto corrupto, además de visualización y zoom de imágenes en correos.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — marcadores gota más grandes (~1,5×) y de alto contraste, más nombres reales de jugadores en Convoy.
 - **v2.5.4 (2026-12-13)**: 2.5.3 fix — corrección del filtrado de compañeros de Convoy en el mapa.

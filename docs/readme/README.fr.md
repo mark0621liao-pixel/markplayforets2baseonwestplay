@@ -58,7 +58,7 @@
 
 ## Journal des modifications
 
-- **v2.5.7 (2026-12-16)** : orientation tablette RHD, icônes 256×64 et compatibilité mods japonais (Fuso) ; protection focus/luminosité, raccourcis/`1–5` et saisie/IME ; flèche carte en marche arrière corrigée ; lignes séparées par jeu et section IMAP repliable.
+- **v2.5.7 (2026-12-16)** : orientation tablette RHD, icônes 256×64 et compatibilité mods japonais (Fuso, selon la présence d'un point de montage compatible sur le véhicule) ; protection focus/luminosité, raccourcis/`1–5` et saisie/IME ; flèche carte en marche arrière corrigée ; lignes séparées par jeu et section IMAP repliable.
 - **v2.5.6 (2026-12-13)** : décodage natif Big5/GBK/Shift_JIS/Windows-1252 et nettoyage des entités HTML (`&zwnj;`) corrigeant les caractères illisibles, plus affichage et zoom des images d'e-mails.
 - **v2.5.5 (2026-12-13)** : 2.5.4 fix — marqueurs goutte agrandis (~1,5×) à fort contraste et affichage des vrais noms de joueurs Convoy.
 - **v2.5.4 (2026-12-13)** : 2.5.3 fix — correction du filtrage des coéquipiers Convoy sur la carte.
