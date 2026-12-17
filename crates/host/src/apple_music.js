@@ -355,6 +355,7 @@
     return found?.url ? image(found, 1200, 500) : null
   }
   const names = new Map()
+  const stationUrls = new Map()
 
   const item = (resource) => {
     const kind = KINDS[resource?.type]
@@ -364,6 +365,9 @@
     const artwork = attributes.artwork ?? attributes.editorialArtwork?.bannerUber ?? null
     const name = attributes.name ?? attributes.title?.stringForDisplay ?? ''
     names.set(id, name)
+    if (kind === 'station' && typeof attributes.url === 'string' && attributes.url.startsWith('https://music.apple.com/')) {
+      stationUrls.set(id, attributes.url)
+    }
     const by =
       kind === 'playlist'
         ? (attributes.curatorName ?? '')
@@ -998,9 +1002,96 @@
     return (tag) => {
       clearInterval(looking)
       clearTimeout(giveUp)
+      if (tag === null) return
       if (tag) step(tag)
       done(null)
     }
+  }
+
+  // Fallback for Apple Music Select / curated stations that reject direct MusicKit `setQueue`/`play` with
+  // SUBSCRIPTION_ERROR: open the station's official music.apple.com page inside this hidden WebView and click
+  // its native Play button so Apple's web player starts the stream with its own entitlement flow.
+  const PENDING_STATION_KEY = 'wp_play_station'
+  const findStationPlayButton = () => {
+    const selectors = [
+      'main button[data-testid="play-button"]',
+      'main [data-testid="play-button"]',
+      'main button[data-testid="station-play-button"]',
+      'main button[aria-label*="Play" i]',
+      'main button[aria-label*="播放"]',
+      'main button[aria-label*="再生"]',
+      'button[data-testid="play-button"]',
+      'main .product-page-header button.click-action',
+    ]
+    for (const selector of selectors) {
+      const el = document.querySelector(selector)
+      if (el && !el.disabled && el.offsetParent !== null) return el
+    }
+    return null
+  }
+  const clickStationPlayButton = (music, pending) => {
+    const started = performance.now()
+    sounded = null
+    startSteps()
+    step(`webstation ${stateTag(music, 'stations')}`)
+    if (pending?.id) {
+      context.id = pending.id
+      context.name = pending.name ?? names.get(pending.id) ?? ''
+      context.kind = 'station'
+    }
+    const deadline = started + 8000
+    const poll = () => {
+      const button = findStationPlayButton()
+      if (button) {
+        step('station:webclick')
+        button.click()
+        timePlay(music, started, Math.round(performance.now() - started))
+        return
+      }
+      if (performance.now() < deadline) {
+        setTimeout(poll, 200)
+        return
+      }
+      step('station:nobutton')
+      post({
+        timing: {
+          action: 'play',
+          queued: Math.round(performance.now() - started),
+          sounding: null,
+          full: !music.previewOnly && music.isAuthorized,
+          steps: stopSteps(),
+        },
+      })
+    }
+    poll()
+  }
+  const resolveStationUrl = async (id, key) => {
+    const known = id ? stationUrls.get(id) : null
+    if (known) return known
+    if (!key) return null
+    const found = await api(await catalog(`/stations/${key}`), {}).catch(() => null)
+    const url = found?.data?.[0]?.attributes?.url
+    if (typeof url === 'string' && url.startsWith('https://music.apple.com/')) {
+      if (id) stationUrls.set(id, url)
+      return url
+    }
+    return null
+  }
+  const playStationViaWeb = async (music, id, key) => {
+    const url = await resolveStationUrl(id, key)
+    if (!url) return false
+    const pending = { id, name: names.get(id) ?? '', at: Date.now() }
+    if (location.href === url) {
+      clickStationPlayButton(music, pending)
+      return true
+    }
+    try {
+      sessionStorage.setItem(PENDING_STATION_KEY, JSON.stringify(pending))
+    } catch {
+      return false
+    }
+    location.href = url
+    return true
   }
 
   const playNow = async ({ id, songs, index, shuffle }) => {
@@ -1070,6 +1161,10 @@
           return
         } catch (secondError) {
           step(`station!${errorTag(secondError)}`)
+          if (await playStationViaWeb(music, id, queue.station)) {
+            stopSteps()
+            return
+          }
           post({
             timing: {
               action: 'play',
@@ -1091,7 +1186,13 @@
           step('station:startPlaying')
           await music.setQueue({ ...queue, startPlaying: true })
         } catch (retryError) {
-          failTiming(`station!${errorTag(retryError)}`)
+          step(`station!${errorTag(retryError)}`)
+          if (await playStationViaWeb(music, id, queue.station)) {
+            failTiming(null)
+            stopSteps()
+            return
+          }
+          failTiming()
           throw retryError
         }
       }
@@ -1467,6 +1568,18 @@
     })
     tellState(true)
     tellPlayback()
+    try {
+      const raw = sessionStorage.getItem(PENDING_STATION_KEY)
+      if (raw) {
+        sessionStorage.removeItem(PENDING_STATION_KEY)
+        const pending = JSON.parse(raw)
+        if (pending && Date.now() - Number(pending.at ?? 0) < 20000) {
+          clickStationPlayButton(music, pending)
+        }
+      }
+    } catch {
+      // Ignore malformed session state.
+    }
   })
   let lastTime = 0
   let lastAt = Date.now()

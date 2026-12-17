@@ -3,6 +3,23 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.6.0-beta.5 (2026-12-18)
+### [zh-TW] 繁體中文
+- **Beta 測試版（Apple Music Select 精選／類型電台相容修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
+- **修正 Apple Music Select 類型電台無法播放的問題**：當 MusicKit 直接起播電台被回傳訂閱錯誤時，改由隱藏 WebView 直接開啟該電台的官方網頁並觸發原生播放按鈕，讓 iCloud+ Apple Music Select 方案也能正常收聽各類型電台。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（Apple Music Select 精选／类型电台兼容修复）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户。
+- **修复 Apple Music Select 类型电台无法播放的问题**：当 MusicKit 直接起播电台被返回订阅错误时，改由隐藏 WebView 直接打开该电台的官方网页并触发原生播放按钮，让 iCloud+ Apple Music Select 方案也能正常收听各类型电台。
+
+### [ja] 日本語
+- **Beta 先行版（Apple Music Select ジャンル別ラジオ対応修正）**：本リリースは Beta 先行版です。「Beta 版アップデートを受け取る」をオンにしているユーザーのみに配信されます。
+- **Apple Music Select で一部ラジオ局が再生できない不具合を修正**：MusicKit からの直接再生がサブスクリプションエラーで拒否された場合、隠し WebView 内で該当ステーションの公式ページを開きネイティブ再生ボタンから起動するようフォールバックを追加しました。
+
+### [en] English
+- **Beta Preview (Apple Music Select Curated/Genre Station Fix)**: This is a Beta pre-release delivered only to users who opted in to "Receive Beta updates".
+- **Fixed Apple Music Select Genre/Curated Stations Failing to Play**: When direct MusicKit station playback rejects with `SUBSCRIPTION_ERROR`, the hidden WebView now automatically opens the station's official `music.apple.com` page and triggers its native Play button so iCloud+ Apple Music Select accounts can play curated and genre stations seamlessly.
+
 ## 2.6.0-beta.4 (2026-12-18)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（Apple Music 直播電台暫停修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。

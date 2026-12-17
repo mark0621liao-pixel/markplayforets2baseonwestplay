@@ -521,7 +521,7 @@ export function jumpTo(offset: number): void {
 }
 
 /** How long Apple Music has to say it plays what was asked for, before the app says it couldn't. */
-const PLAY_WAIT = 10000
+const PLAY_WAIT = 15000
 let playWait: ReturnType<typeof setTimeout> | undefined
 /** Playing was asked for, and Apple Music hasn't said it plays yet (what it says meanwhile, that nothing or
  * nothing new plays, is on its way there: not shown). */
