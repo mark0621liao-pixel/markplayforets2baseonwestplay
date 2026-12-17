@@ -1010,7 +1010,13 @@
     if (!id && !songs?.length) {
       try {
         await music.play()
+        return
       } catch (error) {
+        // Live radio stations stopped via `music.stop()` cannot always resume with a bare `music.play()`:
+        // reconnect the active station context when available.
+        if (context.kind === 'station' && context.id) {
+          return playNow({ id: context.id })
+        }
         post({
           timing: {
             action: 'play',
@@ -1167,7 +1173,24 @@
 
   const CONTROLS = {
     play,
-    pause: async () => (await ready).pause(),
+    pause: () =>
+      settle(async () => {
+        const music = await ready
+        const isLive =
+          Boolean(music.nowPlayingItem?.attributes?.isLive) ||
+          (context.kind === 'station' && (!Number.isFinite(music.currentPlaybackDuration) || music.currentPlaybackDuration <= 0))
+        if (isLive) {
+          await music.stop().catch(() => {})
+          for (const audio of document.querySelectorAll('audio')) audio.pause()
+        } else {
+          await music.pause().catch(() => {})
+          if (isPlaying(music) && context.kind === 'station') {
+            await music.stop().catch(() => {})
+            for (const audio of document.querySelectorAll('audio')) audio.pause()
+          }
+        }
+        tellState(true)
+      }),
     next: () =>
       settle(async () => {
         const music = await ready

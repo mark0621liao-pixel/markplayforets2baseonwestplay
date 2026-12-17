@@ -3,6 +3,23 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.6.0-beta.4 (2026-12-18)
+### [zh-TW] 繁體中文
+- **Beta 測試版（Apple Music 直播電台暫停修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
+- **修正 Apple Music 直播電台無法暫停／停不下來的問題**：針對直播電台（Live Radio）於按暫停、遊戲暫停或熄火時自動改以 `stop()` 並停止音訊元素，再次按下播放時則自動重新連線原電台。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（Apple Music 直播电台暂停修复）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户。
+- **修复 Apple Music 直播电台无法暂停／停不下来的问题**：针对直播电台（Live Radio）在按暂停、游戏暂停或熄火时自动改用 `stop()` 并停止音频元素，再次按下播放时自动重新连接原电台。
+
+### [ja] 日本語
+- **Beta 先行版（Apple Music ライブラジオ停止修正）**：本リリースは Beta 先行版です。「Beta 版アップデートを受け取る」をオンにしているユーザーのみに配信されます。
+- **Apple Music ライブラジオが一時停止できない不具合を修正**：ライブ放送の停止・一時停止・エンジン停止時に `stop()` と音声要素の停止を実行するようにし、再開時は元のステーションへ自動再接続するようにしました。
+
+### [en] English
+- **Beta Preview (Apple Music Live Radio Pause Fix)**: This is a Beta pre-release delivered only to users who opted in to "Receive Beta updates".
+- **Fixed Apple Music Live Radio Unable to Pause/Stop**: Live radio streams now invoke `stop()` and pause active audio elements when paused (including game pause or engine off), and automatically reconnect the active station when resuming playback.
+
 ## 2.6.0-beta.3 (2026-12-17)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（Apple Music 電台與登入修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
