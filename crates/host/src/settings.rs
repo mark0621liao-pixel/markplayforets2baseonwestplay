@@ -588,6 +588,7 @@ mod tests {
             },
             language: LanguageCode::new("pt_br"),
             receive_beta_updates: true,
+            auto_exit_minutes: 15,
         };
         let json = to_json(&settings);
         assert!(json.contains("\"coach\": \"passengers\""), "{json}");
@@ -597,6 +598,7 @@ mod tests {
         assert!(json.contains("\"truckStrip\": \"off\""), "{json}");
         assert!(json.contains("\"language\": \"pt_br\""), "{json}");
         assert!(json.contains("\"receiveBetaUpdates\": true"), "{json}");
+        assert!(json.contains("\"autoExitMinutes\": 15"), "{json}");
         assert_eq!(parse(&json).unwrap(), settings);
     }
 

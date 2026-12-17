@@ -94,3 +94,6 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
 - **2026-12-13｜`2.5.0`（`crates/mapdata/src/surface/mod.rs`）**：
   - **原因**：測試閉包 `|lanes_left, lanes_right, offset|` 未標註參數型別，直接對 `(lanes_left + lanes_right).max(1)` 呼叫方法觸發 `E0282: type annotations needed`（前次 `2.5.0-beta.1` 測試因 `capture.rs` 先中斷未走到 `mapdata` 編譯測試）。
   - **新規則**：Rust 測試輔助閉包只要參數會參與算術運算後呼叫方法（如 `.max()`、`.min()`、`.abs()`），一律明確標註參數型別（例如 `|lanes_left: u32, lanes_right: u32, offset: f32|`）；僅供測試使用的常數加 `#[cfg(test)]`。
+- **2026-12-17｜`2.6.0-beta.1`（`crates/host/src/settings.rs`）**：
+  - **原因**：在 `Settings` 結構新增欄位 `auto_exit_minutes` 後，漏掉同檔案測試 `round_trips_through_the_file_format` 的全欄位結構字面值初始化，觸發 `E0063: missing field`。
+  - **新規則**：凡在 Rust `struct` 新增欄位，提交前必須以 `Get-ChildItem -Recurse | Select-String -Pattern '(^|[^A-Za-z0-9_])StructName\s*\{'` 掃描全倉庫（含同檔 `#[cfg(test)]`），逐一補齊所有未使用 `..Default::default()` 的結構字面值。
