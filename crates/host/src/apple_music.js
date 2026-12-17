@@ -914,6 +914,8 @@
     const parts = [clean(error?.name), clean(error?.errorCode ?? error?.code)].filter(Boolean)
     return parts.length ? parts.join(':') : 'Error'
   }
+  const stateTag = (music, kind) =>
+    `${kind ?? 'none'} auth:${music?.isAuthorized ? 1 : 0} prev:${music?.previewOnly ? 1 : 0}`
   // How far into the song, to the tenth: MusicKit says whole seconds (rounded), and a full song's audio element
   // keeps no time of its own song. So a clock of this page's: a song starts at 0 as its sound comes, runs on
   // while it plays, and is set to MusicKit's time only when the two part by more than a second (a seek).
@@ -1015,7 +1017,7 @@
             queued: Math.round(performance.now() - started),
             sounding: null,
             full: !music.previewOnly && music.isAuthorized,
-            steps: `resume!${errorTag(error)}`,
+            steps: `${stateTag(music, 'resume')}, resume!${errorTag(error)}`,
           },
         })
       }
@@ -1024,8 +1026,10 @@
     sounded = null
     const songKeys = songs?.length ? songs.map((song) => split(song)[1]).filter(Boolean) : null
     let queue = null
+    let idType = null
     if (id) {
       const [type, key] = split(id)
+      idType = type
       if (type === 'artists' || type === 'library-artists') {
         if (songKeys?.length) queue = { songs: songKeys }
         else {
@@ -1038,6 +1042,60 @@
     }
     if (!queue && songKeys?.length) queue = { songs: songKeys }
     if (!queue) throw new Error('nothing to play')
+    const isStation = idType === 'stations' || Boolean(queue.station)
+    step(stateTag(music, idType ?? 'songs'))
+    // Stations (including live radio and Apple Music Select curated stations) must not receive `startWith`
+    // or have `shuffleMode` toggled; try a clean `{ station }` queue first, then fall back to `startPlaying: true`
+    // if `music.play()` rejects.
+    if (isStation) {
+      try {
+        await music.setQueue(queue)
+      } catch (firstError) {
+        step(`queue!${errorTag(firstError)}`)
+        try {
+          step('station:startPlaying')
+          await music.setQueue({ ...queue, startPlaying: true })
+          timePlay(music, started, Math.round(performance.now() - started))
+          if (id) {
+            context.id = id
+            context.name = names.get(id) ?? ''
+            context.kind = KINDS[idType] ?? null
+          }
+          return
+        } catch (secondError) {
+          step(`station!${errorTag(secondError)}`)
+          post({
+            timing: {
+              action: 'play',
+              queued: Math.round(performance.now() - started),
+              sounding: null,
+              full: !music.previewOnly && music.isAuthorized,
+              steps: stopSteps(),
+            },
+          })
+          throw secondError
+        }
+      }
+      const failTiming = timePlay(music, started, Math.round(performance.now() - started))
+      try {
+        await music.play()
+      } catch (error) {
+        step(`play!${errorTag(error)}`)
+        try {
+          step('station:startPlaying')
+          await music.setQueue({ ...queue, startPlaying: true })
+        } catch (retryError) {
+          failTiming(`station!${errorTag(retryError)}`)
+          throw retryError
+        }
+      }
+      if (id) {
+        context.id = id
+        context.name = names.get(id) ?? ''
+        context.kind = KINDS[idType] ?? null
+      }
+      return
+    }
     // The song asked for first, then (shuffling) the rest shuffled: queued in order from that song, then
     // shuffled, which keeps the song playing first. (Shuffle on as it's queued, MusicKit counts the start in
     // the shuffled order, and a start of 0 keeps the list's first song first.)

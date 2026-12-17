@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.6.0-beta.3 (2026-12-17)
+### [zh-TW] 繁體中文
+- **Beta 測試版（Apple Music 電台與登入修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
+- **Apple Music 電台播放修正（支援 Apple Music Select／直播電台）**：播放電台時不再附帶歌曲佇列專用的 `startWith` 與隨機模式設定，並在起播失敗時自動改以 `startPlaying: true` 重試，同時於日誌補齊安全狀態診斷標記。
+- **Apple Music 登入視窗授權寫入緩衝**：偵測到登入完成後稍候 1.5 秒再關閉視窗，避免 Apple 網頁版尚未完成 Cookie 與訂閱／Apple Music Select 權限同步即被關閉。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（Apple Music 电台与登录修复）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户。
+- **Apple Music 电台播放修复（支持 Apple Music Select／直播电台）**：播放电台时不再附带歌曲队列专用的 `startWith` 与随机模式设置，并在起播失败时自动改以 `startPlaying: true` 重试，同时在日志补齐安全状态诊断标记。
+- **Apple Music 登录窗口授权写入缓冲**：检测到登录完成后稍候 1.5 秒再关闭窗口，避免 Apple 网页版尚未完成 Cookie 与订阅／Apple Music Select 权限同步即被关闭。
+
+### [ja] 日本語
+- **Beta 先行版（Apple Music ラジオ＆サインイン修正）**：本リリースは Beta 先行版です。「Beta 版アップデートを受け取る」をオンにしているユーザーのみに配信されます。
+- **Apple Music ラジオ再生の修正（Apple Music Select／ライブステーション対応）**：ステーション再生時に曲キュー用の `startWith` やシャッフル切替を送らないようにし、再生開始エラー時は `startPlaying: true` での再試行と安全な診断ログ出力を追加しました。
+- **Apple Music サインイン完了時の待機処理**：サインイン検出後 1.5 秒待機してからウィンドウを閉じるようにし、Cookie およびサブスクリプション／Apple Music Select 権限の保存前に閉じられるのを防ぎます。
+
+### [en] English
+- **Beta Preview (Apple Music Radio & Sign-In Fixes)**: This is a Beta pre-release delivered only to users who opted in to "Receive Beta updates".
+- **Apple Music Radio Station Playback Fix (Apple Music Select & Live Stations)**: Stopped passing song-queue `startWith` and toggling `shuffleMode` when playing radio stations, added `startPlaying: true` fallback retry on playback rejection, and added safe diagnostic state tags to playback logs.
+- **Apple Music Sign-In Entitlement Settle Window**: Added a 1.5 s settle wait after MusicKit reports authorized so Apple's web player finishes persisting cookies and subscription / Apple Music Select entitlements before closing the sign-in window.
+
 ## 2.6.0-beta.2 (2026-12-17)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（原廠螢幕與支架修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
