@@ -40,3 +40,19 @@ ob-gps            ui/dashboard/gps.dlc_toys.sii
 # 512 x 256 surface the mod draws at 1024 x 512, of which their displays show the whole.
 scania-touring    ui/dashboard/scania_touring_23_gps.sii
 man-lions-24      ui/dashboard/man_lions_24_gps.sii
+# ATS trucks and Road Trip DLC cars with dedicated in-cabin infotainment screens (added after existing layouts so
+# every prior layout keeps its texture height).
+# Volvo VNL (2025): 1024 x 512 native, 20.40 x 11.36 cm (1.797:1).
+volvo-vnl-2025    ui/dashboard/volvo_vnl2025_gps.sii
+# Volvo VNL (2018) and Volvo VNR Electric: identical 15.25 x 9.15 cm (1.666:1) screen, raised from 512 x 256 to
+# 1024 x 512 by the mod.
+volvo-vnl-2018    ui/dashboard/volvo_vnl2018_gps.sii ui/dashboard/volvo_vnr_e_gps.sii
+# Kenworth T680 (2022): 1024 x 512 native, 15.13 x 9.06 cm (1.671:1).
+kenworth-t680-2022 ui/dashboard/kenworth_t680_2022_gps.sii
+# Freightliner Cascadia (2019 ICC5, 2024 digital dash) and Western Star 57X: identical 1440 x 540 infotainment
+# canvas (1024 x 512 native); map centre 124..1314 (20.18 x 9.18 cm, 2.198:1).
+cascadia-digital  ui/dashboard/freightliner_cascadia_icc5_gps.sii ui/dashboard/freightliner_cascadia_2024_gps.sii ui/dashboard/westernstar_57x_gps.sii
+# Ford Road Trip DLC: 2023 F-150 (25.49 x 16.18 cm, 1.576:1) and 2024 Bronco (25.02 x 15.51 cm, 1.613:1), both
+# 1024 x 512 native with parking camera groups preserved above MarkPlay.
+ford-f150-2023    ui/dashboard/ford_f150_gps_23.sii
+ford-bronco-2024  ui/dashboard/ford_bronco_gps_24.sii

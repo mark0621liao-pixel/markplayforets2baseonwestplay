@@ -135,6 +135,12 @@ pub const TRUCKS: &[Truck] = &[
         source: Source::Bus("man.lions_24"),
         layout: Some("man-lions-24"),
     },
+    Truck {
+        id: "isuzu-giga",
+        name: "Isuzu GIGA",
+        source: Source::Mod(&["isuzu", "giga"]),
+        layout: Some("generic"),
+    },
     // Any other truck, with WestPlay's tablet on its dashboard (owner 2026-10-24).
     Truck {
         id: "any-truck-tablet",
@@ -147,37 +153,67 @@ pub const TRUCKS: &[Truck] = &[
 /// ATS's: the trucks whose real counterparts offer CarPlay (owner 2026-10-28; PLAN.md, ATS support), each on its own
 /// screen once WestPlay draws there (`layout` `None` until then: ATS support, phase 4), and the tablet in any other.
 pub const ATS_TRUCKS: &[Truck] = &[
-    Truck { id: "volvo-vnl-2018", name: "Volvo VNL (2018)", source: Source::Game("volvo.vnl2018"), layout: None },
-    Truck { id: "volvo-vnl-2025", name: "Volvo VNL (2025)", source: Source::Game("volvo.vnl2025"), layout: None },
-    Truck { id: "volvo-vnr-electric", name: "Volvo VNR Electric", source: Source::Game("volvo.vnr_e"), layout: None },
+    Truck {
+        id: "volvo-vnl-2018",
+        name: "Volvo VNL (2018)",
+        source: Source::Game("volvo.vnl2018"),
+        layout: Some("volvo-vnl-2018"),
+    },
+    Truck {
+        id: "volvo-vnl-2025",
+        name: "Volvo VNL (2025)",
+        source: Source::Game("volvo.vnl2025"),
+        layout: Some("volvo-vnl-2025"),
+    },
+    Truck {
+        id: "volvo-vnr-electric",
+        name: "Volvo VNR Electric",
+        source: Source::Game("volvo.vnr_e"),
+        layout: Some("volvo-vnl-2018"),
+    },
     Truck {
         id: "freightliner-cascadia-2019",
         name: "Freightliner Cascadia (2019) - digital dash",
         source: Source::Game("freightliner.cascadia2019"),
-        layout: None,
+        layout: Some("cascadia-digital"),
     },
     Truck {
         id: "freightliner-cascadia-2024",
         name: "Freightliner Cascadia (2024) - digital dash",
         source: Source::Game("freightliner.cascadia2024"),
-        layout: None,
+        layout: Some("cascadia-digital"),
     },
     Truck {
         id: "kenworth-t680-2022",
         name: "Kenworth T680 (2022)",
         source: Source::Game("kenworth.t680_2022"),
-        layout: None,
+        layout: Some("kenworth-t680-2022"),
     },
-    Truck { id: "western-star-57x", name: "Western Star 57X", source: Source::Game("westernstar.57x"), layout: None },
+    Truck {
+        id: "western-star-57x",
+        name: "Western Star 57X",
+        source: Source::Game("westernstar.57x"),
+        layout: Some("cascadia-digital"),
+    },
     Truck { id: "western-star-49x", name: "Western Star 49X", source: Source::Game("westernstar.49x"), layout: None },
     Truck { id: "mack-anthem", name: "Mack Anthem", source: Source::Game("mack.anthem"), layout: None },
     Truck { id: "mack-pinnacle", name: "Mack Pinnacle", source: Source::Game("mack.pinnacle"), layout: None },
     Truck { id: "peterbilt-579", name: "Peterbilt 579", source: Source::Game("peterbilt.579"), layout: None },
-    // The Road Trip Ford DLC's cars (`dlc_rt_ford.scs`): the F-150's and the Bronco's own big screens not yet
-    // WestPlay's (`layout` `None`); the Crown Victoria (a 256 x 256 cluster window only) and the Mustang (no screen)
-    // with the tablet, on their hanging items or the windscreen's suction mount (`set_lglass`).
-    Truck { id: "ford-f150-2023", name: "Ford F-150 (2023)", source: Source::Car("ford.f150_23"), layout: None },
-    Truck { id: "ford-bronco-2024", name: "Ford Bronco (2024)", source: Source::Car("ford.bronco_24"), layout: None },
+    // The Road Trip Ford DLC's cars (`dlc_rt_ford.scs`): the F-150's and the Bronco's own 12" screens are WestPlay's
+    // directly (preserving their parking cameras); the Crown Victoria (a 256 x 256 cluster window only) and the Mustang
+    // (no screen) use the tablet, on their hanging items or the windscreen's suction mount (`set_lglass`).
+    Truck {
+        id: "ford-f150-2023",
+        name: "Ford F-150 (2023)",
+        source: Source::Car("ford.f150_23"),
+        layout: Some("ford-f150-2023"),
+    },
+    Truck {
+        id: "ford-bronco-2024",
+        name: "Ford Bronco (2024)",
+        source: Source::Car("ford.bronco_24"),
+        layout: Some("ford-bronco-2024"),
+    },
     Truck {
         id: "ford-crown-victoria-2006",
         name: "Ford Crown Victoria (2006) - with the WestPlay tablet",
@@ -355,6 +391,8 @@ mod tests {
         assert_eq!(of("mack-anthem"), Fit::NotYet);
         assert_eq!(of("peterbilt-579"), Fit::NotInGame);
         assert_eq!(of("any-truck-tablet"), Fit::Ready);
+        let ready = fit(Kind::Ats, &files, &["volvo-vnl-2018", "tablet"], &[], &[]);
+        assert_eq!(ready.iter().find(|(truck, _)| truck.id == "volvo-vnl-2018").unwrap().1, Fit::Ready);
         // None of ETS2's.
         assert!(fits.iter().all(|(truck, _)| !truck.id.starts_with("daf-")));
         let _ = std::fs::remove_dir_all(&root);
@@ -379,9 +417,11 @@ mod tests {
         let without = fit(Kind::Ats, &files, &["generic"], &[], &[]);
         let _ = std::fs::remove_dir_all(&root);
         let of = |id: &str| fits.iter().find(|(truck, _)| truck.id == id).unwrap().1;
-        // The F-150's own screen not yet WestPlay's; the Mustang with the tablet.
+        // Without its layout patched, the F-150 is NotYet; once patched, Ready.
         assert_eq!(of("ford-f150-2023"), Fit::NotYet);
         assert_eq!(of("ford-mustang-1967"), Fit::Ready);
+        let with_f150 = fit(Kind::Ats, &files, &["ford-f150-2023", "tablet"], &[], &[]);
+        assert_eq!(with_f150.iter().find(|(truck, _)| truck.id == "ford-f150-2023").unwrap().1, Fit::Ready);
         // Not in this game's cars.
         assert_eq!(of("ford-bronco-2024"), Fit::NotInGame);
         assert_eq!(of("ford-crown-victoria-2006"), Fit::NotInGame);

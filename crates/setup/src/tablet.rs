@@ -203,26 +203,41 @@ const CLAMP_BACK: f32 = 0.025;
 /// How far behind the glass the camera's bump starts: the back left out as the clamp's back lip is fitted.
 const CAMERA_FROM: f32 = 0.007;
 /// Compact center-console DIN mount (`din_casel` / `din_caser`): scaled to 85% to match 2-DIN fascia
-/// proportions, tilted back 20° and angled ±20° toward the driver, held forward of the DIN recess by a
-/// short rear mounting arm so all four corners clear curved dashboard bezels.
+/// proportions, tilted back 20° and angled ±20° toward the driver, lifted slightly up and shifted toward the
+/// driver side (right for RHD, left for LHD), held proud of the DIN recess by a rear joint boss + arm so no
+/// bracket corner ever touches or penetrates the tablet's back.
 const CONSOLE_SCALE: f32 = 0.85;
 const CONSOLE_TILT: f32 = 20.0;
-const CONSOLE_LIFT: f32 = 0.008;
-const CONSOLE_OUT: f32 = 0.065;
+const CONSOLE_LIFT: f32 = 0.048;
+const CONSOLE_SHIFT: f32 = 0.048;
+const CONSOLE_OUT: f32 = 0.068;
 const CONSOLE_ARM_DEPTH_IN: f32 = 0.015;
-/// Lower-windshield suction mount (`set_lglass`, unturned like `set_dashbrd`): suction cup sits flush on the
-/// lower windshield glass (`z = 0`) while a short downward cantilevered arm drops the 85%-scaled tablet into the
-/// center-console zone (`GLASS_DROP` below the cup, `GLASS_BACK` back toward the driver, tilted back `GLASS_TILT`)
-/// so forward windshield sightlines stay clear without editing any official DLC files.
+/// Corner-windshield suction mount (`set_lglass`, unturned like `set_dashbrd`): suction cup sits flush on the
+/// lower windshield corner (`z = 0`) just above the dashboard while a short angled arm lifts the 85%-scaled
+/// tablet cleanly above the dashboard top (`GLASS_LIFT`) and shifts it inward away from the A-pillar
+/// (`GLASS_INWARD`), tilted back `GLASS_TILT` toward the driver.
 const ON_GLASS_TURN: f32 = 180.0 + TOWARD_DRIVER;
 const ON_GLASS_TURN_RHD: f32 = 180.0 - TOWARD_DRIVER;
 const GLASS_SCALE: f32 = 0.85;
 const GLASS_TILT: f32 = 12.0;
-const GLASS_DROP: f32 = 0.105;
+const GLASS_LIFT: f32 = 0.068;
+const GLASS_INWARD: f32 = 0.065;
 const GLASS_BACK: f32 = 0.095;
 /// The suction cup on the glass: half its width (square) and its thickness.
-const CUP_HALF: f32 = 0.028;
+const CUP_HALF: f32 = 0.020;
 const CUP_THICK: f32 = 0.008;
+
+/// Horizontal offset in model space for a 180°-Y DIN locator (`-CONSOLE_SHIFT` moves right / +x_cab toward an RHD
+/// driver; `+CONSOLE_SHIFT` moves left / -x_cab toward an LHD driver).
+fn console_shift(turn: f32) -> f32 {
+    if turn < 0.0 { -CONSOLE_SHIFT } else { CONSOLE_SHIFT }
+}
+
+/// Horizontal offset in model space for an unturned `set_lglass` corner-windshield locator: moves inward away from
+/// the A-pillar (`+GLASS_INWARD` right for LHD, `-GLASS_INWARD` left for RHD).
+fn glass_inward(turn: f32) -> f32 {
+    if turn < 180.0 { -GLASS_INWARD } else { GLASS_INWARD }
+}
 
 /// Where the model's origin is: where it's fixed.
 #[derive(Clone, Copy)]
@@ -614,12 +629,24 @@ pub fn current(path: &Path) -> bool {
             .ok()
             .flatten()
             .is_some_and(|bytes| String::from_utf8_lossy(&bytes).contains(UNIT_RHD));
+    let din_ok = files
+        .read(&format!("{DIR}/{ON_CONSOLE_RHD}.pmg"))
+        .ok()
+        .flatten()
+        .and_then(|pmg| buildings::model_box(&pmg))
+        .is_some_and(|b| b.min[0] < -0.12 && b.max[1] > 0.10);
+    let glass_ok = files
+        .read(&format!("{DIR}/{ON_GLASS_RHD}.pmg"))
+        .ok()
+        .flatten()
+        .and_then(|pmg| buildings::model_box(&pmg))
+        .is_some_and(|b| b.min[1] > -0.03 && b.max[1] > 0.13);
     let icon_ok = files
         .read(&format!("{ICON_DIR}/{NAME}.dds"))
         .ok()
         .flatten()
         .is_some_and(|dds| word(&dds, 3) == Ok(ICON_HEIGHT) && word(&dds, 4) == Ok(ICON_WIDTH));
-    has_models && icon_ok
+    has_models && din_ok && glass_ok && icon_ok
 }
 
 /// A spot's tablet, as the game's dashboard sets are defined (`dashbrd_set1.daf.xf_euro6.set_dashbrd`): a part
@@ -833,47 +860,70 @@ fn mount(body: &Piece, front: f32, back: f32, level: f32, turn: f32) -> Result<P
 }
 
 /// The compact floating center-console DIN mount: a slim VESA-style rear backing plate flush behind the
-/// tablet's aluminium back, connected to the DIN bay locator by a short rear mounting arm (no bulky desk stand).
+/// tablet's aluminium back, a rear joint boss aligned to the tablet, and a short angled arm from the DIN bay
+/// anchor to the back of the boss (stopping well behind the tablet so no arm corner can ever poke through).
 fn console_mount(body: &Piece, back: f32, turn: f32) -> Result<Piece, String> {
+    let shift = console_shift(turn);
     let rot = |v: [f32; 3]| rotate_y(rotate_x(v, CONSOLE_TILT), turn);
+    let place = |v: [f32; 3]| {
+        let r = rot(v);
+        [r[0] + shift, r[1] + CONSOLE_LIFT, r[2] - CONSOLE_OUT]
+    };
     let back_scaled = back * CONSOLE_SCALE;
     let plate_thick = 0.005;
-    let plate_z = back_scaled + 0.0005 + plate_thick / 2.0;
+    let boss_thick = 0.012;
+    let plate_z = back_scaled + 0.001 + plate_thick / 2.0;
+    let plate_back_z = back_scaled + 0.001 + plate_thick;
     let plate_axes = [rot([1.0, 0.0, 0.0]), rot([0.0, 1.0, 0.0]), rot([0.0, 0.0, 1.0])];
-    let plate_offset = rot([0.0, 0.0, plate_z]);
-    let plate_centre = [plate_offset[0], plate_offset[1] + CONSOLE_LIFT, plate_offset[2] - CONSOLE_OUT];
+    let plate_centre = place([0.0, 0.0, plate_z]);
+    let boss_centre = place([0.0, 0.0, plate_back_z + boss_thick / 2.0]);
     let from = [0.0, 0.0, CONSOLE_ARM_DEPTH_IN];
-    let to = plate_centre;
+    let to = place([0.0, 0.0, plate_back_z + boss_thick]);
     let along_raw = [0, 1, 2].map(|k| to[k] - from[k]);
     let length = (0..3).map(|k| along_raw[k] * along_raw[k]).sum::<f32>().sqrt();
+    if length < 0.01 {
+        return Err("the console mount's arm has no length".into());
+    }
     let along = along_raw.map(|v| v / length);
     let u_raw = cross([0.0, 1.0, 0.0], along);
     let u_len = (0..3).map(|k| u_raw[k] * u_raw[k]).sum::<f32>().sqrt();
+    if u_len < 1e-3 {
+        return Err("the console mount's arm is upright".into());
+    }
     let u = u_raw.map(|v| v / u_len);
     let v = cross(along, u);
     let arm_centre = [0, 1, 2].map(|k| (from[k] + to[k]) / 2.0);
-    let boxes: [Block; 2] = [
+    let boxes: [Block; 3] = [
         (plate_centre, plate_axes, [0.036, 0.026, plate_thick / 2.0]),
-        (arm_centre, [u, v, along], [0.018, 0.012, length / 2.0]),
+        (boss_centre, plate_axes, [0.016, 0.014, boss_thick / 2.0]),
+        (arm_centre, [u, v, along], [0.011, 0.009, length / 2.0]),
     ];
     blocks(body, &boxes, |v| v)
 }
 
-/// A car's windscreen suction mount: a square suction cup on the glass at the slot's origin, a slim arm from it
-/// down and back to a backing plate flush behind the tablet's back (`back`: from its middle along its depth, as
-/// made), the tablet [`GLASS_DROP`] below and [`GLASS_BACK`] behind the cup, turned with it (`turn`). Of the body's
-/// material and colour, as the stand.
+/// Corner-windshield suction mount (`set_lglass`): a compact suction cup flush on the glass (`z = 0`), a slim
+/// angled arm up and inward to a tablet-aligned rear joint boss and backing plate behind the tablet's back
+/// (`back`: from its middle along its depth, as made), keeping every mount vertex strictly behind the tablet.
 fn suction_mount(body: &Piece, back: f32, turn: f32) -> Result<Piece, String> {
     let identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let inward = glass_inward(turn);
     let rot = |v: [f32; 3]| rotate_y(rotate_x(v, GLASS_TILT), turn);
+    let place = |v: [f32; 3]| {
+        let r = rot(v);
+        [r[0] + inward, r[1] + GLASS_LIFT, r[2] + GLASS_BACK]
+    };
+    let back_scaled = back * GLASS_SCALE;
     let plate_thick = 0.005;
-    let plate_z = back * GLASS_SCALE + 0.0005 + plate_thick / 2.0;
+    let boss_thick = 0.010;
+    let plate_z = back_scaled + 0.001 + plate_thick / 2.0;
+    let plate_back_z = back_scaled + 0.001 + plate_thick;
     let plate_axes = [rot([1.0, 0.0, 0.0]), rot([0.0, 1.0, 0.0]), rot([0.0, 0.0, 1.0])];
-    let plate_offset = rot([0.0, 0.0, plate_z]);
-    let plate_centre = [plate_offset[0], plate_offset[1] - GLASS_DROP, plate_offset[2] + GLASS_BACK];
-    // The arm: from the cup's back face to the plate's middle.
+    let plate_centre = place([0.0, 0.0, plate_z]);
+    let boss_centre = place([0.0, 0.0, plate_back_z + boss_thick / 2.0]);
+    // The arm: from the cup's back face to the back face of the rear boss.
     let from = [0.0, 0.0, CUP_THICK];
-    let along_raw = [0, 1, 2].map(|k| plate_centre[k] - from[k]);
+    let to = place([0.0, 0.0, plate_back_z + boss_thick]);
+    let along_raw = [0, 1, 2].map(|k| to[k] - from[k]);
     let length = (0..3).map(|k| along_raw[k] * along_raw[k]).sum::<f32>().sqrt();
     if length < 0.01 {
         return Err("the suction mount's arm has no length".into());
@@ -886,10 +936,11 @@ fn suction_mount(body: &Piece, back: f32, turn: f32) -> Result<Piece, String> {
     }
     let u = u_raw.map(|v| v / u_len);
     let v = cross(along, u);
-    let arm_centre = [0, 1, 2].map(|k| (from[k] + plate_centre[k]) / 2.0);
-    let boxes: [Block; 3] = [
+    let arm_centre = [0, 1, 2].map(|k| (from[k] + to[k]) / 2.0);
+    let boxes: [Block; 4] = [
         ([0.0, 0.0, CUP_THICK / 2.0], identity, [CUP_HALF, CUP_HALF, CUP_THICK / 2.0]),
-        (arm_centre, [u, v, along], [0.009, 0.009, length / 2.0]),
+        (arm_centre, [u, v, along], [0.007, 0.007, length / 2.0]),
+        (boss_centre, plate_axes, [0.014, 0.012, boss_thick / 2.0]),
         (plate_centre, plate_axes, [0.036, 0.026, plate_thick / 2.0]),
     ];
     blocks(body, &boxes, |v| v)
@@ -991,14 +1042,16 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
         }
         Origin::Top { level, turn } => hanging_turn(p, level, turn),
         Origin::Console(turn) => {
+            let shift = console_shift(turn);
             let p = if direction { p } else { p.map(|v| v * CONSOLE_SCALE) };
             let p = rotate_y(rotate_x(p, CONSOLE_TILT), turn);
-            if direction { p } else { [p[0], p[1] + CONSOLE_LIFT, p[2] - CONSOLE_OUT] }
+            if direction { p } else { [p[0] + shift, p[1] + CONSOLE_LIFT, p[2] - CONSOLE_OUT] }
         }
         Origin::Suction(turn) => {
+            let inward = glass_inward(turn);
             let p = if direction { p } else { p.map(|v| v * GLASS_SCALE) };
             let p = rotate_y(rotate_x(p, GLASS_TILT), turn);
-            if direction { p } else { [p[0], p[1] - GLASS_DROP, p[2] + GLASS_BACK] }
+            if direction { p } else { [p[0] + inward, p[1] + GLASS_LIFT, p[2] + GLASS_BACK] }
         }
     };
     // The texture's rows as its coordinate counts them: from its first (0) down to its last (1).
@@ -1370,17 +1423,40 @@ mod tests {
 
     #[test]
     fn compact_console_tablet_is_scaled_centered_and_angled_for_lhd_and_rhd() {
+        let body = source_piece(BODY).unwrap();
+        let (low, high) = piece_box(&body).unwrap();
+        let centre_z = (low[2] + high[2]) / 2.0;
+        let back = body
+            .vertices
+            .chunks_exact(36)
+            .filter_map(|v| float(v, 8).ok())
+            .filter(|&z| z < low[2] + CAMERA_FROM)
+            .fold(low[2], f32::max)
+            - centre_z;
+        let back_scaled = back * CONSOLE_SCALE;
+
         for (turn, expect_x_pos) in [(TOWARD_DRIVER, true), (-TOWARD_DRIVER, false)] {
             let pmg = model(HEIGHT, Origin::Console(turn)).unwrap();
             assert_eq!(word(&pmg, PIECES).unwrap(), 3);
+            assert_eq!(buildings::model_triangles(&pmg).unwrap().len(), triangles(BODY) + triangles(SCREEN) + 3 * 12);
             let (least, most) = extent(&pmg);
-            // Compact 85% height, roughly centered on CONSOLE_LIFT, pushed forward by CONSOLE_OUT,
-            // while the rear DIN arm extends back to CONSOLE_ARM_DEPTH_IN.
+            // Compact 85% height, lifted by CONSOLE_LIFT and shifted toward the driver by CONSOLE_SHIFT,
+            // pushed forward by CONSOLE_OUT, while the rear DIN arm extends back to CONSOLE_ARM_DEPTH_IN.
             let expected_h = tablet_height() * CONSOLE_SCALE * CONSOLE_TILT.to_radians().cos();
             let actual_h = most[1] - least[1];
             assert!((actual_h - expected_h).abs() < 0.01, "height {actual_h} vs {expected_h}");
             assert!(least[2] < -CONSOLE_OUT, "least {least:?}");
             assert!((most[2] - CONSOLE_ARM_DEPTH_IN).abs() < 0.015, "most {most:?}");
+            // Every mount vertex must stay strictly behind the tablet's back plane (never poking through glass).
+            let shift = console_shift(turn);
+            let mount_at = word(&pmg, PIECES_AT).unwrap() as usize + 2 * PIECE_SIZE;
+            let mount_pos = word(&pmg[mount_at..], PIECE_POSITIONS).unwrap() as usize;
+            let mount_count = word(&pmg[mount_at..], PIECE_VERTICES).unwrap() as usize;
+            for i in 0..mount_count {
+                let p = [0, 1, 2].map(|k| float(&pmg, mount_pos + i * 36 + k * 4).unwrap());
+                let local = rotate_x(rotate_y([p[0] - shift, p[1] - CONSOLE_LIFT, p[2] + CONSOLE_OUT], -turn), -CONSOLE_TILT);
+                assert!(local[2] > back_scaled, "console mount vertex {i} clipped tablet back: {local:?} <= {back_scaled}");
+            }
             let at = word(&pmg, PIECES_AT).unwrap() as usize + PIECE_SIZE;
             let normals = word(&pmg[at..], PIECE_NORMALS).unwrap() as usize;
             let normal = [0, 1, 2].map(|k| float(&pmg, normals + k * 4).unwrap());
@@ -1394,16 +1470,38 @@ mod tests {
     }
 
     #[test]
-    fn windshield_suction_tablet_is_scaled_below_cup_and_angled_for_lhd_and_rhd() {
+    fn windshield_suction_tablet_is_scaled_above_dash_and_angled_for_lhd_and_rhd() {
+        let body = source_piece(BODY).unwrap();
+        let (low, high) = piece_box(&body).unwrap();
+        let centre_z = (low[2] + high[2]) / 2.0;
+        let back = body
+            .vertices
+            .chunks_exact(36)
+            .filter_map(|v| float(v, 8).ok())
+            .filter(|&z| z < low[2] + CAMERA_FROM)
+            .fold(low[2], f32::max)
+            - centre_z;
+        let back_scaled = back * GLASS_SCALE;
+
         for (turn, expect_x_pos) in [(ON_GLASS_TURN, false), (ON_GLASS_TURN_RHD, true)] {
             let pmg = model(HEIGHT, Origin::Suction(turn)).unwrap();
             assert_eq!(word(&pmg, PIECES).unwrap(), 3);
-            assert_eq!(buildings::model_triangles(&pmg).unwrap().len(), triangles(BODY) + triangles(SCREEN) + 3 * 12);
+            assert_eq!(buildings::model_triangles(&pmg).unwrap().len(), triangles(BODY) + triangles(SCREEN) + 4 * 12);
             let (least, most) = extent(&pmg);
-            // Suction cup flush on the windscreen (z = 0) centered at y = 0; tablet hangs below and behind it.
+            // Suction cup flush on the windscreen (z = 0); tablet lifted above dash top and shifted inward.
             assert!(least[2].abs() < 1e-4, "cup should sit on z=0: {least:?}");
-            assert!((most[1] - CUP_HALF).abs() < 1e-4, "cup top: {most:?}");
-            assert!(least[1] < -GLASS_DROP && most[2] > GLASS_BACK, "{least:?} {most:?}");
+            assert!(least[1] > -0.05 && most[1] > 0.10, "tablet should clear dash top: {least:?} {most:?}");
+            assert!(most[2] > GLASS_BACK, "{least:?} {most:?}");
+            // Every suction-mount vertex must stay strictly behind the tablet's back plane.
+            let inward = glass_inward(turn);
+            let mount_at = word(&pmg, PIECES_AT).unwrap() as usize + 2 * PIECE_SIZE;
+            let mount_pos = word(&pmg[mount_at..], PIECE_POSITIONS).unwrap() as usize;
+            let mount_count = word(&pmg[mount_at..], PIECE_VERTICES).unwrap() as usize;
+            for i in 0..mount_count {
+                let p = [0, 1, 2].map(|k| float(&pmg, mount_pos + i * 36 + k * 4).unwrap());
+                let local = rotate_x(rotate_y([p[0] - inward, p[1] - GLASS_LIFT, p[2] - GLASS_BACK], -turn), -GLASS_TILT);
+                assert!(local[2] > back_scaled, "suction mount vertex {i} clipped tablet back: {local:?} <= {back_scaled}");
+            }
             let at = word(&pmg, PIECES_AT).unwrap() as usize + PIECE_SIZE;
             let normals = word(&pmg[at..], PIECE_NORMALS).unwrap() as usize;
             let normal = [0, 1, 2].map(|k| float(&pmg, normals + k * 4).unwrap());

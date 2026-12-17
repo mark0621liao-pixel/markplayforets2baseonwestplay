@@ -93,6 +93,12 @@ pub fn page_height(index: usize) -> u32 {
         Some("ob-gps") => 744,
         Some("scania-touring") => 730,
         Some("man-lions-24") => 784,
+        Some("volvo-vnl-2025") => 712,
+        Some("volvo-vnl-2018") => 768,
+        Some("kenworth-t680-2022") => 766,
+        Some("cascadia-digital") => 582,
+        Some("ford-f150-2023") => 812,
+        Some("ford-bronco-2024") => 794,
         _ => SCREEN_HEIGHT,
     }
 }
@@ -172,14 +178,28 @@ const OB_GPS_GLASS: &[(&str, Glass)] = &[
     ),
 ];
 
-/// The glass of the screen at layout `index` in the truck `truck_id`, where WestPlay's image covers its part's
-/// script whole and each truck's part shows its own part of it: Oyuncuyusbis' coaches' Gps parts (`ob-gps`).
+/// Trucks on the stock GPS screen (`generic`) whose 3D screen piece samples a narrower part of the `generic`
+/// `SHOWN_PARTS` strip (0.5%-99.5% across, 12.2%-73.5% down) than the Scania S/R's 7" display: each gets its own
+/// glass crop inside the frame so the Scania S/R stays untouched while the truck's display shows the page whole in its
+/// real shape.
+/// - Isuzu GIGA (`isuzu.giga`, `interior/uk/model.pmg` piece 7): UV u=0.0171..0.9827, v=0.3080..0.7667 (top-down
+///   0.2333..0.6920), 13.92 x 9.12 cm (1.527:1).
+const GENERIC_GLASS: &[(&str, Glass)] = &[(
+    "isuzu.giga",
+    Glass { left: 0.0122, right: 0.9876, top: 0.1816, bottom: 0.9299, width_cm: 13.92, height_cm: 9.12 },
+)];
+
+/// The glass of the screen at layout `index` in the truck `truck_id`, where WestPlay's image covers a shared screen
+/// script and a specific truck's display shows its own sub-rectangle of it (`ob-gps` coaches, or `generic` mod trucks
+/// whose 2-DIN screen crops inside the Scania 7" region).
 pub fn glass(index: usize, truck_id: &str) -> Option<Glass> {
-    if screen_layouts().get(index)?.id != "ob-gps" {
-        return None;
-    }
+    let table = match screen_layouts().get(index)?.id {
+        "ob-gps" => OB_GPS_GLASS,
+        "generic" => GENERIC_GLASS,
+        _ => return None,
+    };
     let model = truck_id.strip_prefix("vehicle.").unwrap_or(truck_id);
-    OB_GPS_GLASS.iter().find(|(id, _)| *id == model).map(|(_, glass)| *glass)
+    table.iter().find(|(id, _)| *id == model).map(|(_, glass)| *glass)
 }
 
 /// WestPlay's tablet's layout: a dashboard toy any truck can have (WestPlay shows on it in every truck), its
@@ -291,7 +311,7 @@ pub const TRUCK_UNSUPPORTED: u32 = 2;
 /// those only the Scania S and R's and the S BEV's (the S's 7" display) are WestPlay's. The other layouts are
 /// their own trucks' scripts.
 const SHARED_LAYOUT_TRUCKS: &[(&str, &[&str])] = &[
-    ("generic", &["scania.s_2016", "scania.r_2016", "scania.s_2024e"]),
+    ("generic", &["scania.s_2016", "scania.r_2016", "scania.s_2024e", "isuzu.giga"]),
     // The game's toy GPS (Cabin Accessories), WestPlay's only on Oyuncuyusbis' coaches' Gps parts ([`OB_GPS_GLASS`]).
     ("ob-gps", &["setra516hd", "t16shd", "setradt531", "manlions"]),
 ];
@@ -1254,6 +1274,7 @@ mod tests {
         assert!(screen_supported(generic, "vehicle.scania.s_2016"));
         assert!(screen_supported(generic, "scania.r_2016"));
         assert!(screen_supported(generic, "vehicle.scania.s_2024e"));
+        assert!(screen_supported(generic, "vehicle.isuzu.giga"));
         // The Actros MP4 (and the game's other trucks) name the same stock screen.
         assert!(!screen_supported(generic, "vehicle.mercedes.actros2014"));
         assert!(!screen_supported(generic, "vehicle.volvo.fh16_2012"));
@@ -1261,6 +1282,8 @@ mod tests {
         // A truck's own layout is its own.
         assert!(screen_supported(layout("daf-2021"), "vehicle.daf.2021"));
         assert!(screen_supported(layout("iveco-sway"), "vehicle.iveco.sway"));
+        assert!(screen_supported(layout("volvo-vnl-2025"), "vehicle.volvo.vnl2025"));
+        assert!(screen_supported(layout("ford-f150-2023"), "vehicle.ford.f150_23"));
         assert!(!screen_supported(screen_layouts().len(), "vehicle.scania.s_2016"));
     }
 
@@ -1326,6 +1349,17 @@ mod tests {
         assert_eq!(page_place(daf, "vehicle.daf.2021"), place(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_HEIGHT));
         let generic = index("generic");
         assert_eq!(page_place(generic, "vehicle.scania.s_2016"), place(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 793));
+        // Isuzu GIGA crops inside the generic 7" region to its 13.92 x 9.12 cm (1.527:1) 2-DIN display.
+        let giga = page_place(generic, "vehicle.isuzu.giga");
+        assert_eq!(giga, place(15, 130, 1250, 540, 819));
+        assert!(giga.left + giga.width <= SCREEN_WIDTH && giga.top + giga.rows <= SCREEN_HEIGHT);
+        // ATS dedicated layouts keep their measured page heights.
+        assert_eq!(page_height(index("volvo-vnl-2025")), 712);
+        assert_eq!(page_height(index("volvo-vnl-2018")), 768);
+        assert_eq!(page_height(index("kenworth-t680-2022")), 766);
+        assert_eq!(page_height(index("cascadia-digital")), 582);
+        assert_eq!(page_height(index("ford-f150-2023")), 812);
+        assert_eq!(page_height(index("ford-bronco-2024")), 794);
     }
 
     #[test]

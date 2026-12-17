@@ -44,9 +44,9 @@ const SCREEN_DIR: &str = "material/ui/westplay";
 const SCREEN_LAYER: u32 = 100;
 /// The "screen on" group's id in the GPS scripts.
 const SCREEN_ON_GROUP: &str = "100";
-/// The parking camera's group's id in the GPS scripts (the Coaches DLC's coaches: the camera behind the bus, shown
-/// as it reverses or as the player turns it on).
-const PARKING_CAMERA_GROUP: &str = "910";
+/// The parking camera groups' ids in the GPS scripts: Coaches DLC and Ford Bronco use `910`; Ford F-150 uses both
+/// `910` (rear + 360) and `911` (second camera view). Each is lifted above MarkPlay and carries a parking mark.
+const PARKING_CAMERA_GROUPS: &[&str] = &["910", "911"];
 /// The parking camera's mark's texture (`westplay_shared::PARKING_MARK_WIDTH`), in the camera's group: drawn only as
 /// the game shows the camera, so the plugin can tell WestPlay's screen is under it.
 const PARKING_MARK: &str = "parking_mark";
@@ -104,6 +104,13 @@ const SHOWN_PARTS: &[(&str, ShownPart)] = &[
     ("iveco-sway", ShownPart { left: 0.0025, right: 0.9975, top: 0.0, bottom: 1.0 }),
     ("renault-t-2024", ShownPart { left: 0.005, right: 0.995, top: 0.005, bottom: 0.995 }),
     ("volvo-fh", ShownPart { left: 0.0054, right: 0.9946, top: 0.0055, bottom: 0.9945 }),
+    // ATS dedicated infotainment displays (measured from their interior models' `gps.tobj` pieces).
+    ("volvo-vnl-2025", ShownPart { left: 0.005, right: 0.995, top: 0.005, bottom: 0.995 }),
+    ("volvo-vnl-2018", ShownPart { left: 0.0046, right: 0.9954, top: 0.0052, bottom: 0.9948 }),
+    ("kenworth-t680-2022", ShownPart { left: 0.0012, right: 0.9988, top: 0.0018, bottom: 0.9992 }),
+    // Freightliner Cascadia (2019 ICC5, 2024 digital dash) and Western Star 57X: the map fills x=124..1314 of the
+    // 1440 x 540 window (leaving the left/right side bezels intact, 20.18 x 9.18 cm = 2.198:1).
+    ("cascadia-digital", ShownPart { left: 124.0 / 1440.0, right: 1314.0 / 1440.0, top: 0.0, bottom: 1.0 }),
 ];
 
 /// A screen of the game's own whose script is a bare window (no "screen on" group): WestPlay's image goes on the part
@@ -147,6 +154,12 @@ const SHARP_SIZE: &str = "gps_drawable_size: (1024, 1024)";
 const BUS_SCREENS: &[(&str, &str)] = &[
     ("def/vehicle/bus/scania.touring_23/interior/computers.sui", "ui/dashboard/scania_touring_23_gps.sii"),
     ("def/vehicle/bus/man.lions_24/interior/computers.sui", "ui/dashboard/man_lions_24_gps.sii"),
+];
+/// ATS trucks whose own GPS scripts default to 512 x 256 (`computers.sui`), raised to `BUS_SIZE` (1024 x 512) the
+/// same way as the Coaches DLC's screens so MarkPlay renders sharp.
+const ATS_SIZED_SCREENS: &[(&str, &str)] = &[
+    ("def/vehicle/truck/volvo.vnl2018/interior/computers.sui", "ui/dashboard/volvo_vnl2018_gps.sii"),
+    ("def/vehicle/truck/volvo.vnr_e/interior/computers.sui", "ui/dashboard/volvo_vnr_e_gps.sii"),
 ];
 const BUS_SIZE: &str = "gps_drawable_size: (1024, 512)";
 /// The stock GPS screen's script.
@@ -437,7 +450,7 @@ fn game_screen(index: usize) -> bool {
 /// (WestPlay's screens in the mod); and why one couldn't be made, if one couldn't.
 fn bus_screens_files(game: &GameFiles, patched: &[&str]) -> (Vec<(String, Vec<u8>)>, Option<String>) {
     let (mut files, mut why) = (Vec::new(), None);
-    for &(path, script) in BUS_SCREENS {
+    for &(path, script) in BUS_SCREENS.iter().chain(ATS_SIZED_SCREENS) {
         let ours =
             screen_layouts().iter().any(|layout| layout.gps_scripts.contains(&script) && patched.contains(&layout.id));
         match sized_screens_file(game, path, script, BUS_SIZE) {
@@ -473,7 +486,10 @@ pub fn game_screens_current(game: &GameFiles, built: &Path) -> bool {
         }
     }
     let (sized, _) = bus_screens_files(game, &patched);
-    BUS_SCREENS.iter().all(|&(path, _)| same(path, sized.iter().find(|(at, _)| at == path).map(|(_, bytes)| bytes)))
+    BUS_SCREENS
+        .iter()
+        .chain(ATS_SIZED_SCREENS)
+        .all(|&(path, _)| same(path, sized.iter().find(|(at, _)| at == path).map(|(_, bytes)| bytes)))
 }
 
 /// Writes the mod into `mod_dir` (WestPlay's own folder), replacing the one there whole: written beside it
@@ -609,10 +625,26 @@ pub fn patch_gps_script(text: &str, texture: &str, shown: Option<&ShownPart>, ro
         .ok_or("no group with id 100")?;
     let count: usize =
         field(&lines, group, "my_children").unwrap_or("0").parse().map_err(|_| "my_children isn't a count")?;
-    let coord = |name| field(&lines, group, name).ok_or_else(|| format!("the group has no {name}"));
+    let coord = |block: &Block, name: &str| field(&lines, block, name).ok_or_else(|| format!("the group has no {name}"));
     let number = |text: &str| text.parse::<f64>().map_err(|_| format!("the group's coordinate {text}"));
-    let (l, r, t, b) =
-        (number(coord("coords_l")?)?, number(coord("coords_r")?)?, number(coord("coords_t")?)?, number(coord("coords_b")?)?);
+    let bounds = |block: &Block| -> Result<(f64, f64, f64, f64), String> {
+        Ok((
+            number(coord(block, "coords_l")?)?,
+            number(coord(block, "coords_r")?)?,
+            number(coord(block, "coords_t")?)?,
+            number(coord(block, "coords_b")?)?,
+        ))
+    };
+    let (mut l, mut r, mut t, mut b) = bounds(group)?;
+    // Some SCS scripts (Freightliner Cascadia ICC5/2024, Western Star 57X) give the `id: 100` group a small 128 x 128
+    // editor placeholder box while its children draw across the full `ui::window` canvas (1440 x 540). Fall back to
+    // the window's bounds whenever the group is under half the window in either dimension.
+    if let Some(window) = blocks.iter().find(|block| field(&lines, block, "my_parent") == Some("null"))
+        && let Ok((wl, wr, wt, wb)) = bounds(window)
+        && ((r - l).abs() < (wr - wl).abs() * 0.5 || (t - b).abs() < (wt - wb).abs() * 0.5)
+    {
+        (l, r, t, b) = (wl, wr, wt, wb);
+    }
     let whole = ShownPart { left: 0.0, right: 1.0, top: 0.0, bottom: 1.0 };
     let part = shown.unwrap_or(&whole);
     // Its coordinates go up the screen: the top is the larger. The frame's rows on the part, the texture's
@@ -666,17 +698,28 @@ pub fn patch_gps_script(text: &str, texture: &str, shown: Option<&ShownPart>, ro
     patched.extend(lines[group.end..=last_end].iter().map(|line| (*line).to_owned()));
     patched.extend(screen);
     patched.extend(lines[last_end + 1..].iter().map(|line| (*line).to_owned()));
-    let patched = patched.join(newline);
-    // The parking camera's mark in its group, drawn with it: the screen under the camera then (no clicks to it).
-    match parking_camera(&lines, &blocks) {
-        Some(camera) => add_to(&patched, camera.name, "_nameless.westplay.parking", PARKING_MARK, mark_corner),
-        None => Ok(patched),
+    let mut patched = patched.join(newline);
+    // The parking camera's mark in each parking camera group (e.g. `910`, and `911` on Ford F-150), drawn with it:
+    // the screen under the camera then (no clicks to it).
+    for (index, camera) in parking_cameras(&lines, &blocks).into_iter().enumerate() {
+        let mark_name = if index == 0 {
+            "_nameless.westplay.parking".to_owned()
+        } else {
+            format!("_nameless.westplay.parking{index}")
+        };
+        patched = add_to(&patched, camera.name, &mark_name, PARKING_MARK, mark_corner)?;
     }
+    Ok(patched)
 }
 
-/// A GPS script's parking camera: its group with id [`PARKING_CAMERA_GROUP`], if it has one.
-fn parking_camera<'a, 'b>(lines: &[&'a str], blocks: &'b [Block<'a>]) -> Option<&'b Block<'a>> {
-    blocks.iter().find(|block| block.kind == "ui::group" && field(lines, block, "id") == Some(PARKING_CAMERA_GROUP))
+/// A GPS script's parking camera groups: every `ui::group` whose `id` is in [`PARKING_CAMERA_GROUPS`].
+fn parking_cameras<'a, 'b>(lines: &[&'a str], blocks: &'b [Block<'a>]) -> Vec<&'b Block<'a>> {
+    blocks
+        .iter()
+        .filter(|block| {
+            block.kind == "ui::group" && field(lines, block, "id").is_some_and(|id| PARKING_CAMERA_GROUPS.contains(&id))
+        })
+        .collect()
 }
 
 /// A mark's place in a block (left, right, top, bottom, from the block's own): its left and bottom corner, in from
@@ -687,7 +730,7 @@ fn mark_corner([left, right, top, bottom]: [f64; 4]) -> [f64; 4] {
     [left, left + side(right - left), bottom + inward * side(top - bottom), bottom]
 }
 
-/// The parking camera of a GPS script (its group with id [`PARKING_CAMERA_GROUP`], and everything in it) a layer of
+/// The parking cameras of a GPS script (its groups with id in [`PARKING_CAMERA_GROUPS`], and everything in them) a layer of
 /// its own over WestPlay's screen ([`SCREEN_LAYER`]): each of its elements' layers past it by its own, so the
 /// camera keeps its order (its background, its picture, its marks). The game draws by layers across the whole
 /// script, so WestPlay's image (in the "screen on" group) was drawn over the camera, though the camera's group comes
@@ -697,11 +740,12 @@ fn lift_parking_camera(text: &str) -> Result<String, String> {
     let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let lines: Vec<&str> = text.split(newline).collect();
     let blocks = blocks(&lines);
-    let Some(camera) = parking_camera(&lines, &blocks) else {
+    let cameras = parking_cameras(&lines, &blocks);
+    if cameras.is_empty() {
         return Ok(text.to_owned());
-    };
-    // The group, and what's in it at any depth (by each block's parent).
-    let mut inside = vec![camera.name];
+    }
+    // Every parking camera group, and what's in them at any depth (by each block's parent).
+    let mut inside: Vec<&str> = cameras.into_iter().map(|camera| camera.name).collect();
     loop {
         let before = inside.len();
         for block in &blocks {
@@ -1139,11 +1183,27 @@ mod tests {
             std::fs::write(root.join(path), text.replace(script, "ui/dashboard/other_gps.sii")).unwrap();
             assert!(sized_screens_file(&files, path, script, BUS_SIZE).is_err());
         }
-        // Each a layout's: the coaches' screens WestPlay's.
-        for (_, script) in BUS_SCREENS {
+        // Each a layout's: the coaches' and ATS sized screens are WestPlay's.
+        for (_, script) in BUS_SCREENS.iter().chain(ATS_SIZED_SCREENS) {
             assert!(screen_layouts().iter().any(|layout| layout.gps_scripts.contains(script)), "{script}");
         }
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn placeholder_screen_on_group_uses_window_canvas_and_multi_parking_cameras_lift() {
+        // Mirrors Cascadia/57X (128x128 placeholder group inside a 1440x540 window).
+        let cascadia = "SiiNunit\n{\nui::window : _nameless.wnd {\n my_children: 1\n my_children[0]: _nameless.g1\n coords_l: 0\n coords_r: 1440\n coords_t: 540\n coords_b: 0\n id: 0\n layer: 0\n my_parent: null\n}\n\nui::group : _nameless.g1 {\n my_children: 1\n my_children[0]: _nameless.map\n coords_l: 0\n coords_r: 128\n coords_t: 540\n coords_b: 412\n id: 100\n layer: 1\n my_parent: _nameless.wnd\n}\n\nui::text : _nameless.map {\n my_parent: _nameless.g1\n}\n\n}\n";
+        let shown = SHOWN_PARTS.iter().find(|(id, _)| *id == "cascadia-digital").map(|(_, part)| part);
+        let patched = patch_gps_script(cascadia, "screen_cascadia_digital", shown, SCREEN_HEIGHT).unwrap();
+        assert!(patched.contains(" coords_l: 124\n coords_r: 1314\n coords_t: 540\n coords_b: 0\n"), "{patched}");
+
+        // Mirrors Ford F-150 (two parking camera groups: id 910 and id 911).
+        let f150 = "SiiNunit\n{\nui::window : _nameless.wnd {\n my_children: 3\n my_children[0]: _nameless.d1\n my_children[1]: _nameless.p1\n my_children[2]: _nameless.p2\n coords_l: 0\n coords_r: 1280\n coords_t: 800\n coords_b: 0\n id: 0\n layer: 0\n my_parent: null\n}\n\nui::group : _nameless.d1 {\n my_children: 0\n coords_l: 0\n coords_r: 1280\n coords_t: 800\n coords_b: 0\n id: 100\n layer: 0\n my_parent: _nameless.wnd\n}\n\nui::group : _nameless.p1 {\n my_children: 1\n my_children[0]: _nameless.c1\n coords_l: 0\n coords_r: 1280\n coords_t: 800\n coords_b: 0\n id: 910\n layer: 0\n my_parent: _nameless.wnd\n}\n\nui::text : _nameless.c1 {\n layer: 9\n my_parent: _nameless.p1\n}\n\nui::group : _nameless.p2 {\n my_children: 1\n my_children[0]: _nameless.c2\n coords_l: 0\n coords_r: 1280\n coords_t: 800\n coords_b: 0\n id: 911\n layer: 0\n my_parent: _nameless.wnd\n}\n\nui::text : _nameless.c2 {\n layer: 9\n my_parent: _nameless.p2\n}\n\n}\n";
+        let patched = patch_gps_script(f150, "screen_ford_f150_2023", None, SCREEN_HEIGHT).unwrap();
+        assert_eq!(patched.matches("layer: 110\n").count(), 2, "{patched}");
+        assert!(patched.contains("_nameless.westplay.parking\n"), "{patched}");
+        assert!(patched.contains("_nameless.westplay.parking1\n"), "{patched}");
     }
 
     #[test]

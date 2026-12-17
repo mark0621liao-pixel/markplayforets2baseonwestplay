@@ -18,6 +18,12 @@ export const SCREEN_LAYOUT_IDS = [
   'ob-gps',
   'scania-touring',
   'man-lions-24',
+  'volvo-vnl-2025',
+  'volvo-vnl-2018',
+  'kenworth-t680-2022',
+  'cascadia-digital',
+  'ford-f150-2023',
+  'ford-bronco-2024',
 ] as const
 
 export type ScreenLayoutId = (typeof SCREEN_LAYOUT_IDS)[number]
@@ -51,6 +57,12 @@ const PAGE_HEIGHTS: Partial<Record<ScreenLayoutId, number>> = {
   'ob-gps': 744,
   'scania-touring': 730,
   'man-lions-24': 784,
+  'volvo-vnl-2025': 712,
+  'volvo-vnl-2018': 768,
+  'kenworth-t680-2022': 766,
+  'cascadia-digital': 582,
+  'ford-f150-2023': 812,
+  'ford-bronco-2024': 794,
 }
 
 /** Frame pixels (SCREEN_WIDTH x SCREEN_HEIGHT, as a screen's script and the truck's strip are measured) as the
@@ -173,6 +185,17 @@ const PROFILES: readonly ProfileEntry[] = [
       edge: 10,
     },
   },
+  {
+    layout: 'generic',
+    models: ['isuzu.giga'],
+    profile: {
+      name: 'Isuzu GIGA',
+      oemStrip: null,
+      // 13.92 x 9.12 cm 2-DIN display (similar to the Scania 7"): larger UI so icons and text stay readable.
+      scale: 1.45,
+      edge: 10,
+    },
+  },
   { layout: 'scania-2025', profile: SMART_DASH },
   {
     layout: 'scania-2025-advanced',
@@ -217,6 +240,16 @@ const PROFILES: readonly ProfileEntry[] = [
   // (owner 2026-11-12, 13). At 1.2, chosen by eye in the cab preview: three columns of apps. Two sidebar apps (owner
   // 2026-11-13, after seeing three).
   { layout: 'man-lions-24', profile: { name: "MAN Lion's Coach (2024)", oemStrip: null, scale: 1.2, recents: 2 } },
+  // ATS trucks and Ford Road Trip DLC cars: sized by each interior model's measured screen piece.
+  { layout: 'volvo-vnl-2025', profile: { name: 'Volvo VNL (2025)', oemStrip: null, scale: 1 } },
+  { layout: 'volvo-vnl-2018', profile: { name: 'Volvo VNL / VNR', oemStrip: null, scale: 1.2, recents: 2 } },
+  { layout: 'kenworth-t680-2022', profile: { name: 'Kenworth T680 (2022)', oemStrip: null, scale: 1.2, recents: 2 } },
+  {
+    layout: 'cascadia-digital',
+    profile: { name: 'Freightliner Cascadia / 57X', oemStrip: null, scale: 0.9, recents: 2, edge: 12 },
+  },
+  { layout: 'ford-f150-2023', profile: { name: 'Ford F-150 (2023)', oemStrip: null, scale: 0.9 } },
+  { layout: 'ford-bronco-2024', profile: { name: 'Ford Bronco (2024)', oemStrip: null, scale: 0.9 } },
 ]
 
 /** The sidebar's buttons on every screen: the tablet's twice their first size (owner 2026-11-11: smaller than a finger
