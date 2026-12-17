@@ -119,15 +119,18 @@ fn marks(game: &GameFiles, mods: &[(PathBuf, GameFiles)], trucks: &BTreeSet<&str
 }
 
 /// The dashboard scripts (game paths, no leading slash) `trucks`' interiors in `files` name, their includes
-/// followed. Definitions that aren't text (encrypted) name none.
+/// followed: a truck's (`def/vehicle/truck/`) or a car's (`def/vehicle/car/`, ATS's Road Trip cars). Definitions
+/// that aren't text (encrypted) name none.
 fn dashboards(files: &GameFiles, trucks: &BTreeSet<&str>) -> BTreeSet<String> {
     let mut paths = BTreeSet::new();
     for truck in trucks {
-        let dir = format!("def/vehicle/truck/{truck}/interior");
-        for name in files.list(&dir).unwrap_or_default().iter().filter(|name| name.ends_with(".sii")) {
-            for unit in sii::read_units(files, &format!("{dir}/{name}")).unwrap_or_default() {
-                if let Some(script) = unit.get("dashboard_path") {
-                    paths.insert(script.trim_start_matches('/').to_owned());
+        for vehicle in tablet::Vehicle::ALL {
+            let dir = format!("{}/{truck}/interior", vehicle.dir());
+            for name in files.list(&dir).unwrap_or_default().iter().filter(|name| name.ends_with(".sii")) {
+                for unit in sii::read_units(files, &format!("{dir}/{name}")).unwrap_or_default() {
+                    if let Some(script) = unit.get("dashboard_path") {
+                        paths.insert(script.trim_start_matches('/').to_owned());
+                    }
                 }
             }
         }
@@ -321,5 +324,22 @@ mod tests {
             assert_eq!(found.scripts, []);
             assert_eq!(found.left, [("ui/dashboard/scania.sii".to_owned(), "a profile loads a mod's copy".to_owned())]);
         }
+    }
+
+    #[test]
+    fn marks_a_cars_dashboard_under_def_vehicle_car() {
+        let game = Files::new(
+            "car-dash",
+            &[
+                ("def/vehicle/car/ford.f150_23/interior/day.sii", INTERIOR),
+                ("def/vehicle/car/ford.f150_23/interior/dash.sui", "dashboard_path: \"/ui/dashboard/ford_f150.sii\"\n"),
+                ("ui/dashboard/ford_f150.sii", DASHBOARD),
+            ],
+        );
+        let found = marks(&game.mounted(), &[], &BTreeSet::from(["ford.f150_23"]), &[]);
+        assert_eq!(found.left, []);
+        let [(path, text)] = &found.scripts[..] else { panic!("{found:?}") };
+        assert_eq!(path, "ui/dashboard/ford_f150.sii");
+        assert!(String::from_utf8_lossy(text).contains("_nameless.westplay.cab"));
     }
 }

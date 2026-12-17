@@ -1909,13 +1909,12 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         if let (Some(truck), Some(telemetry)) = (&last_truck, &last_telemetry) {
             let plugin = &bridge.bridge().plugin;
             // The cab drawn: WestPlay's screen, or the cab's mark (the tablet's left out as the player looks away).
-            let cab_drawn = camera::drawn_frame(
-                plugin.screen_frame.load(Ordering::Acquire),
-                plugin.cab_frame.load(Ordering::Acquire),
-            );
+            let screen_frame = plugin.screen_frame.load(Ordering::Acquire);
+            let cab_frame = plugin.cab_frame.load(Ordering::Acquire);
+            let cab_drawn = camera::drawn_frame(screen_frame, cab_frame);
             let game_frame = plugin.heartbeat.load(Ordering::Acquire);
-            let (electrics, paused) = (telemetry.electric_enabled, telemetry.paused);
-            let outside = camera.outside(truck.id.as_str(), cab_drawn, game_frame, electrics, paused);
+            let paused = telemetry.paused;
+            let outside = camera.update(truck.id.as_str(), screen_frame, cab_frame, game_frame, telemetry);
             if outside != was_outside {
                 was_outside = outside;
                 log!("camera: {} the cab", if outside { "outside" } else { "in" });
@@ -2021,17 +2020,22 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     let (id, plate) = (truck.id.as_str(), truck.plate.as_str());
                     log!("speakers: {id} ({plate}): no coach body on {} axles", truck.axles);
                 }
+                let is_ats = plugin.game.load(Ordering::Relaxed) == westplay_shared::GAME_ATS;
                 generic_speakers = if coach_sets.is_none()
                     && !speakers::is_coach(truck.id.as_str())
                     && speakers::in_truck(truck.id.as_str()).is_none()
                     && !truck.id.as_str().is_empty()
                 {
-                    let set = speakers::generic_for_head(truck.head);
-                    if set.is_some() && !speakers::by_parts(truck.id.as_str()) {
+                    let (label, set) = speakers::for_head(truck.id.as_str(), truck.head, is_ats);
+                    if let Some(speakers) = &set
+                        && !speakers::by_parts(truck.id.as_str())
+                    {
                         log!(
-                            "speakers: {} ({}): generic 2-way cab layout from head {:?}",
+                            "speakers: {} ({}): {} ({} units) from head {:?}",
                             truck.id.as_str(),
                             truck.plate.as_str(),
+                            label,
+                            speakers.len(),
                             truck.head
                         );
                     }

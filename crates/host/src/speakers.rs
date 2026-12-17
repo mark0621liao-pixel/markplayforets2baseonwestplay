@@ -44,6 +44,10 @@ const fn speaker(band: [f32; 2], level: f32, channel: Channel, at: [f32; 3]) -> 
     Speaker { band, level, channel, at, delay: 0.0 }
 }
 
+const fn delayed(band: [f32; 2], level: f32, channel: Channel, at: [f32; 3], delay: f32) -> Speaker {
+    Speaker { band, level, channel, at, delay }
+}
+
 /// The Scania S (2016): a woofer low in each door, a tweeter in each A-pillar, and the roof's bass unit (its
 /// grille, in the middle of the headliner behind the windscreen, has a patch each side of a seam: two
 /// units). In the interior model (x = 0 the driver's seat, the cab's middle at x 0.683): the roof's is the
@@ -291,16 +295,20 @@ pub fn in_truck(id: &str) -> Option<&'static [Speaker]> {
     }
 }
 
+fn valid_head(head: [f32; 3]) -> bool {
+    head.iter().all(|v| v.is_finite() && v.abs() < 10.0) && head != [0.0, 0.0, 0.0]
+}
+
 /// Generic symmetric 2-way front stage for trucks not listed in [`in_truck`] or [`by_parts`] (such as
-/// Japanese/third-party mod trucks like Mitsubishi Fuso and ATS trucks), placed in cab space from the
-/// truck's default driver head (`TruckInfo::head`).
+/// Japanese/third-party mod trucks like Mitsubishi Fuso), placed in cab space from the truck's default
+/// driver head (`TruckInfo::head`).
 ///
 /// Symmetric about `x = 0` (the cab's centre line), so left-hand-drive (`head[0] < 0`) and
 /// right-hand-drive (`head[0] > 0`) cabs both place the door woofers (`<= 2 kHz`) low in each door
 /// and the A-pillar tweeters (`>= 2 kHz`) ahead at eye level. Returns `None` if `head` is
 /// uninitialised (`[0, 0, 0]`) or out of cab bounds.
 pub fn generic_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
-    if !head.iter().all(|v| v.is_finite() && v.abs() < 10.0) || head == [0.0, 0.0, 0.0] {
+    if !valid_head(head) {
         return None;
     }
     let [hx, hy, hz] = head;
@@ -316,6 +324,108 @@ pub fn generic_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
         speaker([2000.0, OPEN], 0.0, Channel::Left, [-pillar_x, pillar_y, pillar_z]),
         speaker([2000.0, OPEN], 0.0, Channel::Right, [pillar_x, pillar_y, pillar_z]),
     ])
+}
+
+/// American long-nose sleeper cab 12-speaker multi-channel layout, placed symmetrically in cab space
+/// from the truck's default driver head (`TruckInfo::head`):
+/// - 3-way front stage (6): door mid-bass (`80–400 Hz`), upper-dash/header midrange (`400–4000 Hz`),
+///   and A-pillar tweeters (`4000+ Hz`) for non-overlapping vocal clarity.
+/// - Center dash fill (1): `250–4000 Hz` at `-6 dB` to anchor vocals for the off-center driver seat.
+/// - Rear cab & sleeper surrounds (4): B-pillar (`12 ms` delay, `-10 dB`) and sleeper rear wall
+///   (`18 ms` delay, `-11 dB`), delayed so the front stage keeps stereo imaging via the precedence effect.
+/// - Dedicated under-bunk subwoofer (1): `< 80 Hz` (`Channel::Both`).
+pub fn ats_sleeper_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
+    if !valid_head(head) {
+        return None;
+    }
+    let [hx, hy, hz] = head;
+    let door_x = (hx.abs() + 0.36).clamp(0.96, 1.25);
+    let pillar_x = door_x - 0.04;
+    let mid_x = (door_x - 0.18).max(0.70);
+    let sleeper_x = (door_x - 0.06).max(0.85);
+    Some(vec![
+        // Front 3-way (6)
+        speaker([80.0, 400.0], 0.0, Channel::Left, [-door_x, hy - 0.68, hz - 0.55]),
+        speaker([80.0, 400.0], 0.0, Channel::Right, [door_x, hy - 0.68, hz - 0.55]),
+        speaker([400.0, 4000.0], 0.0, Channel::Left, [-mid_x, hy + 0.30, hz - 0.80]),
+        speaker([400.0, 4000.0], 0.0, Channel::Right, [mid_x, hy + 0.30, hz - 0.80]),
+        speaker([4000.0, OPEN], 0.0, Channel::Left, [-pillar_x, hy - 0.05, hz - 0.92]),
+        speaker([4000.0, OPEN], 0.0, Channel::Right, [pillar_x, hy - 0.05, hz - 0.92]),
+        // Center vocal fill (1)
+        speaker([250.0, 4000.0], -6.0, Channel::Both, [0.0, hy - 0.12, hz - 0.95]),
+        // B-pillar & sleeper surrounds (4, delayed)
+        delayed([120.0, 4000.0], -10.0, Channel::Left, [-door_x, hy + 0.10, hz + 0.55], 12.0),
+        delayed([120.0, 4000.0], -10.0, Channel::Right, [door_x, hy + 0.10, hz + 0.55], 12.0),
+        delayed([120.0, 8000.0], -11.0, Channel::Left, [-sleeper_x, hy + 0.25, hz + 1.55], 18.0),
+        delayed([120.0, 8000.0], -11.0, Channel::Right, [sleeper_x, hy + 0.25, hz + 1.55], 18.0),
+        // Dedicated under-bunk subwoofer (1)
+        speaker([OPEN, 80.0], 0.0, Channel::Both, [0.0, hy - 0.78, hz + 0.95]),
+    ])
+}
+
+/// Compact 8-speaker multi-channel layout for ATS Road Trip cars and pickups (e.g. Ford F-150,
+/// Bronco, Crown Victoria, Mustang), placed symmetrically from the driver's default head:
+/// - Front doors (`80–2000 Hz`, 2) + A-pillar tweeters (`2000+ Hz`, 2)
+/// - Center dash vocal fill (`250–4000 Hz` at `-6 dB`, 1)
+/// - Rear door surround fill (`100–6000 Hz` at `-9 dB`, `10 ms` delay, 2)
+/// - Dedicated under-seat/cargo subwoofer (`< 80 Hz`, 1)
+pub fn ats_car_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
+    if !valid_head(head) {
+        return None;
+    }
+    let [hx, hy, hz] = head;
+    let door_x = (hx.abs() + 0.30).clamp(0.75, 1.05);
+    let pillar_x = door_x - 0.04;
+    Some(vec![
+        // Front 2-way (4)
+        speaker([80.0, 2000.0], 0.0, Channel::Left, [-door_x, hy - 0.55, hz - 0.45]),
+        speaker([80.0, 2000.0], 0.0, Channel::Right, [door_x, hy - 0.55, hz - 0.45]),
+        speaker([2000.0, OPEN], 0.0, Channel::Left, [-pillar_x, hy - 0.08, hz - 0.72]),
+        speaker([2000.0, OPEN], 0.0, Channel::Right, [pillar_x, hy - 0.08, hz - 0.72]),
+        // Center dash fill (1)
+        speaker([250.0, 4000.0], -6.0, Channel::Both, [0.0, hy - 0.14, hz - 0.78]),
+        // Rear door surround fill (2, delayed)
+        delayed([100.0, 6000.0], -9.0, Channel::Left, [-door_x, hy - 0.45, hz + 0.65], 10.0),
+        delayed([100.0, 6000.0], -9.0, Channel::Right, [door_x, hy - 0.45, hz + 0.65], 10.0),
+        // Dedicated subwoofer (1)
+        speaker([OPEN, 80.0], 0.0, Channel::Both, [0.0, hy - 0.62, hz + 0.85]),
+    ])
+}
+
+/// Whether the SDK vehicle `id` (with or without `vehicle.`) is an ATS Road Trip car or pickup.
+pub fn is_ats_car(id: &str) -> bool {
+    let id = id.strip_prefix("vehicle.").unwrap_or(id);
+    matches!(id, "ford.f150_23" | "ford.bronco_24" | "ford.victoria_06" | "ford.mustang_67") || id.starts_with("car.")
+}
+
+/// Whether the SDK vehicle `id` (with or without `vehicle.`) belongs to an American long-nose truck brand.
+pub fn is_ats_truck(id: &str) -> bool {
+    let id = id.strip_prefix("vehicle.").unwrap_or(id);
+    [
+        "freightliner.",
+        "international.",
+        "kenworth.",
+        "mack.",
+        "peterbilt.",
+        "volvo.vnl",
+        "volvo.vnr",
+        "westernstar.",
+    ]
+    .iter()
+    .any(|prefix| id.starts_with(prefix))
+}
+
+/// Selects the head-derived speaker layout for a vehicle not listed in [`in_truck`] or [`coach`]:
+/// ATS Road Trip cars/pickups get the 8-speaker compact layout; ATS trucks (or American truck brands)
+/// get the 12-speaker sleeper-cab layout; other trucks (e.g. ETS2 mod trucks) get the 4-speaker 2-way stage.
+pub fn for_head(id: &str, head: [f32; 3], is_ats: bool) -> (&'static str, Option<Vec<Speaker>>) {
+    if is_ats_car(id) {
+        ("ATS car/pickup 8-speaker layout", ats_car_for_head(head))
+    } else if is_ats || is_ats_truck(id) {
+        ("ATS sleeper 12-speaker layout", ats_sleeper_for_head(head))
+    } else {
+        ("generic 2-way cab layout", generic_for_head(head))
+    }
 }
 
 /// A coach body's speakers (the Coaches DLC's: their real ones have a cockpit system and a passengers' one, owner
@@ -2043,5 +2153,71 @@ mod tests {
         assert!(are_sound(&lhd));
         assert_eq!(bands(&lhd, Channel::Left), vec![[OPEN, 2000.0], [2000.0, OPEN]]);
         assert_eq!(bands(&lhd, Channel::Right), vec![[OPEN, 2000.0], [2000.0, OPEN]]);
+    }
+
+    #[test]
+    fn ats_sleeper_and_car_multi_channel_layouts_are_symmetric_and_sound() {
+        assert_eq!(ats_sleeper_for_head([0.0, 0.0, 0.0]), None);
+        assert_eq!(ats_car_for_head([f32::INFINITY, 1.1, 0.2]), None);
+
+        // ATS long-nose sleeper cab: 12 speakers (6 front 3-way + 1 center + 4 delayed surround + 1 sub).
+        let sleeper_lhd = ats_sleeper_for_head([-0.68, 1.45, 0.45]).expect("sleeper lhd");
+        let sleeper_rhd = ats_sleeper_for_head([0.68, 1.45, 0.45]).expect("sleeper rhd");
+        assert_eq!(sleeper_lhd, sleeper_rhd);
+        assert_eq!(sleeper_lhd.len(), 12);
+        assert!(are_sound(&sleeper_lhd));
+        for side in [Channel::Left, Channel::Right] {
+            assert_eq!(bands(&sleeper_lhd, side), vec![[80.0, 400.0], [400.0, 4000.0], [4000.0, OPEN]]);
+        }
+        let surrounds: Vec<&Speaker> = sleeper_lhd.iter().filter(|s| s.delay > 0.0).collect();
+        assert_eq!(surrounds.len(), 4);
+        assert!(surrounds.iter().all(|s| s.at[2] > 0.45 && s.level <= -9.0));
+        let subs: Vec<&Speaker> =
+            sleeper_lhd.iter().filter(|s| s.channel == Channel::Both && s.band == [OPEN, 80.0]).collect();
+        assert_eq!(subs.len(), 1);
+        let centre: Vec<&Speaker> =
+            sleeper_lhd.iter().filter(|s| s.channel == Channel::Both && s.band == [250.0, 4000.0]).collect();
+        assert_eq!(centre.len(), 1);
+        assert_eq!(centre[0].level, -6.0);
+
+        // ATS Road Trip car / pickup: 8 speakers (4 front 2-way + 1 center + 2 delayed rear doors + 1 sub).
+        let car_lhd = ats_car_for_head([-0.46, 1.15, 0.25]).expect("car lhd");
+        let car_rhd = ats_car_for_head([0.46, 1.15, 0.25]).expect("car rhd");
+        assert_eq!(car_lhd, car_rhd);
+        assert_eq!(car_lhd.len(), 8);
+        assert!(are_sound(&car_lhd));
+        for side in [Channel::Left, Channel::Right] {
+            assert_eq!(bands(&car_lhd, side), vec![[80.0, 2000.0], [2000.0, OPEN]]);
+        }
+        assert_eq!(car_lhd.iter().filter(|s| s.delay > 0.0).count(), 2);
+        assert_eq!(car_lhd.iter().filter(|s| s.channel == Channel::Both && s.band == [OPEN, 80.0]).count(), 1);
+    }
+
+    #[test]
+    fn for_head_routes_ats_cars_ats_trucks_and_ets2_mods_cleanly() {
+        let head = [-0.65, 1.40, 0.40];
+        // Road Trip cars get the 8-speaker compact layout.
+        for car in ["vehicle.ford.f150_23", "vehicle.ford.bronco_24", "ford.victoria_06", "vehicle.ford.mustang_67"] {
+            let (_, set) = for_head(car, head, true);
+            assert_eq!(set.as_ref().map(Vec::len), Some(8), "{car}");
+        }
+        // ATS trucks (by game flag or brand) get the 12-speaker sleeper layout.
+        for truck in [
+            "vehicle.freightliner.cascadia2024",
+            "vehicle.volvo.vnl2025",
+            "vehicle.kenworth.t680_2022",
+            "vehicle.westernstar.57x",
+            "vehicle.custom.mod_truck",
+        ] {
+            let (_, set) = for_head(truck, head, true);
+            assert_eq!(set.as_ref().map(Vec::len), Some(12), "{truck}");
+        }
+        // American truck brands also get the 12-speaker layout when `is_ats` is false.
+        assert_eq!(for_head("vehicle.peterbilt.389", head, false).1.as_ref().map(Vec::len), Some(12));
+        // ETS2 mods (including Ford F-MAX truck mod) stay on the 4-speaker generic layout.
+        for ets2_mod in ["vehicle.fuso.supergreat5", "vehicle.ford.fmax"] {
+            let (_, set) = for_head(ets2_mod, head, false);
+            assert_eq!(set.as_ref().map(Vec::len), Some(4), "{ets2_mod}");
+        }
     }
 }

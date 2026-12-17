@@ -169,6 +169,7 @@ async fn find_update(app: &AppHandle) -> Result<Option<Update>, String> {
 }
 
 async fn check_once(app: &AppHandle) -> Option<Offer> {
+    let _guard = crate::auto_exit::guard_updating(app);
     let found = match find_update(app).await {
         Ok(found) => found,
         Err(error) => {
@@ -223,6 +224,7 @@ pub async fn look_for_update(app: AppHandle) -> Option<Offer> {
 
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    let _guard = crate::auto_exit::guard_updating(&app);
     if crate::setup::game_running() {
         return Err("gameRunning".into());
     }

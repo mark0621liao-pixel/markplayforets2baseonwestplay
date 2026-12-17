@@ -3,6 +3,31 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.6.0-beta.1 (2026-12-17)
+### [zh-TW] 繁體中文
+- **Beta 測試版（Phase 3 先行功能）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者搶先體驗以下美卡與模組車功能。
+- **中控 DIN 與通用前擋吸盤平板支架（支援美卡 Road Trip 小車與模組車）**：新增 `din_casel`／`din_caser` 85% 精巧無底座懸浮中控支架，並新增 `set_lglass` 前擋下緣吸盤＋微降短懸臂支架（平板自然落在中控區不擋視線）；同步擴充掃描美卡小車（`def/vehicle/car/`，含 Ford Road Trip DLC 車型）與無原廠螢幕／中控紅點的歐美卡模組車。
+- **美卡大空間多聲道音響系統**：為美卡長頭大臥鋪建立 12 聲道空間音場（前場三音路 6 顆＋中置人聲補償＋B 柱／臥鋪延遲環繞 4 顆＋獨立臥鋪重低音），並為美卡小車／皮卡建立 8 聲道緊湊座艙音場；同步修復無 `cab_mark` 模組車轉頭看窗外時聲音誤判為車外變悶的問題。
+- **輕量化自動收尾與非地圖 MOD／DLC 防重製**：伴生視窗「設定」頁新增「遊戲關閉後自動退出」（關閉／5／10／15／30 分鐘，僅在遊戲曾啟動並關閉後才倒數，前景操作／建圖／更新／引導中自動暫停）；安裝或移除塗裝、車頭、拖車、AI 車流等非地圖 DLC／MOD 與無地圖特徵鎖檔車包不再觸發整張地圖重製。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（Phase 3 先行功能）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户抢先体验以下美卡与模组车功能。
+- **中控 DIN 与通用前挡吸盘平板支架（支持美卡 Road Trip 小车与模组车）**：新增 `din_casel`／`din_caser` 85% 精巧无底座悬浮中控支架，并新增 `set_lglass` 前挡下缘吸盘＋微降短悬臂支架（平板自然落在中控区不挡视线）；同步扩展扫描美卡小车（`def/vehicle/car/`，含 Ford Road Trip DLC 车型）与无原厂屏幕／中控红点的欧美卡模组车。
+- **美卡大空间多声道音响系统**：为美卡长头大卧铺建立 12 声道空间音场（前场三音路 6 颗＋中置人声补偿＋B 柱／卧铺延迟环绕 4 颗＋独立卧铺重低音），并为美卡小车／皮卡建立 8 声道紧凑座舱音场；同步修复无 `cab_mark` 模组车转头看窗外时声音误判为车外变闷的问题。
+- **轻量化自动收尾与非地图 MOD／DLC 防重制**：伴生窗口「设置」页新增「游戏关闭后自动退出」（关闭／5／10／15／30 分钟，仅在游戏曾启动并关闭后才倒计时，前台操作／构图／更新／引导中自动暂停）；安装或移除涂装、车头、拖车、AI 车流等非地图 DLC／MOD 与无地图特征锁档车包不再触发整张地图重制。
+
+### [ja] 日本語
+- **Beta 先行版（Phase 3 プレビュー）**：本リリースは Beta 先行版です。「Beta 版アップデートを受け取る」をオンにしているユーザーのみに配信されます。
+- **センターコンソール DIN ＆汎用フロントガラス吸盤マウント（ATS Road Trip 小型車・Mod 車対応）**：`din_casel`／`din_caser` 用の 85% コンパクト浮遊型 DIN マウントと、視界を妨げずコンソール付近へ自然に収まる `set_lglass` 吸盤＋短アームマウントを追加。ATS 小型車（`def/vehicle/car/`、Ford Road Trip DLC 含む）および純正画面・ダッシュボードスロットのないトラック Mod に対応しました。
+- **ATS ワイドキャビン多チャンネル音響＆Mod 車の車外誤判定修正**：北米スリーパーキャブ向け 12 スピーカー空間音響（フロント 3 ウェイ 6 基＋センター＋遅延付き B ピラー／スリーパーサラウンド 4 基＋独立サブウーファー）および小型車／ピックアップ向け 8 スピーカー音響を追加。さらに `cab_mark` のない Mod 車で首を振った際に車外判定されて音がこもる不具合を修正しました。
+- **ゲーム終了後の自動終了＆非マップ Mod／DLC の地図再生成防止**：コンパニオン「設定」に「ゲーム終了後に自動終了」（オフ／5／10／15／30 分、ゲーム起動→終了後のみカウントダウンし操作中・地図生成中・更新中は自動停止）を追加。ペイント・車両・トレーラー・AI 交通などの非マップ DLC／Mod やロック済み車両パックによる不要な地図再生成を防ぎます。
+
+### [en] English
+- **Beta Preview (Phase 3 Early Access)**: This is a Beta pre-release delivered only to users who opted in to "Receive Beta updates".
+- **Center-Console DIN & Universal Windshield Suction Mounts (ATS Road Trip Cars & Mod Trucks)**: Added 85% compact floating DIN mounts (`din_casel`/`din_caser`) and lower-windshield suction mounts (`set_lglass`) with a short downward cantilever arm that positions the tablet cleanly in the console zone without blocking forward sightlines; expanded vehicle scanning to ATS Road Trip cars (`def/vehicle/car/`, including the Ford DLC) and mod trucks lacking factory screens or dashboard red dots.
+- **ATS Multi-Channel Cabin Audio & Head-Turn Fix**: Added a 12-speaker American sleeper-cab spatial audio layout (6-unit 3-way front stage + center fill + 4 delayed B-pillar/sleeper surrounds + dedicated under-bunk subwoofer) and an 8-speaker compact car/pickup layout; fixed unmarked mod trucks falsely muffling audio as "outside the cab" when turning the head away from the tablet.
+- **Lightweight Auto-Exit & Smarter Map Rebuild Filtering**: Added "Auto-exit after game closes" (Off / 5 / 10 / 15 / 30 min) in Companion Settings (arms only after ETS2/ATS has run and closed, pausing while in foreground, building maps, updating, or onboarding); adding/removing non-map DLCs (paint, vehicle, trailer) or non-map/locked-vehicle mods no longer triggers unnecessary full map rebuilds.
+
 ## 2.5.7 (2026-12-16)
 ### [zh-TW] 繁體中文
 - **右駕平板與日卡 Mod 相容性**：修正右駕（RHD）卡車平板模型朝向與 256×64 改裝商店縮圖，並支援自動辨識 Fuso 等日卡 Mod 掛點帶出平板紅點（實際是否顯示平板視該模組車輛本身是否具備相容掛載點而定）。

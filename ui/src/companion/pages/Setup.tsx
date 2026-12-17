@@ -4,6 +4,7 @@ import { banner, explain, gameSummary, useGameRunning, useWords } from '../room/
 import { ownName } from '../languages'
 import { GLOW, useScreen, useScreenAt } from '../room/screen'
 import { checkGame, GAME_KINDS, GAME_NAMES, GAME_SHORT_NAMES, type GameInfo, type InstallReport, installIntoGame } from '../setup'
+import { autoExitCopy, autoExitValueLabel, nextAutoExitMinutes } from '../autoExit'
 import { betaUpdatesCopy, checkUpdateLabel, lookForUpdate } from '../update'
 import { allChecked, type PageProps, useGameCheck } from './page'
 
@@ -113,6 +114,7 @@ export function Setup(props: PageProps) {
 
   const currentSettings = settings.settings
   const betaCopy = betaUpdatesCopy(words.locale)
+  const autoExit = autoExitCopy(words.locale)
   // The report that says what to do now: the first game's not done.
   const waiting =
     [...games, ...notSetUp].map((game) => reports[game.dir]).find((report) => report && !report.done) ?? null
@@ -217,6 +219,20 @@ export function Setup(props: PageProps) {
                   void settings.update({ ...currentSettings, receiveBetaUpdates })
                 }}
               />
+            }
+          />
+        )}
+        {currentSettings && (
+          <Row
+            title={autoExit.title}
+            detail={autoExit.detail}
+            value={autoExitValueLabel(words.locale, currentSettings.autoExitMinutes, cw.values.off)}
+            link
+            onClick={() =>
+              void settings.update({
+                ...currentSettings,
+                autoExitMinutes: nextAutoExitMinutes(currentSettings.autoExitMinutes),
+              })
             }
           />
         )}

@@ -54,6 +54,8 @@ export interface Settings {
   language: string | null
   /** Receive Beta pre-release update notifications in addition to stable releases (default: false). */
   receiveBetaUpdates: boolean
+  /** Idle minutes after ETS2/ATS closes before MarkPlay exits cleanly (Mode B; `0` = off). */
+  autoExitMinutes: number
 }
 
 /** Mirrors `westplay_host::settings::CoachSpeakers`: a coach plays through its driver's pair, or through every

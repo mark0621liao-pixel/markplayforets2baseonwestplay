@@ -57,6 +57,12 @@ const HANGING_RHD: &str = "westplay_tablet_hang_rhd";
 /// The one on a dashboard set's toy spot or a dedicated `tablet` locator (LHD / RHD).
 const ON_SLOT: &str = "westplay_tablet_slot";
 const ON_SLOT_RHD: &str = "westplay_tablet_slot_rhd";
+/// The compact floating center-console model for DIN slots (`din_casel` / `din_caser`, LHD / RHD).
+const ON_CONSOLE: &str = "westplay_tablet_din";
+const ON_CONSOLE_RHD: &str = "westplay_tablet_din_rhd";
+/// The one on a windscreen suction mount (`set_lglass`, LHD / RHD).
+const ON_GLASS: &str = "westplay_tablet_glass";
+const ON_GLASS_RHD: &str = "westplay_tablet_glass_rhd";
 /// Its hookup, beside the game's (`def/vehicle/addon_hookup_storage.sii` asks mods for a file of their own so named).
 const HOOKUPS: &str = "def/vehicle/addon_hookup_storage.westplay.sii";
 /// Its accessory's name, the first of its unit name's parts: each a token, 12 characters at the most (the game
@@ -76,32 +82,84 @@ pub enum Slot {
     /// A truck's dedicated dashboard tablet locator (`tablet` / `tablet_0`, e.g. Japanese truck mods such as Fuso
     /// Super Great and Hino Profia).
     Tablet,
+    /// A truck's left center-console DIN bay (`din_casel`, e.g. Fuso Super Great and patched mod trucks).
+    DinCaseL,
+    /// A truck's right center-console DIN bay (`din_caser`).
+    DinCaseR,
+    /// A vehicle's windscreen suction-mount slot (`set_lglass`): the tablet on a suction cup and arm, for ATS's
+    /// Road Trip cars (1967 Mustang, Crown Victoria) and any truck or mod truck with no factory screen or dashboard
+    /// red dots.
+    Windshield,
 }
 
 impl Slot {
-    const ALL: [Self; 3] = [Self::Hanging, Self::DashboardSet, Self::Tablet];
+    const ALL: [Self; 6] =
+        [Self::Hanging, Self::DashboardSet, Self::Tablet, Self::DinCaseL, Self::DinCaseR, Self::Windshield];
 
-    /// Its folder among a truck's accessories, its definitions' units' last part.
+    /// Its folder among a vehicle's accessories, its definitions' units' last part.
     pub fn folder(self) -> &'static str {
         match self {
             Self::Hanging => "toyhang",
             Self::DashboardSet => "set_dashbrd",
             Self::Tablet => "tablet",
+            Self::DinCaseL => "din_casel",
+            Self::DinCaseR => "din_caser",
+            Self::Windshield => "set_lglass",
         }
     }
 }
 
-/// A truck's slot the tablet is fitted at.
+/// The kind of vehicle a spot is in: where its definitions are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Vehicle {
+    /// A truck (or a mod's bus defined as one): `def/vehicle/truck/<id>/`.
+    Truck,
+    /// A car (ATS's Road Trip DLCs): `def/vehicle/car/<id>/`.
+    Car,
+}
+
+impl Vehicle {
+    /// Every kind, trucks first.
+    pub const ALL: [Self; 2] = [Self::Truck, Self::Car];
+
+    /// Where its kind's definitions are (no leading slash).
+    pub fn dir(self) -> &'static str {
+        match self {
+            Self::Truck => "def/vehicle/truck",
+            Self::Car => "def/vehicle/car",
+        }
+    }
+}
+
+/// A vehicle's slot the tablet is fitted at.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Spot {
-    /// The truck's id (`daf.xf`).
+    /// The vehicle's id (`daf.xf`, `ford.mustang_67`).
     pub truck: String,
     pub slot: Slot,
+    /// Its kind: a truck's definitions or a car's.
+    pub vehicle: Vehicle,
 }
 
 impl Spot {
+    /// A truck's slot.
     pub fn new(truck: &str, slot: Slot) -> Self {
-        Self { truck: truck.to_owned(), slot }
+        Self::of(Vehicle::Truck, truck, slot)
+    }
+
+    /// A car's slot.
+    pub fn car(car: &str, slot: Slot) -> Self {
+        Self::of(Vehicle::Car, car, slot)
+    }
+
+    /// A slot of a vehicle of `vehicle`'s kind.
+    pub fn of(vehicle: Vehicle, id: &str, slot: Slot) -> Self {
+        Self { truck: id.to_owned(), slot, vehicle }
+    }
+
+    /// Where its vehicle's definitions are (`def/vehicle/car/ford.mustang_67`).
+    fn dir(&self) -> String {
+        format!("{}/{}", self.vehicle.dir(), self.truck)
     }
 }
 
@@ -144,6 +202,27 @@ const CLAMP_FRONT: f32 = 0.005;
 const CLAMP_BACK: f32 = 0.025;
 /// How far behind the glass the camera's bump starts: the back left out as the clamp's back lip is fitted.
 const CAMERA_FROM: f32 = 0.007;
+/// Compact center-console DIN mount (`din_casel` / `din_caser`): scaled to 85% to match 2-DIN fascia
+/// proportions, tilted back 20° and angled ±20° toward the driver, held forward of the DIN recess by a
+/// short rear mounting arm so all four corners clear curved dashboard bezels.
+const CONSOLE_SCALE: f32 = 0.85;
+const CONSOLE_TILT: f32 = 20.0;
+const CONSOLE_LIFT: f32 = 0.008;
+const CONSOLE_OUT: f32 = 0.065;
+const CONSOLE_ARM_DEPTH_IN: f32 = 0.015;
+/// Lower-windshield suction mount (`set_lglass`, unturned like `set_dashbrd`): suction cup sits flush on the
+/// lower windshield glass (`z = 0`) while a short downward cantilevered arm drops the 85%-scaled tablet into the
+/// center-console zone (`GLASS_DROP` below the cup, `GLASS_BACK` back toward the driver, tilted back `GLASS_TILT`)
+/// so forward windshield sightlines stay clear without editing any official DLC files.
+const ON_GLASS_TURN: f32 = 180.0 + TOWARD_DRIVER;
+const ON_GLASS_TURN_RHD: f32 = 180.0 - TOWARD_DRIVER;
+const GLASS_SCALE: f32 = 0.85;
+const GLASS_TILT: f32 = 12.0;
+const GLASS_DROP: f32 = 0.105;
+const GLASS_BACK: f32 = 0.095;
+/// The suction cup on the glass: half its width (square) and its thickness.
+const CUP_HALF: f32 = 0.028;
+const CUP_THICK: f32 = 0.008;
 
 /// Where the model's origin is: where it's fixed.
 #[derive(Clone, Copy)]
@@ -157,6 +236,14 @@ enum Origin {
     /// 2026-10-26: a corner was higher than the other, the truck's pitch tilting the tablet turned toward the
     /// driver), and how far it turns toward the driver (`+TOWARD_DRIVER` for LHD, `-TOWARD_DRIVER` for RHD).
     Top { level: f32, turn: f32 },
+    /// Centered on a dashboard DIN slot (`din_casel` / `din_caser`, which faces back into the cab via 180° Y
+    /// rotation), scaled to [`CONSOLE_SCALE`], tilted back [`CONSOLE_TILT`], turned toward the driver
+    /// (`+TOWARD_DRIVER` for LHD, `-TOWARD_DRIVER` for RHD), and held proud of the recess on a rear DIN arm.
+    Console(f32),
+    /// On a car's windscreen suction cup (`set_lglass`, unturned): the tablet scaled to [`GLASS_SCALE`], leaning
+    /// back [`GLASS_TILT`], turned round and toward the driver ([`ON_GLASS_TURN`] for LHD, [`ON_GLASS_TURN_RHD`]
+    /// for RHD), hung below and behind the cup on its arm.
+    Suction(f32),
 }
 
 /// A hanging tablet's turn: toward the driver about its upright (`turn`), then the hanging point's pitch (`level`)
@@ -222,6 +309,14 @@ pub fn files(
         (format!("{DIR}/{ON_SLOT}.pmd"), descriptor()?),
         (format!("{DIR}/{ON_SLOT_RHD}.pmg"), model(texture_height, Origin::Base(-TOWARD_DRIVER))?),
         (format!("{DIR}/{ON_SLOT_RHD}.pmd"), descriptor()?),
+        (format!("{DIR}/{ON_CONSOLE}.pmg"), model(texture_height, Origin::Console(TOWARD_DRIVER))?),
+        (format!("{DIR}/{ON_CONSOLE}.pmd"), descriptor()?),
+        (format!("{DIR}/{ON_CONSOLE_RHD}.pmg"), model(texture_height, Origin::Console(-TOWARD_DRIVER))?),
+        (format!("{DIR}/{ON_CONSOLE_RHD}.pmd"), descriptor()?),
+        (format!("{DIR}/{ON_GLASS}.pmg"), model(texture_height, Origin::Suction(ON_GLASS_TURN))?),
+        (format!("{DIR}/{ON_GLASS}.pmd"), descriptor()?),
+        (format!("{DIR}/{ON_GLASS_RHD}.pmg"), model(texture_height, Origin::Suction(ON_GLASS_TURN_RHD))?),
+        (format!("{DIR}/{ON_GLASS_RHD}.pmd"), descriptor()?),
         (HOOKUPS.to_owned(), hookup().into_bytes()),
         (format!("{DIR}/body.mat"), body_material().into_bytes()),
         (format!("{DIR}/screen.mat"), screen_material(screen_texture).into_bytes()),
@@ -248,6 +343,8 @@ pub fn files(
             }
             Slot::DashboardSet => (NAME.to_owned(), NAME_RHD.to_owned()),
             Slot::Tablet => (ON_SLOT.to_owned(), ON_SLOT_RHD.to_owned()),
+            Slot::DinCaseL | Slot::DinCaseR => (ON_CONSOLE.to_owned(), ON_CONSOLE_RHD.to_owned()),
+            Slot::Windshield => (ON_GLASS.to_owned(), ON_GLASS_RHD.to_owned()),
         };
         files.push((definition_path(spot), accessory(spot, UNIT, "MarkPlay tablet (LHD)", &lhd_model).into_bytes()));
         files.push((
@@ -268,9 +365,10 @@ fn hanging_model(base: &str, tenths: i32) -> String {
     }
 }
 
-/// The interior `.pmg` paths (no leading slash) named by `truck`'s interior definitions in `files`.
-fn interior_models(files: &GameFiles, truck: &str) -> BTreeSet<String> {
-    let dir = format!("def/vehicle/truck/{truck}/interior");
+/// The interior `.pmg` paths (no leading slash) named by the interior definitions of the vehicle whose definitions
+/// are at `vehicle_dir` (`def/vehicle/truck/daf.xf`) in `files`.
+fn interior_models(files: &GameFiles, vehicle_dir: &str) -> BTreeSet<String> {
+    let dir = format!("{vehicle_dir}/interior");
     files
         .list(&dir)
         .unwrap_or_default()
@@ -306,7 +404,7 @@ pub fn hanging_pitches(files: &GameFiles, spots: &[Spot]) -> BTreeMap<String, f3
     let mut pitches = BTreeMap::new();
     for spot in spots.iter().filter(|spot| spot.slot == Slot::Hanging) {
         let mut counts: BTreeMap<i32, usize> = BTreeMap::new();
-        for path in interior_models(files, &spot.truck) {
+        for path in interior_models(files, &spot.dir()) {
             let Some(pmg) = files.read(&path).ok().flatten() else { continue };
             let Some(locators) = buildings::model_locators(&pmg) else { continue };
             if let Some(hang) = locators.iter().find(|locator| locator_matches_slot(&locator.name, Slot::Hanging)) {
@@ -329,12 +427,12 @@ fn pitch_of([w, x, y, z]: [f32; 4]) -> f32 {
 
 /// Where a spot's LHD accessory is defined.
 fn definition_path(spot: &Spot) -> String {
-    format!("def/vehicle/truck/{}/accessory/{}/{NAME}.sii", spot.truck, spot.slot.folder())
+    format!("{}/accessory/{}/{NAME}.sii", spot.dir(), spot.slot.folder())
 }
 
 /// Where a spot's RHD accessory is defined.
 fn rhd_definition_path(spot: &Spot) -> String {
-    format!("def/vehicle/truck/{}/accessory/{}/{NAME_RHD}.sii", spot.truck, spot.slot.folder())
+    format!("{}/accessory/{}/{NAME_RHD}.sii", spot.dir(), spot.slot.folder())
 }
 
 /// The trucks' slots for the tablet in `files` (the game, its DLCs, a mod), sorted: each truck's hanging items,
@@ -342,41 +440,56 @@ fn rhd_definition_path(spot: &Spot) -> String {
 /// its interior `.pmg` model, so truck mods that place locators without shipping an empty accessory folder still get
 /// customization pins), of those whose name the tablet's own can be made of (each part a token: a mod's folder
 /// named otherwise is no truck the game has). The coaches whose Gps part WestPlay draws on too: the tablet fitted
-/// in one takes WestPlay over from it (owner 2026-11-13).
+/// in one takes WestPlay over from it (owner 2026-11-13). ATS's cars too (`def/vehicle/car/`, the Road Trip DLCs'),
+/// and any vehicle's windscreen suction mount (`set_lglass`) for cars and mod trucks with no dashboard red dots.
 pub fn trucks(files: &GameFiles) -> Result<Vec<Spot>, String> {
     let mut spots = Vec::new();
-    for truck in files.dirs("def/vehicle/truck").map_err(|error| error.to_string())? {
-        if !truck.split('.').all(|part| string_to_token(part).is_some()) {
-            continue;
+    for vehicle in Vehicle::ALL {
+        let ids = match vehicle {
+            Vehicle::Truck => files.dirs(vehicle.dir()).map_err(|error| error.to_string())?,
+            // A game (ETS2) or mod with no cars.
+            Vehicle::Car => files.dirs(vehicle.dir()).unwrap_or_default(),
+        };
+        for id in ids {
+            vehicle_spots(files, vehicle, &id, &mut spots);
         }
-        let slots = files.dirs(&format!("def/vehicle/truck/{truck}/accessory")).unwrap_or_default();
-        let mut found = [false; Slot::ALL.len()];
-        for (i, slot) in Slot::ALL.iter().enumerate() {
-            if slots.iter().any(|folder| folder == slot.folder()) {
-                found[i] = true;
-            }
+    }
+    spots.sort();
+    Ok(spots)
+}
+
+/// The slots for the tablet of the vehicle `id` of `vehicle`'s kind in `files`, pushed onto `spots` ([`trucks`]).
+fn vehicle_spots(files: &GameFiles, vehicle: Vehicle, id: &str, spots: &mut Vec<Spot>) {
+    if !id.split('.').all(|part| string_to_token(part).is_some()) {
+        return;
+    }
+    let base = format!("{}/{id}", vehicle.dir());
+    let slots = files.dirs(&format!("{base}/accessory")).unwrap_or_default();
+    let mut found = [false; Slot::ALL.len()];
+    for (i, slot) in Slot::ALL.iter().enumerate() {
+        if slots.iter().any(|folder| folder == slot.folder()) {
+            found[i] = true;
         }
-        if found.iter().any(|&has| !has) {
-            for path in interior_models(files, &truck) {
-                let Some(pmg) = files.read(&path).ok().flatten() else { continue };
-                let Some(locators) = buildings::model_locators(&pmg) else { continue };
-                for (i, slot) in Slot::ALL.iter().enumerate() {
-                    if !found[i] && locators.iter().any(|loc| locator_matches_slot(&loc.name, *slot)) {
-                        found[i] = true;
-                    }
+    }
+    if found.iter().any(|&has| !has) {
+        for path in interior_models(files, &base) {
+            let Some(pmg) = files.read(&path).ok().flatten() else { continue };
+            let Some(locators) = buildings::model_locators(&pmg) else { continue };
+            for (i, slot) in Slot::ALL.iter().enumerate() {
+                if !found[i] && locators.iter().any(|loc| locator_matches_slot(&loc.name, *slot)) {
+                    found[i] = true;
                 }
-                if found.iter().all(|&has| has) {
-                    break;
-                }
             }
-        }
-        for (i, slot) in Slot::ALL.iter().enumerate() {
-            if found[i] {
-                spots.push(Spot::new(&truck, *slot));
+            if found.iter().all(|&has| has) {
+                break;
             }
         }
     }
-    Ok(spots)
+    for (i, slot) in Slot::ALL.iter().enumerate() {
+        if found[i] {
+            spots.push(Spot::of(vehicle, id, *slot));
+        }
+    }
 }
 
 /// The trucks' slots for the tablet in any of `mods` (each an archive or a folder: the installed mods, active in
@@ -403,7 +516,9 @@ pub fn mod_trucks_and_marks(mods: &[PathBuf]) -> (Vec<Spot>, Vec<u64>) {
         let mounted = GameFiles::new(vec![mount]);
         if set_apart(files, &mounted) {
             // Every vehicle it names, its hanging items listed or not.
-            apart.extend(mounted.dirs("def/vehicle/truck").unwrap_or_default());
+            for vehicle in Vehicle::ALL {
+                apart.extend(mounted.dirs(vehicle.dir()).unwrap_or_default());
+            }
         } else {
             found.extend(trucks(&mounted).unwrap_or_default());
         }
@@ -466,26 +581,34 @@ fn vehicle_apart(truck: &str) -> bool {
     westplay_shared::vehicle_marked(truck, APART_VEHICLES)
 }
 
-/// The trucks' slots a built mod (`westplay.scs`'s bytes' file, `path`) has the tablet at, sorted; none if it
+/// The vehicles' slots a built mod (`westplay.scs`'s bytes' file, `path`) has the tablet at, sorted; none if it
 /// can't be read.
 pub fn trucks_in_mod(path: &Path) -> Vec<Spot> {
     let Ok(archive) = Archive::open(path) else { return Vec::new() };
     let files = GameFiles::new(vec![Mount::Archive(archive)]);
-    let truck_dirs = files.dirs("def/vehicle/truck").unwrap_or_default();
-    truck_dirs
+    let mut spots: Vec<Spot> = Vehicle::ALL
         .iter()
-        .flat_map(|truck| Slot::ALL.map(|slot| Spot::new(truck, slot)))
+        .flat_map(|&vehicle| {
+            let ids = files.dirs(vehicle.dir()).unwrap_or_default();
+            ids.into_iter().flat_map(move |id| Slot::ALL.map(|slot| Spot::of(vehicle, &id, slot)))
+        })
         .filter(|spot| files.read(&definition_path(spot)).is_ok_and(|found| found.is_some()))
-        .collect()
+        .collect();
+    spots.sort();
+    spots
 }
 
-/// Whether the tablet assets in a built mod (`westplay.scs`) are up to date (including the RHD models/hookup and
-/// the 256 x 64 shop icon).
+/// Whether the tablet assets in a built mod (`westplay.scs`) are up to date (including the RHD models/hookup,
+/// compact DIN console models, the windscreen suction models, and the 256 x 64 shop icon).
 pub fn current(path: &Path) -> bool {
     let Ok(archive) = Archive::open(path) else { return false };
     let files = GameFiles::new(vec![Mount::Archive(archive)]);
-    let has_rhd = files.read(&format!("{DIR}/{NAME_RHD}.pmd")).ok().flatten().is_some()
+    let has_models = files.read(&format!("{DIR}/{NAME_RHD}.pmd")).ok().flatten().is_some()
         && files.read(&format!("{DIR}/{ON_SLOT_RHD}.pmd")).ok().flatten().is_some()
+        && files.read(&format!("{DIR}/{ON_CONSOLE}.pmd")).ok().flatten().is_some()
+        && files.read(&format!("{DIR}/{ON_CONSOLE_RHD}.pmd")).ok().flatten().is_some()
+        && files.read(&format!("{DIR}/{ON_GLASS}.pmd")).ok().flatten().is_some()
+        && files.read(&format!("{DIR}/{ON_GLASS_RHD}.pmd")).ok().flatten().is_some()
         && files
             .read(HOOKUPS)
             .ok()
@@ -496,7 +619,7 @@ pub fn current(path: &Path) -> bool {
         .ok()
         .flatten()
         .is_some_and(|dds| word(&dds, 3) == Ok(ICON_HEIGHT) && word(&dds, 4) == Ok(ICON_WIDTH));
-    has_rhd && icon_ok
+    has_models && icon_ok
 }
 
 /// A spot's tablet, as the game's dashboard sets are defined (`dashbrd_set1.daf.xf_euro6.set_dashbrd`): a part
@@ -709,6 +832,69 @@ fn mount(body: &Piece, front: f32, back: f32, level: f32, turn: f32) -> Result<P
     blocks(body, &boxes, |v| hanging_turn(v, level, turn))
 }
 
+/// The compact floating center-console DIN mount: a slim VESA-style rear backing plate flush behind the
+/// tablet's aluminium back, connected to the DIN bay locator by a short rear mounting arm (no bulky desk stand).
+fn console_mount(body: &Piece, back: f32, turn: f32) -> Result<Piece, String> {
+    let rot = |v: [f32; 3]| rotate_y(rotate_x(v, CONSOLE_TILT), turn);
+    let back_scaled = back * CONSOLE_SCALE;
+    let plate_thick = 0.005;
+    let plate_z = back_scaled + 0.0005 + plate_thick / 2.0;
+    let plate_axes = [rot([1.0, 0.0, 0.0]), rot([0.0, 1.0, 0.0]), rot([0.0, 0.0, 1.0])];
+    let plate_offset = rot([0.0, 0.0, plate_z]);
+    let plate_centre = [plate_offset[0], plate_offset[1] + CONSOLE_LIFT, plate_offset[2] - CONSOLE_OUT];
+    let from = [0.0, 0.0, CONSOLE_ARM_DEPTH_IN];
+    let to = plate_centre;
+    let along_raw = [0, 1, 2].map(|k| to[k] - from[k]);
+    let length = (0..3).map(|k| along_raw[k] * along_raw[k]).sum::<f32>().sqrt();
+    let along = along_raw.map(|v| v / length);
+    let u_raw = cross([0.0, 1.0, 0.0], along);
+    let u_len = (0..3).map(|k| u_raw[k] * u_raw[k]).sum::<f32>().sqrt();
+    let u = u_raw.map(|v| v / u_len);
+    let v = cross(along, u);
+    let arm_centre = [0, 1, 2].map(|k| (from[k] + to[k]) / 2.0);
+    let boxes: [Block; 2] = [
+        (plate_centre, plate_axes, [0.036, 0.026, plate_thick / 2.0]),
+        (arm_centre, [u, v, along], [0.018, 0.012, length / 2.0]),
+    ];
+    blocks(body, &boxes, |v| v)
+}
+
+/// A car's windscreen suction mount: a square suction cup on the glass at the slot's origin, a slim arm from it
+/// down and back to a backing plate flush behind the tablet's back (`back`: from its middle along its depth, as
+/// made), the tablet [`GLASS_DROP`] below and [`GLASS_BACK`] behind the cup, turned with it (`turn`). Of the body's
+/// material and colour, as the stand.
+fn suction_mount(body: &Piece, back: f32, turn: f32) -> Result<Piece, String> {
+    let identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let rot = |v: [f32; 3]| rotate_y(rotate_x(v, GLASS_TILT), turn);
+    let plate_thick = 0.005;
+    let plate_z = back * GLASS_SCALE + 0.0005 + plate_thick / 2.0;
+    let plate_axes = [rot([1.0, 0.0, 0.0]), rot([0.0, 1.0, 0.0]), rot([0.0, 0.0, 1.0])];
+    let plate_offset = rot([0.0, 0.0, plate_z]);
+    let plate_centre = [plate_offset[0], plate_offset[1] - GLASS_DROP, plate_offset[2] + GLASS_BACK];
+    // The arm: from the cup's back face to the plate's middle.
+    let from = [0.0, 0.0, CUP_THICK];
+    let along_raw = [0, 1, 2].map(|k| plate_centre[k] - from[k]);
+    let length = (0..3).map(|k| along_raw[k] * along_raw[k]).sum::<f32>().sqrt();
+    if length < 0.01 {
+        return Err("the suction mount's arm has no length".into());
+    }
+    let along = along_raw.map(|v| v / length);
+    let u_raw = cross([0.0, 1.0, 0.0], along);
+    let u_len = (0..3).map(|k| u_raw[k] * u_raw[k]).sum::<f32>().sqrt();
+    if u_len < 1e-3 {
+        return Err("the suction mount's arm is upright".into());
+    }
+    let u = u_raw.map(|v| v / u_len);
+    let v = cross(along, u);
+    let arm_centre = [0, 1, 2].map(|k| (from[k] + plate_centre[k]) / 2.0);
+    let boxes: [Block; 3] = [
+        ([0.0, 0.0, CUP_THICK / 2.0], identity, [CUP_HALF, CUP_HALF, CUP_THICK / 2.0]),
+        (arm_centre, [u, v, along], [0.009, 0.009, length / 2.0]),
+        (plate_centre, plate_axes, [0.036, 0.026, plate_thick / 2.0]),
+    ];
+    blocks(body, &boxes, |v| v)
+}
+
 /// A box: its centre, three axes (each the cross of the two before it), half its size along each.
 type Block = ([f32; 3], [[f32; 3]; 3], [f32; 3]);
 
@@ -785,6 +971,7 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
     let height = match origin {
         Origin::Base(_) => low[1],
         Origin::Top { .. } => high[1] + HANG_DROP,
+        Origin::Console(_) | Origin::Suction(_) => (low[1] + high[1]) / 2.0,
     };
     let centre = [(low[0] + high[0]) / 2.0, height, (low[2] + high[2]) / 2.0];
     // Its back: the furthest of the body's points from the glass, the camera's bump left out.
@@ -803,6 +990,16 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
             rotate_y(p, turn)
         }
         Origin::Top { level, turn } => hanging_turn(p, level, turn),
+        Origin::Console(turn) => {
+            let p = if direction { p } else { p.map(|v| v * CONSOLE_SCALE) };
+            let p = rotate_y(rotate_x(p, CONSOLE_TILT), turn);
+            if direction { p } else { [p[0], p[1] + CONSOLE_LIFT, p[2] - CONSOLE_OUT] }
+        }
+        Origin::Suction(turn) => {
+            let p = if direction { p } else { p.map(|v| v * GLASS_SCALE) };
+            let p = rotate_y(rotate_x(p, GLASS_TILT), turn);
+            if direction { p } else { [p[0], p[1] - GLASS_DROP, p[2] + GLASS_BACK] }
+        }
     };
     // The texture's rows as its coordinate counts them: from its first (0) down to its last (1).
     let frame_bottom = SCREEN_HEIGHT as f32 / texture_height as f32;
@@ -831,6 +1028,8 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
     let added = match origin {
         Origin::Base(turn) => stand(&pieces[0], turn, high[1] - low[1], high[2] - low[2])?,
         Origin::Top { level, turn } => mount(&pieces[0], low[2] - centre[2], back - centre[2], level, turn)?,
+        Origin::Console(turn) => console_mount(&pieces[0], back - centre[2], turn)?,
+        Origin::Suction(turn) => suction_mount(&pieces[0], back - centre[2], turn)?,
     };
     pieces.push(added);
     for piece in &mut pieces {
@@ -1155,9 +1354,66 @@ mod tests {
         assert!(locator_matches_slot("tablet", Slot::Tablet));
         assert!(locator_matches_slot("tablet_0", Slot::Tablet));
         assert!(locator_matches_slot("tablet1", Slot::Tablet));
+        assert!(locator_matches_slot("din_casel", Slot::DinCaseL));
+        assert!(locator_matches_slot("din_casel_0", Slot::DinCaseL));
+        assert!(locator_matches_slot("din_caser", Slot::DinCaseR));
+        assert!(locator_matches_slot("din_caser_0", Slot::DinCaseR));
+        assert!(locator_matches_slot("set_lglass", Slot::Windshield));
+        assert!(locator_matches_slot("set_lglass_0", Slot::Windshield));
+        assert!(!locator_matches_slot("set_glass", Slot::Windshield));
+        assert!(!locator_matches_slot("set_lglass_big", Slot::Windshield));
+        assert!(!locator_matches_slot("din_case", Slot::DinCaseL));
         assert!(!locator_matches_slot("tablet_big", Slot::Tablet));
         assert!(!locator_matches_slot("set_glass", Slot::DashboardSet));
         assert!(!locator_matches_slot("toystand_1", Slot::Hanging));
+    }
+
+    #[test]
+    fn compact_console_tablet_is_scaled_centered_and_angled_for_lhd_and_rhd() {
+        for (turn, expect_x_pos) in [(TOWARD_DRIVER, true), (-TOWARD_DRIVER, false)] {
+            let pmg = model(HEIGHT, Origin::Console(turn)).unwrap();
+            assert_eq!(word(&pmg, PIECES).unwrap(), 3);
+            let (least, most) = extent(&pmg);
+            // Compact 85% height, roughly centered on CONSOLE_LIFT, pushed forward by CONSOLE_OUT,
+            // while the rear DIN arm extends back to CONSOLE_ARM_DEPTH_IN.
+            let expected_h = tablet_height() * CONSOLE_SCALE * CONSOLE_TILT.to_radians().cos();
+            let actual_h = most[1] - least[1];
+            assert!((actual_h - expected_h).abs() < 0.01, "height {actual_h} vs {expected_h}");
+            assert!(least[2] < -CONSOLE_OUT, "least {least:?}");
+            assert!((most[2] - CONSOLE_ARM_DEPTH_IN).abs() < 0.015, "most {most:?}");
+            let at = word(&pmg, PIECES_AT).unwrap() as usize + PIECE_SIZE;
+            let normals = word(&pmg[at..], PIECE_NORMALS).unwrap() as usize;
+            let normal = [0, 1, 2].map(|k| float(&pmg, normals + k * 4).unwrap());
+            let signed_x = if expect_x_pos { normal[0] } else { -normal[0] };
+            let turned = signed_x.atan2(-normal[2]).to_degrees();
+            assert!(
+                normal[2] < -0.5 && (turned - TOWARD_DRIVER).abs() < 3.0 && normal[1] > 0.3,
+                "turn={turn}: {normal:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn windshield_suction_tablet_is_scaled_below_cup_and_angled_for_lhd_and_rhd() {
+        for (turn, expect_x_pos) in [(ON_GLASS_TURN, false), (ON_GLASS_TURN_RHD, true)] {
+            let pmg = model(HEIGHT, Origin::Suction(turn)).unwrap();
+            assert_eq!(word(&pmg, PIECES).unwrap(), 3);
+            assert_eq!(buildings::model_triangles(&pmg).unwrap().len(), triangles(BODY) + triangles(SCREEN) + 3 * 12);
+            let (least, most) = extent(&pmg);
+            // Suction cup flush on the windscreen (z = 0) centered at y = 0; tablet hangs below and behind it.
+            assert!(least[2].abs() < 1e-4, "cup should sit on z=0: {least:?}");
+            assert!((most[1] - CUP_HALF).abs() < 1e-4, "cup top: {most:?}");
+            assert!(least[1] < -GLASS_DROP && most[2] > GLASS_BACK, "{least:?} {most:?}");
+            let at = word(&pmg, PIECES_AT).unwrap() as usize + PIECE_SIZE;
+            let normals = word(&pmg[at..], PIECE_NORMALS).unwrap() as usize;
+            let normal = [0, 1, 2].map(|k| float(&pmg, normals + k * 4).unwrap());
+            let signed_x = if expect_x_pos { normal[0] } else { -normal[0] };
+            let turned = signed_x.atan2(normal[2]).to_degrees();
+            assert!(
+                normal[2] > 0.5 && (turned - TOWARD_DRIVER).abs() < 3.0 && normal[1] > 0.15,
+                "turn={turn}: {normal:?}"
+            );
+        }
     }
 
     #[test]
@@ -1342,6 +1598,10 @@ mod tests {
             "westplay_tablet_rhd",
             "westplay_tablet_slot",
             "westplay_tablet_slot_rhd",
+            "westplay_tablet_din",
+            "westplay_tablet_din_rhd",
+            "westplay_tablet_glass",
+            "westplay_tablet_glass_rhd",
             "westplay_tablet_hang",
             "westplay_tablet_hang_rhd",
             "westplay_tablet_hang_m50",
@@ -1463,6 +1723,56 @@ mod tests {
         assert!(current(&built_at));
         assert!(!current(&root.join("none.scs")));
         assert!(trucks_in_mod(&root.join("none.scs")).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cars_and_trucks_get_windshield_suction_mounts_and_round_trip_in_mod() {
+        let root = std::env::temp_dir().join(format!("westplay-tablet-glass-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for path in [
+            "def/vehicle/car/ford.mustang_67/accessory/toyhang",
+            "def/vehicle/car/ford.mustang_67/accessory/set_lglass",
+            "def/vehicle/car/ford.victoria_06/accessory/set_lglass",
+            "def/vehicle/truck/mod.classic/accessory/set_lglass",
+        ] {
+            std::fs::create_dir_all(root.join(path)).unwrap();
+        }
+        let game = GameFiles::new(vec![Mount::Folder(root.clone())]);
+        let spots = trucks(&game).unwrap();
+        let expected = vec![
+            Spot::car("ford.mustang_67", Slot::Hanging),
+            Spot::car("ford.mustang_67", Slot::Windshield),
+            Spot::car("ford.victoria_06", Slot::Windshield),
+            Spot::new("mod.classic", Slot::Windshield),
+        ];
+        assert_eq!(spots, expected);
+        let built_files = files(&spots, &BTreeMap::new(), "/material/ui/westplay/screen_tablet.tobj", HEIGHT).unwrap();
+        let text = |needle: &str| {
+            String::from_utf8(built_files.iter().find(|(p, _)| p == needle).unwrap().1.clone()).unwrap()
+        };
+        let mustang_lhd = text("def/vehicle/car/ford.mustang_67/accessory/set_lglass/westplay_tablet.sii");
+        assert!(mustang_lhd.contains("accessory_addon_data : wp_tablet.ford.mustang_67.set_lglass"));
+        assert!(mustang_lhd.contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_glass.pmd\""));
+        assert!(!mustang_lhd.contains("exterior_model"));
+        let classic_rhd = text("def/vehicle/truck/mod.classic/accessory/set_lglass/westplay_tablet_rhd.sii");
+        assert!(classic_rhd.contains("accessory_addon_data : wp_tabl_r.mod.classic.set_lglass"));
+        assert!(
+            classic_rhd.contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_glass_rhd.pmd\"")
+        );
+        // Full mod build round-trips both car and truck spots and passes `current()`.
+        let (bytes, built) = crate::game_mod::build(&game, &[], &crate::cab_mark::Marks::default()).unwrap();
+        assert!(built.patched.contains(&westplay_shared::TABLET));
+        let built_at = root.join("westplay_ats.scs");
+        std::fs::write(&built_at, bytes).unwrap();
+        assert_eq!(trucks_in_mod(&built_at), expected);
+        assert!(current(&built_at));
+        // An older archive without the windscreen suction model is flagged stale by `current()`.
+        let stale_entries: Vec<(String, Vec<u8>)> =
+            built_files.into_iter().filter(|(path, _)| !path.ends_with("westplay_tablet_glass.pmd")).collect();
+        let stale_at = root.join("stale.scs");
+        std::fs::write(&stale_at, crate::game_mod::zip(&stale_entries)).unwrap();
+        assert!(!current(&stale_at));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

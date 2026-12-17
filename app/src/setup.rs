@@ -50,6 +50,11 @@ impl SetupStore {
     pub fn game(&self) -> Arc<SetUpGame> {
         self.0.game.clone()
     }
+
+    /// Whether first-run onboarding has been finished.
+    pub fn is_finished(&self) -> bool {
+        self.0.record().finished
+    }
 }
 
 impl Inner {

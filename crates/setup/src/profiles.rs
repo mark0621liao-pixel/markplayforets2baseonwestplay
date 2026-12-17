@@ -285,7 +285,9 @@ fn read_mod(kind: Kind, mut found: Mod, files: PathBuf) -> Mod {
         Ok(opened) => {
             found.categories = opened.categories();
             found.author = opened.author();
-            found.map = opened.map_content(kind);
+            let display = opened.display_name().unwrap_or_default();
+            let hint = format!("{} {} {}", found.package, found.name, display);
+            found.map = opened.map_content(kind, &hint);
         }
         Err(problem) => found.problem = Some(problem),
     }
@@ -365,9 +367,44 @@ enum ModFiles {
     Folder(PathBuf),
 }
 
-/// Definitions the map is drawn from: in `def/` (`city.sii`, `city.<mod>.sii`…) and `def/world/`.
-const MAP_DEFINITIONS: [&str; 3] = ["city", "country", "company"];
+/// Core definitions the map is drawn from: `def/city.*.sii` and `def/world/*` always indicate map data.
+/// `def/country.*.sii` (often shipped by AI traffic packs) and `def/company.*.sii` (often shipped by cargo
+/// and trailer packs) only count as map definitions when the mod declares `category[]: "map"`.
+const CORE_MAP_DEFINITIONS: [&str; 1] = ["city"];
+const AUX_MAP_DEFINITIONS: [&str; 2] = ["country", "company"];
 const WORLD_DEFINITIONS: [&str; 4] = ["road_look", "prefab", "terrain_material", "terrain_profile"];
+/// Keywords in a locked/hidden-root archive's file or display name that identify map asset packs (such as
+/// ProMods' models/assets archives) when the archive carries no readable manifest categories.
+const HIDDEN_MAP_HINTS: [&str; 13] = [
+    "promods",
+    "rusmap",
+    "roex",
+    "srmap",
+    "southern_region",
+    "sibmap",
+    "reforma",
+    "coast_to_coast",
+    "c2c",
+    "beyond",
+    "eurafrica",
+    "great_steppe",
+    "map",
+];
+/// Keywords indicating a locked/hidden-root archive is a vehicle/accessory/sound pack rather than a map.
+const HIDDEN_NON_MAP_HINTS: [&str; 12] = [
+    "truck",
+    "trailer",
+    "bus",
+    "coach",
+    "car",
+    "traffic",
+    "sound",
+    "skin",
+    "paint",
+    "tuning",
+    "wheel",
+    "interior",
+];
 
 impl ModFiles {
     fn open(files: &Path) -> Result<Self, String> {
@@ -426,30 +463,62 @@ impl ModFiles {
             .collect()
     }
 
-    fn map_content(&self, kind: Kind) -> MapContent {
+    fn map_content(&self, kind: Kind, name_hint: &str) -> MapContent {
         let (mut maps, _) = self.list("map");
         // An archive may list the base map's sectors without listing `map` itself (TruckersMP's HQ pack).
         if maps.is_empty() {
             maps.push(kind.base_map().to_owned());
         }
-        let sectors = maps
+        let sectors: Vec<String> = maps
             .into_iter()
             .filter(|map| self.list(&format!("map/{map}")).1.iter().any(|f| f.ends_with(".base")))
             .collect();
+        let categories = self.categories();
+        let declared_map = categories.iter().any(|category| category.eq_ignore_ascii_case("map"));
+        let declared_other = !categories.is_empty() && !declared_map;
         let defines = |files: &[String], kinds: &[&str]| {
             files
                 .iter()
                 .any(|file| kinds.iter().any(|kind| file.starts_with(&format!("{kind}.")) && file.ends_with(".sii")))
         };
-        let definitions =
-            defines(&self.list("def").1, &MAP_DEFINITIONS) || defines(&self.list("def/world").1, &WORLD_DEFINITIONS);
-        // An archive listing no folder at its root hides them (a folder or a zip always shows its own): it may
-        // hold the map's models (ProMods' do), unless its manifest says what it is and that isn't a map (a
-        // truck: the Actros L Addon, whose root doesn't list).
-        let categories = self.categories();
-        let not_a_map =
-            !categories.is_empty() && !categories.iter().any(|category| category.eq_ignore_ascii_case("map"));
-        let hidden = matches!(self, Self::Archive(_)) && self.list("").0.is_empty() && !not_a_map;
+        let def_files = self.list("def").1;
+        let core_definitions = defines(&def_files, &CORE_MAP_DEFINITIONS)
+            || defines(&self.list("def/world").1, &WORLD_DEFINITIONS);
+        let aux_definitions = declared_map && defines(&def_files, &AUX_MAP_DEFINITIONS);
+        let definitions = core_definitions || aux_definitions;
+        // An archive listing no folder at its root hides them (a folder or a zip always shows its own).
+        // Treat it as a hidden map-asset pack (like ProMods' models/assets) only if it has actual map signals
+        // (declared `map` category, readable map asset dirs, or a map-pack name without vehicle-pack hints),
+        // so locked truck/bus/trailer packs without manifests are not misclassified as map mods.
+        let hidden = if matches!(self, Self::Archive(_)) && self.list("").0.is_empty() && !declared_other {
+            let has_path = |path: &str| {
+                let (dirs, files) = self.list(path);
+                !dirs.is_empty() || !files.is_empty()
+            };
+            let has_vehicle_dirs = has_path("def/vehicle/truck")
+                || has_path("def/vehicle/car")
+                || has_path("def/vehicle/trailer")
+                || has_path("def/vehicle/trailer_owned")
+                || has_path("vehicle/truck");
+            let has_map_dirs = has_path("map")
+                || has_path("prefab")
+                || has_path("prefab2")
+                || has_path("model")
+                || has_path("model2");
+            let lower = name_hint.to_lowercase();
+            let tokens: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
+            let name_looks_map = HIDDEN_MAP_HINTS.iter().any(|hint| {
+                if *hint == "map" {
+                    tokens.iter().any(|token| *token == "map" || token.ends_with("map"))
+                } else {
+                    lower.contains(hint)
+                }
+            });
+            let name_looks_vehicle = HIDDEN_NON_MAP_HINTS.iter().any(|hint| tokens.contains(hint));
+            declared_map || (!has_vehicle_dirs && (has_map_dirs || (name_looks_map && !name_looks_vehicle)))
+        } else {
+            false
+        };
         MapContent { sectors, definitions, hidden }
     }
 }
@@ -611,6 +680,64 @@ mod tests {
         for dir in [standalone, extension, definitions, truck] {
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+
+    #[test]
+    fn excludes_country_company_non_map_mods_and_locked_vehicle_archives() {
+        let root = std::env::temp_dir().join(format!("westplay-profiles-filter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        let make_dir = |name: &str, files: &[(&str, &str)]| {
+            let dir = root.join(name);
+            for (path, contents) in files {
+                let path = dir.join(path);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, contents).unwrap();
+            }
+            dir
+        };
+        // AI traffic pack with only `def/country.*.sii` and trailer pack with only `def/company.*.sii` are not map mods.
+        let traffic = make_dir("ai_traffic", &[("def/country.ai_pack.sii", "x")]);
+        let cargo = make_dir("cargo_pack", &[("def/company.cargo_pack.sii", "x")]);
+        // A declared map add-on carrying `def/country.*.sii` still counts.
+        let map_addon = make_dir(
+            "map_country_addon",
+            &[
+                ("manifest.sii", "SiiNunit\n{\nmod_package : .pkg {\n category[]: \"map\"\n}\n}\n"),
+                ("def/country.addon.sii", "x"),
+            ],
+        );
+        // Locked/empty-root truck archive with no manifest must not be flagged as hidden map data.
+        let locked_truck = root.join("ISUZU_GIGA_locked.scs");
+        std::fs::write(&locked_truck, crate::game_mod::zip(&[])).unwrap();
+        // Locked/empty-root map asset archive (ProMods models, or manifest with `category[]: "map"`) stays hidden=true.
+        let promods_models = root.join("promods-models1-v273.scs");
+        std::fs::write(&promods_models, crate::game_mod::zip(&[])).unwrap();
+        let declared_hidden_map = root.join("custom_assets.scs");
+        std::fs::write(
+            &declared_hidden_map,
+            crate::game_mod::zip(&[(
+                "manifest.sii".to_owned(),
+                b"SiiNunit\n{\nmod_package : .pkg {\n category[]: \"map\"\n}\n}\n".to_vec(),
+            )]),
+        )
+        .unwrap();
+
+        assert!(!mod_from_files(Kind::Ets2, "ai_traffic", "AI Traffic", &traffic).affects_map("europe"));
+        assert!(!mod_from_files(Kind::Ets2, "cargo_pack", "Cargo Pack", &cargo).affects_map("europe"));
+        assert!(mod_from_files(Kind::Ets2, "map_country_addon", "Map Addon", &map_addon).affects_map("europe"));
+
+        let locked_mod = mod_from_files(Kind::Ets2, "ISUZU_GIGA_locked", "ISUZU GIGA", &locked_truck);
+        assert!(!locked_mod.map.hidden && !locked_mod.affects_map("europe"));
+
+        let promods_mod = mod_from_files(Kind::Ets2, "promods-models1-v273", "ProMods Models 1", &promods_models);
+        assert!(promods_mod.map.hidden && promods_mod.affects_map("europe"));
+
+        let declared_mod = mod_from_files(Kind::Ets2, "custom_assets", "Assets", &declared_hidden_map);
+        assert!(declared_mod.map.hidden && declared_mod.affects_map("europe"));
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

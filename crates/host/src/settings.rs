@@ -42,6 +42,22 @@ pub struct Settings {
     /// Receive Beta pre-release update notifications in addition to stable releases (off by default).
     #[serde(deserialize_with = "lenient")]
     pub receive_beta_updates: bool,
+    /// Minutes of idle time after ETS2/ATS closes before MarkPlay exits cleanly (Mode B: only arms after a game
+    /// has been seen running and then closed; `0` = off, allowed values: `0`, `5`, `10`, `15`, `30`).
+    #[serde(deserialize_with = "deserialize_auto_exit_minutes")]
+    pub auto_exit_minutes: u32,
+}
+
+/// Allowed values for `Settings::auto_exit_minutes` (`0` = disabled).
+pub const AUTO_EXIT_CHOICES: [u32; 5] = [0, 5, 10, 15, 30];
+
+fn deserialize_auto_exit_minutes<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let raw = serde_json::Value::deserialize(deserializer)
+        .ok()
+        .and_then(|v| v.as_u64())
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(0);
+    Ok(if AUTO_EXIT_CHOICES.contains(&raw) { raw } else { 0 })
 }
 
 /// One of the game's language codes, as its `config.cfg` writes them (`tr_tr`, `pt_br`): two letters, `_`, two.
@@ -731,5 +747,17 @@ mod tests {
         shared.set(changed.clone());
         assert_ne!(shared.generation(), before);
         assert_eq!(shared.get(), changed);
+    }
+
+    #[test]
+    fn auto_exit_minutes_accepts_only_valid_choices() {
+        assert_eq!(Settings::default().auto_exit_minutes, 0);
+        for valid in AUTO_EXIT_CHOICES {
+            let parsed = parse(&format!(r#"{{"autoExitMinutes": {valid}}}"#)).unwrap();
+            assert_eq!(parsed.auto_exit_minutes, valid);
+        }
+        for invalid in [r#"{"autoExitMinutes": 7}"#, r#"{"autoExitMinutes": -5}"#, r#"{"autoExitMinutes": "fast"}"#] {
+            assert_eq!(parse(invalid).unwrap().auto_exit_minutes, 0, "{invalid}");
+        }
     }
 }

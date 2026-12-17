@@ -21,6 +21,9 @@ pub enum Source {
     /// A bus of the game's (the Coaches DLC's, 2026-11-12: buses its own kind of vehicle beside trucks): its
     /// definition, `def/vehicle/bus/<id>/data.sii`.
     Bus(&'static str),
+    /// A car of the game's (ATS's Road Trip DLCs: cars their own kind of vehicle beside trucks and buses): its
+    /// definition, `def/vehicle/car/<id>/data.sii`.
+    Car(&'static str),
     /// A mod's, found by these words (all of them, in its name or file name): installed (in the game's `mod`
     /// folder or the Workshop), active in a profile or not.
     Mod(&'static [&'static str]),
@@ -170,6 +173,23 @@ pub const ATS_TRUCKS: &[Truck] = &[
     Truck { id: "mack-anthem", name: "Mack Anthem", source: Source::Game("mack.anthem"), layout: None },
     Truck { id: "mack-pinnacle", name: "Mack Pinnacle", source: Source::Game("mack.pinnacle"), layout: None },
     Truck { id: "peterbilt-579", name: "Peterbilt 579", source: Source::Game("peterbilt.579"), layout: None },
+    // The Road Trip Ford DLC's cars (`dlc_rt_ford.scs`): the F-150's and the Bronco's own big screens not yet
+    // WestPlay's (`layout` `None`); the Crown Victoria (a 256 x 256 cluster window only) and the Mustang (no screen)
+    // with the tablet, on their hanging items or the windscreen's suction mount (`set_lglass`).
+    Truck { id: "ford-f150-2023", name: "Ford F-150 (2023)", source: Source::Car("ford.f150_23"), layout: None },
+    Truck { id: "ford-bronco-2024", name: "Ford Bronco (2024)", source: Source::Car("ford.bronco_24"), layout: None },
+    Truck {
+        id: "ford-crown-victoria-2006",
+        name: "Ford Crown Victoria (2006) - with the WestPlay tablet",
+        source: Source::Car("ford.victoria_06"),
+        layout: Some("tablet"),
+    },
+    Truck {
+        id: "ford-mustang-1967",
+        name: "Ford Mustang (1967) - with the WestPlay tablet",
+        source: Source::Car("ford.mustang_67"),
+        layout: Some("tablet"),
+    },
     Truck {
         id: "any-truck-tablet",
         name: "Any truck – with the WestPlay tablet",
@@ -213,6 +233,7 @@ pub fn fit(
             let in_game = match truck.source {
                 Source::Game(id) => files.read(&format!("def/vehicle/truck/{id}/data.sii")).ok().flatten().is_some(),
                 Source::Bus(id) => files.read(&format!("def/vehicle/bus/{id}/data.sii")).ok().flatten().is_some(),
+                Source::Car(id) => files.read(&format!("def/vehicle/car/{id}/data.sii")).ok().flatten().is_some(),
                 Source::Mod(words) => {
                     let has = |named: &str| {
                         let named = named.to_lowercase();
@@ -337,5 +358,35 @@ mod tests {
         // None of ETS2's.
         assert!(fits.iter().all(|(truck, _)| !truck.id.starts_with("daf-")));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn atss_cars_are_found_among_the_games_cars() {
+        let root = std::env::temp_dir().join(format!("westplay-trucks-cars-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for id in ["ford.f150_23", "ford.mustang_67"] {
+            let dir = root.join("def/vehicle/car").join(id);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("data.sii"), "SiiNunit\n{\n}\n").unwrap();
+        }
+        // A truck of the same id isn't a car.
+        let truck = root.join("def/vehicle/truck/ford.bronco_24");
+        std::fs::create_dir_all(&truck).unwrap();
+        std::fs::write(truck.join("data.sii"), "SiiNunit\n{\n}\n").unwrap();
+        let files = GameFiles::new(vec![Mount::Folder(root.clone())]);
+        let fits = fit(Kind::Ats, &files, &["generic", "tablet"], &[], &[]);
+        // The tablet not patched: the Mustang in the game, not yet WestPlay's.
+        let without = fit(Kind::Ats, &files, &["generic"], &[], &[]);
+        let _ = std::fs::remove_dir_all(&root);
+        let of = |id: &str| fits.iter().find(|(truck, _)| truck.id == id).unwrap().1;
+        // The F-150's own screen not yet WestPlay's; the Mustang with the tablet.
+        assert_eq!(of("ford-f150-2023"), Fit::NotYet);
+        assert_eq!(of("ford-mustang-1967"), Fit::Ready);
+        // Not in this game's cars.
+        assert_eq!(of("ford-bronco-2024"), Fit::NotInGame);
+        assert_eq!(of("ford-crown-victoria-2006"), Fit::NotInGame);
+        assert_eq!(without.iter().find(|(truck, _)| truck.id == "ford-mustang-1967").unwrap().1, Fit::NotYet);
+        // None of ETS2's lists a car.
+        assert!(TRUCKS.iter().all(|truck| !matches!(truck.source, Source::Car(_))));
     }
 }

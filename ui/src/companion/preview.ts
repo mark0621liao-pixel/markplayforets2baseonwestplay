@@ -96,6 +96,7 @@ let settings: Settings = {
   },
   language: null,
   receiveBetaUpdates: false,
+  autoExitMinutes: 0,
 }
 
 // The player's own, made up from WestPlay's files (the preview's address: `FILES_BASE` is `/` here).

@@ -3,6 +3,7 @@
 // No console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod auto_exit;
 mod customize;
 mod maps;
 mod setup;
@@ -368,24 +369,29 @@ fn main() {
                 data_dir: local_data_dir,
                 changed: Arc::default(),
             };
+            let auto_exit_signals = Arc::new(auto_exit::Signals::default());
             let host = start_host(
                 app.handle(),
                 open_request.clone(),
                 accounts.clone(),
                 shared.clone(),
                 setup.game(),
+                auto_exit_signals.clone(),
                 Looks {
                     config_dir: config_dir.clone(),
                     customize_changed: customize.changed.clone(),
                     mail_changed: mail_store.changed.clone(),
                 },
             )?;
+            let host_stop = host.stop.clone();
+            app.manage(auto_exit_signals);
             app.manage(customize);
             app.manage(mail_store);
             app.manage(SettingsStore { file, shared });
             app.manage(setup);
             app.manage(std::sync::Mutex::new(host));
             update::watch(app.handle());
+            auto_exit::watch(app.handle(), host_stop);
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -440,6 +446,7 @@ fn start_host(
     accounts: Arc<AccountRequests>,
     settings: Arc<SharedSettings>,
     game: Arc<SetUpGame>,
+    auto_exit_signals: Arc<auto_exit::Signals>,
     looks: Looks,
 ) -> Result<Host, Box<dyn std::error::Error>> {
     let content = cabin_content(app);
@@ -465,6 +472,7 @@ fn start_host(
             let (open_request, settings, stop) = (open_request.clone(), settings.clone(), thread_stop.clone());
             let (accounts, game, map_builder) = (accounts.clone(), game.clone(), map_builder.clone());
             let status_events = events.clone();
+            let status_auto_exit = auto_exit_signals.clone();
             let (settings_events, settings_dir) = (events.clone(), looks.config_dir.clone());
             let customize_changed = looks.customize_changed.clone();
             let mail_changed = looks.mail_changed.clone();
@@ -480,6 +488,7 @@ fn start_host(
                     game,
                     map_builder,
                     on_status: Box::new(move |status| {
+                        status_auto_exit.observe_status(status);
                         let _ = status_events.emit("host-status", status);
                     }),
                     // The cab's own Settings changed one (its wallpaper): kept, and the companion told.

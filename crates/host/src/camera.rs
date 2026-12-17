@@ -19,11 +19,19 @@
 /// How many game frames in a row the cab's screen goes undrawn before the camera counts as outside (a frame
 /// or two may pass without it in the cab as well).
 pub const OUTSIDE_AFTER_FRAMES: u64 = 4;
+/// Maximum distance (metres) from the driver's head at which an unmarked mod truck's camera still counts as
+/// inside the cab when the tablet leaves the viewport on a wide head turn. Interior camera sits within
+/// ~0.0–0.4 m of the SDK head; exterior cameras (roof, bumper, wheel, chase) are >= 1.2 m away.
+pub const IN_CAB_DISTANCE: f64 = 1.0;
 
 #[derive(Default)]
 pub struct Camera {
     truck: String,
     frame: u64,
+    cab_frame: u64,
+    /// Whether this truck's dashboard has a `cab_mark` (`cab_frame` advanced while driving it).
+    /// Mod trucks with custom dashboard scripts have no mark, so we fall back to camera-to-head distance.
+    cab_marked: bool,
     /// Whether the screen has been seen drawn in this truck.
     seen: bool,
     /// The answer last given: kept while the game is paused.
@@ -38,10 +46,12 @@ impl Camera {
     /// cab, and switching between its menus can draw the cab with the camera outside (a player's video,
     /// 2026-10-28: the music came clear for a moment, as if in the cab). So the camera stays where it was as the
     /// game paused (owner 2026-10-26: outside, the music came clear as it paused) until the game runs again.
+    #[cfg(test)]
     pub fn outside(&mut self, truck: &str, screen_frame: u64, game_frame: u64, electrics: bool, paused: bool) -> bool {
         if self.truck != truck {
             self.truck = truck.to_owned();
             self.seen = false;
+            self.cab_marked = false;
             self.frame = screen_frame;
             self.outside = false;
         }
@@ -56,10 +66,46 @@ impl Camera {
         self.outside
     }
 
-    /// With the camera outside, how far it is from the driver's head (metres); `None` with it inside, or the
-    /// camera not known (the plugin couldn't find it in the game).
-    pub fn distance(telemetry: &westplay_shared::Telemetry, outside: bool) -> Option<f64> {
-        if !outside || !telemetry.camera_known {
+    /// Updates inside/outside camera state for `truck`, combining `screen_frame` and `cab_frame` with the game's
+    /// camera position (`telemetry`): on mod trucks whose custom dashboard scripts carry no `cab_mark`, turning
+    /// the head far enough for the tablet to be culled no longer falsely flags the camera as outside while the
+    /// camera stays within [`IN_CAB_DISTANCE`] of the driver's head.
+    pub fn update(
+        &mut self,
+        truck: &str,
+        screen_frame: u64,
+        cab_frame: u64,
+        game_frame: u64,
+        telemetry: &westplay_shared::Telemetry,
+    ) -> bool {
+        let drawn = drawn_frame(screen_frame, cab_frame);
+        if self.truck != truck {
+            self.truck = truck.to_owned();
+            self.seen = false;
+            self.cab_marked = false;
+            self.frame = drawn;
+            self.cab_frame = cab_frame;
+            self.outside = false;
+        }
+        if cab_frame != self.cab_frame {
+            self.cab_frame = cab_frame;
+            self.cab_marked = true;
+        }
+        if drawn != self.frame {
+            self.frame = drawn;
+            self.seen = true;
+        }
+        let undrawn = game_frame.saturating_sub(drawn) > OUTSIDE_AFTER_FRAMES;
+        let near_head = !self.cab_marked && Self::head_distance(telemetry).is_some_and(|d| d <= IN_CAB_DISTANCE);
+        if !telemetry.paused {
+            self.outside = self.seen && telemetry.electric_enabled && undrawn && !near_head;
+        }
+        self.outside
+    }
+
+    /// Distance in metres from the game camera to the driver's head, if the camera position is known.
+    pub fn head_distance(telemetry: &westplay_shared::Telemetry) -> Option<f64> {
+        if !telemetry.camera_known {
             return None;
         }
         let truck = Pose::of(telemetry);
@@ -71,6 +117,12 @@ impl Camera {
         ];
         let seat = truck.to_world(head);
         Some(camera.iter().zip(seat).map(|(c, s)| (c - s).powi(2)).sum::<f64>().sqrt())
+    }
+
+    /// With the camera outside, how far it is from the driver's head (metres); `None` with it inside, or the
+    /// camera not known (the plugin couldn't find it in the game).
+    pub fn distance(telemetry: &westplay_shared::Telemetry, outside: bool) -> Option<f64> {
+        outside.then(|| Self::head_distance(telemetry)).flatten()
     }
 }
 
@@ -335,5 +387,45 @@ mod tests {
         assert!(camera.outside(S, 2, 500, true, false));
         // Another truck starts over: inside until its screen has been seen.
         assert!(!camera.outside("vehicle.daf.2021", 2, 900, true, false));
+    }
+
+    #[test]
+    fn unmarked_mod_truck_stays_inside_on_head_turn_and_muffles_outside() {
+        let mut camera = Camera::default();
+        let mut telemetry = westplay_shared::Telemetry {
+            electric_enabled: true,
+            paused: false,
+            camera_known: true,
+            cabin_y: 1.48,
+            cabin_z: -1.70,
+            head_x: 0.775,
+            head_y: 1.20,
+            head_z: -0.05,
+            // Interior camera right at the driver's head.
+            camera_x: 0.775,
+            camera_y: 2.68,
+            camera_z: -1.75,
+            ..Default::default()
+        };
+        // First drive a stock truck whose cab_mark advances cab_frame.
+        assert!(!camera.update(S, 10, 10, 10, &telemetry));
+        assert!(!camera.update(S, 11, 11, 11, &telemetry));
+
+        // Switch to a mod truck (e.g. Fuso Super Great) with no cab_mark: cab_frame stays at 11.
+        let fuso = "vehicle.fuso.supergreat5";
+        assert!(!camera.update(fuso, 20, 11, 20, &telemetry));
+        assert!(!camera.update(fuso, 21, 11, 21, &telemetry));
+
+        // Player turns head all the way left: tablet leaves viewport, screen_frame freezes at 21,
+        // but camera stays at driver's head (~0.0 m <= IN_CAB_DISTANCE) -> stays inside (no muffle).
+        assert!(!camera.update(fuso, 21, 11, 50, &telemetry));
+
+        // Player switches to exterior chase camera (8 m away) -> immediately muffled outside.
+        telemetry.camera_z = 6.25;
+        assert!(camera.update(fuso, 21, 11, 51, &telemetry));
+
+        // Player switches back inside still looking away from tablet -> unmuffled immediately.
+        telemetry.camera_z = -1.75;
+        assert!(!camera.update(fuso, 21, 11, 52, &telemetry));
     }
 }

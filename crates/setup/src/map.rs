@@ -79,6 +79,16 @@ pub fn folder(maps: &Path, profile: &Profile) -> PathBuf {
     maps.join(format!("{}-{:016x}", profile.map, fnv1a(mods.join("\n").as_bytes())))
 }
 
+/// The DLC archives in `game` that actually affect the map (reusing [`crate::dlc::read`]'s `map`
+/// classification). Paint-job, wheel, cabin-accessory, truck and trailer DLCs are left out so
+/// installing or removing them never triggers a map rebuild.
+pub fn map_dlcs(game: &Game) -> Vec<String> {
+    if game.dlcs.is_empty() {
+        return Vec::new();
+    }
+    crate::dlc::read(game).into_iter().filter(|dlc| dlc.map).map(|dlc| dlc.archive).collect()
+}
+
 /// What the map `profile` plays would be built from now.
 pub fn source(game: &Game, profile: &Profile, language: Option<&str>) -> serde_json::Value {
     let mods: Vec<_> = profile
@@ -91,7 +101,7 @@ pub fn source(game: &Game, profile: &Profile, language: Option<&str>) -> serde_j
     json!({
         "builder": BUILDER_VERSION,
         "game": game.version.map(|version| version.to_string()),
-        "dlcs": game.dlcs,
+        "dlcs": map_dlcs(game),
         "map": profile.map,
         "mods": mods,
         "language": language,
@@ -545,5 +555,63 @@ mod tests {
             assert!(needs_building(&dir, &source), "built by {builder}");
         }
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn non_map_dlcs_do_not_trigger_map_rebuilds() {
+        let root = std::env::temp_dir().join(format!("westplay-map-dlcs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let game_dir = root.join("game");
+        let map_dir = root.join("built");
+        std::fs::create_dir_all(&game_dir).unwrap();
+        std::fs::create_dir_all(&map_dir).unwrap();
+
+        let write_dlc = |archive: &str, map_feature: bool, cities: &[&str]| {
+            let feature = if map_feature { "\tfeatures[]: map\n" } else { "" };
+            let manifest = format!(
+                "SiiNunit\n{{\ndlc_package : _nameless.{archive} {{\n\tdisplay_name: \"DLC - {archive}\"\n{feature}}}\n}}\n"
+            );
+            let mut entries = vec![(format!("{archive}.manifest.sii"), manifest.into_bytes())];
+            for city in cities {
+                entries.push((format!("def/city/{city}.sui"), b"city_data : city.x {}\n".to_vec()));
+            }
+            std::fs::write(game_dir.join(format!("{archive}.scs")), crate::game_mod::zip(&entries)).unwrap();
+        };
+        write_dlc("dlc_east", true, &["warsaw", "krakow"]);
+        write_dlc("dlc_north", true, &["oslo", "bergen"]);
+        write_dlc("dlc_flags_tr", false, &[]);
+        write_dlc("dlc_rt_ford", false, &[]);
+        // Trailer pack with a single factory town is not a map expansion either.
+        write_dlc("dlc_krone", true, &["werlte"]);
+
+        let base_game = Game {
+            dir: game_dir.clone(),
+            dlcs: vec!["dlc_east".into(), "dlc_flags_tr".into(), "dlc_krone".into()],
+            ..game()
+        };
+        let profile = profile("europe", vec![]);
+        let base_source = source(&base_game, &profile, Some("en_us"));
+        assert_eq!(base_source["dlcs"], json!(["dlc_east"]));
+        std::fs::write(map_dir.join("map.json"), json!({ "source": base_source }).to_string()).unwrap();
+
+        // Adding/removing non-map DLCs (paint jobs, vehicle DLCs, trailer packs) does not trigger a rebuild.
+        let with_car_dlc = Game {
+            dir: game_dir.clone(),
+            dlcs: vec!["dlc_east".into(), "dlc_rt_ford".into()],
+            ..game()
+        };
+        assert!(!needs_building(&map_dir, &source(&with_car_dlc, &profile, Some("en_us"))));
+
+        // Adding a real map expansion DLC triggers a rebuild.
+        let with_north = Game {
+            dir: game_dir,
+            dlcs: vec!["dlc_east".into(), "dlc_north".into(), "dlc_rt_ford".into()],
+            ..game()
+        };
+        let north_source = source(&with_north, &profile, Some("en_us"));
+        assert_eq!(north_source["dlcs"], json!(["dlc_east", "dlc_north"]));
+        assert!(needs_building(&map_dir, &north_source));
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

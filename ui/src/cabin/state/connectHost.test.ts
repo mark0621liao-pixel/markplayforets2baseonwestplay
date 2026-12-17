@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HostMessage, PageMessage, Telemetry } from '../../shared/host'
 
 /** A stand-in for WebView2's `chrome.webview`: what the page posts, and a way to send it host messages. */
@@ -16,6 +16,15 @@ function fakeWebView() {
     },
   }
 }
+
+beforeEach(() => {
+  const items = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  })
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
