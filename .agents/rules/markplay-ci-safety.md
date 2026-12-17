@@ -97,3 +97,6 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
 - **2026-12-17｜`2.6.0-beta.1`（`crates/host/src/settings.rs`）**：
   - **原因**：在 `Settings` 結構新增欄位 `auto_exit_minutes` 後，漏掉同檔案測試 `round_trips_through_the_file_format` 的全欄位結構字面值初始化，觸發 `E0063: missing field`。
   - **新規則**：凡在 Rust `struct` 新增欄位，提交前必須以 `Get-ChildItem -Recurse | Select-String -Pattern '(^|[^A-Za-z0-9_])StructName\s*\{'` 掃描全倉庫（含同檔 `#[cfg(test)]`），逐一補齊所有未使用 `..Default::default()` 的結構字面值。
+- **2026-12-17｜`2.6.0-beta.2`（`crates/setup/src/trucks.rs`）**：
+  - **原因**：在 `atss_cars_are_found_among_the_games_cars` 測試中新增 `let with_f150 = fit(Kind::Ats, &files, ...)` 時，不慎放在 `std::fs::remove_dir_all(&root)` 刪除臨時目錄之後，導致讀取不到檔案而回傳 `Fit::NotInGame`。
+  - **新規則**：在既有單元測試追加使用臨時目錄（`GameFiles` / `root`）的呼叫前，必先確認所有 `remove_dir_all`／`remove_file` 清理語句的位置，確保新呼叫一律置於清理之前。

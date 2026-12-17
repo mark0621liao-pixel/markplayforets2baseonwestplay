@@ -9,24 +9,28 @@ update.
 - **美卡（ATS）原廠中控大螢幕直出支援（含福特小車倒車顯影保留）**：新增直接接管 **Volvo VNL (2025)**、**Volvo VNL (2018)**、**Volvo VNR Electric**（同步升級為 1024×512 高解析）、**Kenworth T680 (2022)**、**Freightliner Cascadia (2019 ICC5 / 2024 數位儀表)**、**Western Star 57X**，以及 Road Trip DLC **2023 Ford F-150** 與 **2024 Ford Bronco** 的原廠中控大螢幕，並完整保留 F-150 雙視角與 Bronco 倒車顯影畫面。
 - **歐卡（ETS2）Isuzu GIGA 原廠 2-DIN 中控螢幕支援**：直接接管 Isuzu GIGA（`isuzu.giga`）內裝 2-DIN 中控導航螢幕，並依真實 1.53:1 螢幕比例精準裁切排版，免再外掛平板即可直接顯示 MarkPlay。
 - **平板支架破圖與位置修正**：於 DIN 中控支架與 `set_lglass` 前擋吸盤支架後方加入墊塊，徹底消除螢幕中央的銀色小三角破圖；右駕／左駕 DIN 懸浮支架往駕駛側與上方微調（改善 Fuso／GIGA 觀看角度）；`set_lglass` 前擋吸盤改為向上抬升並往座艙內側收進，解決平板下緣插進儀表台與碰觸 A 柱的問題。
+- **Apple Music 播放穩定性與防重載修正**：將佇列建立與起播拆開處理並加入曲目清單備援重試與進度條推進保底，修正停在音樂頁時每 180 秒閒置強制重載循環，並於日誌補齊起播錯誤代碼以便排查。
 
 ### [zh-CN] 简体中文
 - **Beta 测试版（原厂屏幕与支架修复）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户。
 - **美卡（ATS）原厂中控大屏直出支持（含福特小车倒车影像保留）**：新增直接接管 **Volvo VNL (2025)**、**Volvo VNL (2018)**、**Volvo VNR Electric**（同步升级为 1024×512 高解析）、**Kenworth T680 (2022)**、**Freightliner Cascadia (2019 ICC5 / 2024 数字仪表)**、**Western Star 57X**，以及 Road Trip DLC **2023 Ford F-150** 与 **2024 Ford Bronco** 的原厂中控大屏，并完整保留 F-150 双视角与 Bronco 倒车影像画面。
 - **欧卡（ETS2）Isuzu GIGA 原厂 2-DIN 中控屏幕支持**：直接接管 Isuzu GIGA（`isuzu.giga`）内饰 2-DIN 中控导航屏幕，并按真实 1.53:1 屏幕比例精准裁切排版，免再外挂平板即可直接显示 MarkPlay。
 - **平板支架破图与位置修复**：在 DIN 中控支架与 `set_lglass` 前挡吸盘支架后方加入垫块，彻底消除屏幕中央的银色小三角破图；右舵／左舵 DIN 悬浮支架往驾驶侧与上方微调（改善 Fuso／GIGA 观看角度）；`set_lglass` 前挡吸盘改为向上抬升并往座舱内侧收进，解决平板下缘插进仪表台与碰触 A 柱的问题。
+- **Apple Music 播放稳定性与防重载修复**：将队列建立与起播拆开处理并加入曲目清单备用重试与进度条推进保底，修复停在音乐页时每 180 秒闲置强制重载循环，并在日志补齐起播错误代码以便排查。
 
 ### [ja] 日本語
 - **Beta 先行版（純正画面対応＆マウント修正）**：本リリースは Beta 先行版です。「Beta 版アップデートを受け取る」をオンにしているユーザーのみに配信されます。
 - **ATS 純正センターディスプレイ対応（Ford 小型車のバックカメラ保護付き）**：**Volvo VNL (2025)**、**Volvo VNL (2018)**、**Volvo VNR Electric**（1024×512 高解像度化）、**Kenworth T680 (2022)**、**Freightliner Cascadia (2019 ICC5 / 2024 デジタル)**、**Western Star 57X**、さらに Road Trip DLC の **2023 Ford F-150**・**2024 Ford Bronco** の純正画面にネイティブ対応。F-150（2 視点）と Bronco のバックカメラ表示もそのまま維持されます。
 - **ETS2 Isuzu GIGA 純正 2-DIN ナビ画面対応**：Isuzu GIGA（`isuzu.giga`）の純正 2-DIN ナビ画面を実寸 1.53:1 比率でそのまま MarkPlay 化できるようになりました。
 - **タブレットマウント貫通・位置修正**：DIN／`set_lglass` マウント背面にジョイントブロックを追加し画面中央の三角クリップを完全解消。RHD／LHD の DIN マウントを運転席寄り・上方へ調整し、`set_lglass` 吸盤マウントも上方・車内側へオフセットしてダッシュボードや A ピラーへのめり込みを解消しました。
+- **Apple Music 再生安定化＆再読み込みループ修正**：キュー作成と再生開始を分離しトラック一覧フォールバックと進行バー補正を追加。音楽ページ表示中に 180 秒ごとのアイドル終了→即再起動を繰り返す不具合を修正し、再生エラー診断ログも強化しました。
 
 ### [en] English
 - **Beta Preview (Factory Screens & Mount Fixes)**: This is a Beta pre-release delivered only to users who opted in to "Receive Beta updates".
 - **ATS Factory Infotainment Screens (with Ford Parking Camera Support)**: Added native screen takeover for **Volvo VNL (2025)**, **Volvo VNL (2018)**, **Volvo VNR Electric** (upgraded to 1024×512), **Kenworth T680 (2022)**, **Freightliner Cascadia (2019 ICC5 / 2024 digital dash)**, **Western Star 57X**, and the Road Trip DLC **2023 Ford F-150** & **2024 Ford Bronco** (preserving both F-150 camera views and Bronco's parking camera above MarkPlay).
 - **ETS2 Isuzu GIGA Factory 2-DIN Screen**: Added direct screen takeover for the Isuzu GIGA (`isuzu.giga`) built-in 2-DIN navigation display, cropped precisely to its 1.53:1 glass aspect ratio.
 - **Tablet Mount Clipping & Placement Fixes**: Added rear joint bosses behind the DIN and `set_lglass` mounts to eliminate the metallic triangle poking through the glass center; shifted the DIN floating mount upward and toward the driver (better RHD placement in Fuso/GIGA); lifted and shifted the `set_lglass` suction mount inward so the tablet clears the dashboard top and A-pillar cleanly.
+- **Apple Music Playback Reliability & Idle-Reload Fix**: Separated queue setup from playback start with explicit song-list fallback and playback-progress fallback, stopped the 180 s idle-close reload loop while browsing the Music app, and added safe playback error codes to `app.log`.
 
 ## 2.6.0-beta.1 (2026-12-17)
 ### [zh-TW] 繁體中文

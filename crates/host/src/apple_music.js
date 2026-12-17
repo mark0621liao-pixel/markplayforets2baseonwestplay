@@ -898,11 +898,22 @@
   // (MusicKit's states 1 loading, 2 playing, 6 seeking, 8 waiting, 9 stalled); not stopped, paused or ended.
   const PLAYING = new Set([1, 2, 6, 8, 9])
   const isPlaying = (music) => PLAYING.has(music.playbackState)
-  // Its sound coming: an audio element playing, its time moving (MusicKit's own time is in rounded seconds).
-  const audible = () =>
+  // Its sound coming: an audio element playing and advancing, or MusicKit itself reporting playback time moving
+  // (in case MusicKit creates a detached or shadow-DOM media element not visible to document.querySelectorAll).
+  const audible = (music = instance()) =>
     [...document.querySelectorAll('audio, video')].some(
       (element) => !element.paused && element.currentTime > 0.05 && element.readyState >= 3,
-    )
+    ) ||
+    (music?.playbackState === 2 && Number(music?.currentPlaybackTime) > 0.1)
+  // Safe error code summary for the host log (error kind/code only, never account or song details).
+  const errorTag = (error) => {
+    const clean = (value) =>
+      String(value ?? '')
+        .replace(/[^A-Za-z0-9_]/g, '')
+        .slice(0, 32)
+    const parts = [clean(error?.name), clean(error?.errorCode ?? error?.code)].filter(Boolean)
+    return parts.length ? parts.join(':') : 'Error'
+  }
   // How far into the song, to the tenth: MusicKit says whole seconds (rounded), and a full song's audio element
   // keeps no time of its own song. So a clock of this page's: a song starts at 0 as its sound comes, runs on
   // while it plays, and is set to MusicKit's time only when the two part by more than a second (a seek).
@@ -914,7 +925,7 @@
     let position = clock.position + (clock.running ? (now - clock.at) / 1000 : 0)
     if (clock.item !== item) position = rough >= 1 ? rough - 0.5 : 0
     else if (Math.abs(position - rough) > 1.2) position = rough
-    Object.assign(clock, { item, position, at: now, running: music.playbackState === 2 && audible() })
+    Object.assign(clock, { item, position, at: now, running: music.playbackState === 2 && audible(music) })
     return Math.max(0, position)
   }
   // Loading: playing as asked, the song's sound not come yet (the song loading, its stream waited for). The
@@ -923,7 +934,7 @@
   let sounded = null
   const isLoading = (music) => {
     const item = music.nowPlayingItem?.id ?? null
-    if (music.playbackState === 2 && audible()) sounded = item
+    if (music.playbackState === 2 && audible(music)) sounded = item
     return isPlaying(music) && item !== sounded
   }
   // While it loads, looked at often: said again the moment its sound comes (MusicKit says nothing then).
@@ -969,7 +980,7 @@
     const check = () => {
       // Sounding: playing, its time moving, and (a skip) another song than before.
       const moved = before === null || (music.nowPlayingItem?.id ?? null) !== before
-      if (moved && music.playbackState === 2 && audible()) {
+      if (moved && music.playbackState === 2 && audible(music)) {
         clearInterval(looking)
         clearTimeout(giveUp)
         done(Math.round(performance.now() - started))
@@ -982,40 +993,110 @@
       done(null)
     }, 20000)
     check()
+    return (tag) => {
+      clearInterval(looking)
+      clearTimeout(giveUp)
+      if (tag) step(tag)
+      done(null)
+    }
   }
 
   const playNow = async ({ id, songs, index, shuffle }) => {
     const music = await ready
     const started = performance.now()
-    if (id || songs) startSteps()
-    if (!id && !songs) {
-      await music.play()
+    if (id || songs?.length) startSteps()
+    if (!id && !songs?.length) {
+      try {
+        await music.play()
+      } catch (error) {
+        post({
+          timing: {
+            action: 'play',
+            queued: Math.round(performance.now() - started),
+            sounding: null,
+            full: !music.previewOnly && music.isAuthorized,
+            steps: `resume!${errorTag(error)}`,
+          },
+        })
+      }
       return
     }
     sounded = null
-    let queue
-    if (songs?.length) {
-      queue = { songs: songs.map((song) => split(song)[1]) }
-    } else {
+    const songKeys = songs?.length ? songs.map((song) => split(song)[1]).filter(Boolean) : null
+    let queue = null
+    if (id) {
       const [type, key] = split(id)
       if (type === 'artists' || type === 'library-artists') {
-        const page = await artist({ id })
-        queue = { songs: page.top.map((song) => split(song.id)[1]) }
+        if (songKeys?.length) queue = { songs: songKeys }
+        else {
+          const page = await artist({ id })
+          queue = { songs: page.top.map((song) => split(song.id)[1]) }
+        }
       } else if (QUEUES[type]) {
         queue = QUEUES[type](key)
-      } else throw new Error('nothing to play')
+      }
     }
+    if (!queue && songKeys?.length) queue = { songs: songKeys }
+    if (!queue) throw new Error('nothing to play')
     // The song asked for first, then (shuffling) the rest shuffled: queued in order from that song, then
     // shuffled, which keeps the song playing first. (Shuffle on as it's queued, MusicKit counts the start in
     // the shuffled order, and a start of 0 keeps the list's first song first.)
     const shuffled = typeof shuffle === 'boolean' ? shuffle : music.shuffleMode === 1
     music.shuffleMode = 0
     const start = typeof index === 'number' && index > 0 ? index : 0
-    await music.setQueue({ ...queue, startWith: start, startPlaying: true })
-    timePlay(music, started, Math.round(performance.now() - started))
+    // Build the queue separately from `play()` so a playback/DRM rejection never hides behind a setQueue error,
+    // and fall back to the explicit song list if a playlist/album container queue fails in MusicKit.
+    try {
+      await music.setQueue({ ...queue, startWith: start })
+    } catch (firstError) {
+      step(`queue!${errorTag(firstError)}`)
+      let fallback = songKeys?.length && !queue.songs ? songKeys : null
+      if (!fallback && id && !queue.songs) {
+        const [type] = split(id)
+        if (['albums', 'library-albums', 'playlists', 'library-playlists'].includes(type)) {
+          const page = await collection({ id }).catch(() => null)
+          const keys = page?.tracks?.map((song) => split(song.id)[1]).filter(Boolean)
+          if (keys?.length) fallback = keys
+        }
+      }
+      if (!fallback?.length) {
+        post({
+          timing: {
+            action: 'play',
+            queued: Math.round(performance.now() - started),
+            sounding: null,
+            full: !music.previewOnly && music.isAuthorized,
+            steps: stopSteps(),
+          },
+        })
+        throw firstError
+      }
+      step('queue:fallback')
+      try {
+        await music.setQueue({ songs: fallback, startWith: start })
+      } catch (secondError) {
+        step(`fallback!${errorTag(secondError)}`)
+        post({
+          timing: {
+            action: 'play',
+            queued: Math.round(performance.now() - started),
+            sounding: null,
+            full: !music.previewOnly && music.isAuthorized,
+            steps: stopSteps(),
+          },
+        })
+        throw secondError
+      }
+    }
     if (start > 0 && music.nowPlayingItemIndex !== start) await music.changeToMediaAtIndex(start).catch(() => {})
     if (shuffled) music.shuffleMode = 1
-    await music.play().catch(() => {})
+    const failTiming = timePlay(music, started, Math.round(performance.now() - started))
+    try {
+      await music.play()
+    } catch (error) {
+      failTiming(`play!${errorTag(error)}`)
+      throw error
+    }
     if (id) {
       const [type] = split(id)
       context.id = id

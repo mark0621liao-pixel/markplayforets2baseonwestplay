@@ -379,11 +379,13 @@ export function playFrom(
   const shuffled = shuffle ?? was?.shuffle ?? false
   const start = index ?? (shuffled ? Math.floor(Math.random() * tracks.length) : 0)
   if (isInHost()) {
-    // A list of the Library's songs, or a search's, plays as that list; an album or playlist as itself.
+    // A list of the Library's songs, or a search's, plays as that list; an album or playlist plays by its id
+    // with the resolved tracks attached as fallback in case MusicKit rejects the container queue.
     const list = !context || context.kind === 'artist'
+    const songIds = tracks.map((track) => track.id)
     appleMusic({
       action: 'play',
-      ...(list ? { songs: tracks.map((track) => track.id) } : { id: context.id }),
+      ...(list ? { songs: songIds } : { id: context.id, songs: songIds }),
       // The song to start with, chosen here (a random one, shuffling): Apple Music starts with it.
       index: start,
       shuffle: shuffled,
@@ -741,7 +743,12 @@ export function useNow(running: boolean): number {
  * in. */
 export function useWebPlayer(): void {
   useEffect(() => {
-    if (isInHost()) appleMusic({ action: 'start' })
+    if (!isInHost()) return
+    appleMusic({ action: 'start' })
+    // Keep the hidden player awake while the Music app stays open on screen so the host's 180 s idle-close
+    // doesn't tear it down and immediately reload it while the user is browsing.
+    const keepAlive = setInterval(() => appleMusic({ action: 'start' }), 60_000)
+    return () => clearInterval(keepAlive)
   }, [])
 }
 

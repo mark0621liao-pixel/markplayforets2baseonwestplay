@@ -415,12 +415,12 @@ mod tests {
         let fits = fit(Kind::Ats, &files, &["generic", "tablet"], &[], &[]);
         // The tablet not patched: the Mustang in the game, not yet WestPlay's.
         let without = fit(Kind::Ats, &files, &["generic"], &[], &[]);
+        let with_f150 = fit(Kind::Ats, &files, &["ford-f150-2023", "tablet"], &[], &[]);
         let _ = std::fs::remove_dir_all(&root);
         let of = |id: &str| fits.iter().find(|(truck, _)| truck.id == id).unwrap().1;
         // Without its layout patched, the F-150 is NotYet; once patched, Ready.
         assert_eq!(of("ford-f150-2023"), Fit::NotYet);
         assert_eq!(of("ford-mustang-1967"), Fit::Ready);
-        let with_f150 = fit(Kind::Ats, &files, &["ford-f150-2023", "tablet"], &[], &[]);
         assert_eq!(with_f150.iter().find(|(truck, _)| truck.id == "ford-f150-2023").unwrap().1, Fit::Ready);
         // Not in this game's cars.
         assert_eq!(of("ford-bronco-2024"), Fit::NotInGame);
