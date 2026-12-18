@@ -24,6 +24,8 @@ export const SCREEN_LAYOUT_IDS = [
   'cascadia-digital',
   'ford-f150-2023',
   'ford-bronco-2024',
+  'dodge-challenger-2023',
+  'ram-1500-2025',
 ] as const
 
 export type ScreenLayoutId = (typeof SCREEN_LAYOUT_IDS)[number]
@@ -63,6 +65,8 @@ const PAGE_HEIGHTS: Partial<Record<ScreenLayoutId, number>> = {
   'cascadia-digital': 582,
   'ford-f150-2023': 812,
   'ford-bronco-2024': 794,
+  'dodge-challenger-2023': 763,
+  'ram-1500-2025': 1886,
 }
 
 /** Frame pixels (SCREEN_WIDTH x SCREEN_HEIGHT, as a screen's script and the truck's strip are measured) as the
@@ -250,6 +254,8 @@ const PROFILES: readonly ProfileEntry[] = [
   },
   { layout: 'ford-f150-2023', profile: { name: 'Ford F-150 (2023)', oemStrip: null, scale: 0.9 } },
   { layout: 'ford-bronco-2024', profile: { name: 'Ford Bronco (2024)', oemStrip: null, scale: 0.9 } },
+  { layout: 'dodge-challenger-2023', profile: { name: 'Dodge Challenger SRT (2023)', oemStrip: null, scale: 1 } },
+  { layout: 'ram-1500-2025', profile: { name: 'Ram 1500 (2025)', oemStrip: null, scale: 0.95 } },
 ]
 
 /** The sidebar's buttons on every screen: the tablet's twice their first size (owner 2026-11-11: smaller than a finger

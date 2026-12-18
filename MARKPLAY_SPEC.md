@@ -263,3 +263,13 @@
   - **新增 `TYPING_HELD`（VK 與 DIK 雙追蹤表）**：凡是在打字期間被攔截按下（`KEYDOWN`）的按鍵，即使下一毫秒 `typing()` 關閉（按 `Enter`／`Esc` 或停止打字），仍必須持續吞掉該鍵直到真正放開（`KEYUP`），徹底消除 `Esc` 彈出暫停選單與殘鍵漏出。
   - **強化狀態同步與防溜坡誤解鎖**：在 `keyboard.rs`／`input.rs` 檢查打字狀態時直接併讀 `bridge.typing.selection`（或加速更新週期）縮短首字延遲；拉高或加上短暫防抖（如 `2.5 km/h` 持續 0.3s）並在解除打字時於螢幕明確提示；補檢內嵌瀏覽器（Safari／Twitch／YouTube）輸入框焦點通報。
   - **補齊 `WM_IME_*`、`GetKeyboardState` 攔截與 DirectInput `data.is_null()` 檢查**：避免中文輸入法與不同鍵盤讀取路徑漏鍵，並與 8.2 同步拆分 `GetDeviceState`／`GetDeviceData` 的攔截狀態。
+
+---
+
+## 9. 日後更新排程
+
+### 9.1 自動偵測並加入新遊戲／DLC／Mod 車輛（Auto-Discovery）
+- **目標**：日後遊戲推出新 DLC（例如新 Road Trip 小車包、新卡車／巴士）或玩家安裝新車款 Mod 時，不需每次手動補寫固定車型清單，即可自動納入 MarkPlay 車機與平板掛點支援。
+- **規劃方向**：
+  - **自動掃描 `def/vehicle/{truck,bus,car}/*`**：透過 `westplay-mapdata` 於設定／建置 Mod 階段掃描玩家已安裝的 `.scs` 與 Mod 檔，自動辨識新車款 ID、讀取 `interior/*.sii`／`computers.sui` 的 `gps_path` 與 `gps_drawable_size`。
+  - **自動量測螢幕尺寸與動態版面註冊**：從對應 `.pmd`／`.pmg` 擷取 `gps.tobj` 螢幕面積（長寬比、UV 裁切範圍）並自動套用自適應 `page_height`／縮放；若該車型無原廠螢幕，則自動依其 `accessory` 掛點（`toyhang`／`set_lglass`／`set_dashbrd`）掛載 WestPlay 平板與預設車內音響配置。

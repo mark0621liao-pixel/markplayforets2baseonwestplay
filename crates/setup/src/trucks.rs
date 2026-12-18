@@ -226,6 +226,33 @@ pub const ATS_TRUCKS: &[Truck] = &[
         source: Source::Car("ford.mustang_67"),
         layout: Some("tablet"),
     },
+    // The Road Trip Dodge / Ram DLC's cars (`dlc_rt_dodge.scs`): the Challenger's and Ram 1500's own screens are
+    // WestPlay's directly (preserving their parking cameras); the Charger (1970) and Viper GTS (2002) use the
+    // tablet, on their hanging items or the windscreen's suction mount (`set_lglass`).
+    Truck {
+        id: "dodge-challenger-2023",
+        name: "Dodge Challenger SRT (2023)",
+        source: Source::Car("dodge.challengr_23"),
+        layout: Some("dodge-challenger-2023"),
+    },
+    Truck {
+        id: "ram-1500-2025",
+        name: "Ram 1500 (2025)",
+        source: Source::Car("ram.1500_25"),
+        layout: Some("ram-1500-2025"),
+    },
+    Truck {
+        id: "dodge-charger-1970",
+        name: "Dodge Charger (1970) - with the WestPlay tablet",
+        source: Source::Car("dodge.charger_70"),
+        layout: Some("tablet"),
+    },
+    Truck {
+        id: "dodge-viper-gts-2002",
+        name: "Dodge Viper GTS (2002) - with the WestPlay tablet",
+        source: Source::Car("dodge.vipergts_02"),
+        layout: Some("tablet"),
+    },
     Truck {
         id: "any-truck-tablet",
         name: "Any truck – with the WestPlay tablet",

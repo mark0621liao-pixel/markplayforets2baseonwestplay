@@ -99,6 +99,8 @@ pub fn page_height(index: usize) -> u32 {
         Some("cascadia-digital") => 582,
         Some("ford-f150-2023") => 812,
         Some("ford-bronco-2024") => 794,
+        Some("dodge-challenger-2023") => 763,
+        Some("ram-1500-2025") => 1886,
         _ => SCREEN_HEIGHT,
     }
 }
@@ -1360,6 +1362,8 @@ mod tests {
         assert_eq!(page_height(index("cascadia-digital")), 582);
         assert_eq!(page_height(index("ford-f150-2023")), 812);
         assert_eq!(page_height(index("ford-bronco-2024")), 794);
+        assert_eq!(page_height(index("dodge-challenger-2023")), 763);
+        assert_eq!(page_height(index("ram-1500-2025")), 1886);
     }
 
     #[test]

@@ -56,3 +56,7 @@ cascadia-digital  ui/dashboard/freightliner_cascadia_icc5_gps.sii ui/dashboard/f
 # 1024 x 512 native with parking camera groups preserved above MarkPlay.
 ford-f150-2023    ui/dashboard/ford_f150_gps_23.sii
 ford-bronco-2024  ui/dashboard/ford_bronco_gps_24.sii
+# Dodge / Ram Road Trip DLC: 2023 Dodge Challenger SRT (19.71 x 11.75 cm, 1.677:1) and 2025 Ram 1500
+# (17.21 x 25.36 cm portrait, 0.679:1), both with parking camera groups preserved above MarkPlay.
+dodge-challenger-2023 ui/dashboard/dodge_challengr_gps_23.sii
+ram-1500-2025         ui/dashboard/ram_1500_25_gps.sii

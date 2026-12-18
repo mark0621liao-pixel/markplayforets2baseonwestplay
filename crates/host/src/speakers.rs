@@ -395,7 +395,17 @@ pub fn ats_car_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
 /// Whether the SDK vehicle `id` (with or without `vehicle.`) is an ATS Road Trip car or pickup.
 pub fn is_ats_car(id: &str) -> bool {
     let id = id.strip_prefix("vehicle.").unwrap_or(id);
-    matches!(id, "ford.f150_23" | "ford.bronco_24" | "ford.victoria_06" | "ford.mustang_67") || id.starts_with("car.")
+    matches!(
+        id,
+        "ford.f150_23"
+            | "ford.bronco_24"
+            | "ford.victoria_06"
+            | "ford.mustang_67"
+            | "dodge.challengr_23"
+            | "dodge.charger_70"
+            | "dodge.vipergts_02"
+            | "ram.1500_25"
+    ) || id.starts_with("car.")
 }
 
 /// Whether the SDK vehicle `id` (with or without `vehicle.`) belongs to an American long-nose truck brand.
