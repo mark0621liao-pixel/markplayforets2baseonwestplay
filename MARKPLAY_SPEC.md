@@ -273,3 +273,7 @@
 - **規劃方向**：
   - **自動掃描 `def/vehicle/{truck,bus,car}/*`**：透過 `westplay-mapdata` 於設定／建置 Mod 階段掃描玩家已安裝的 `.scs` 與 Mod 檔，自動辨識新車款 ID、讀取 `interior/*.sii`／`computers.sui` 的 `gps_path` 與 `gps_drawable_size`。
   - **自動量測螢幕尺寸與動態版面註冊**：從對應 `.pmd`／`.pmg` 擷取 `gps.tobj` 螢幕面積（長寬比、UV 裁切範圍）並自動套用自適應 `page_height`／縮放；若該車型無原廠螢幕，則自動依其 `accessory` 掛點（`toyhang`／`set_lglass`／`set_dashbrd`）掛載 WestPlay 平板與預設車內音響配置。
+
+### 9.2 地圖放大時比例尺上限調大
+- **目標**：讓導航／地圖畫面在手動或自動放大時，最大縮放比例尺可以再放得更大，方便在市區路口、交流道或調車時看清細節。
+- **規劃方向**：檢視並調高地圖相機縮放上限（`ui/src/cabin/maps/camera.ts` 與 MapLibre 圖層 `maxZoom` 設定），確保道路細節與車輛／隊友圖示在高倍率下仍保持清晰。
