@@ -281,3 +281,9 @@
 ### 9.3 日本地圖（Project Japan）海陸多邊形／圖磚破圖修正
 - **現象**：行駛日本地圖（如沿海或高架／交流道周邊）時，地圖畫面偶爾出現方塊狀藍色水域蓋過陸地或道路切邊錯位的破圖現象。
 - **規劃方向**：排查 `crates/mapdata/src/sea.rs`、`terrain.rs` 與向量圖磚（`tiles.rs`）在大型獨立地圖 Mod（如 Project Japan 非標準投影／邊界、海岸線或海面遮罩格網）下的判定與多邊形裁切，修正海陸邊界與圖層疊序。
+
+### 9.4 Apple Music 試聽無聲與電台網頁備援排查
+- **現象**：無完整訂閱進行試聽（90 秒預覽）時沒有聲音；部分類型電台在網頁備援模式下仍無法正常播放。
+- **規劃方向**：
+  - 修正 `crates/host/src/cab_sound.js` 對跨網域且未帶 CORS 的 `<audio>` 呼叫 `createMediaElementSource()` 導致 WebView2 強制靜音的問題（偵測跨網域試聽流時改為維持原音輸出）。
+  - 依實機日誌排查 `crates/host/src/apple_music.js` 的 `playStationViaWeb`（包含 Shadow DOM 播放鈕選取與 Apple 網頁端權限／串流狀態）。
