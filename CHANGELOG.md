@@ -3,6 +3,31 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.6.0-beta.6 (2026-12-18)
+### [zh-TW] 繁體中文
+- **Beta 測試版（ATS Dodge / Ram Road Trip DLC 車款支援）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
+- **新增 Dodge / Ram Road Trip DLC 四款車型**：
+  - **Dodge Challenger SRT (2023)** 與 **Ram 1500 (2025)**（直立式螢幕）：支援原廠中控螢幕顯示 MarkPlay（含倒車影像自動讓位）。
+  - **Dodge Charger (1970)** 與 **Dodge Viper GTS (2002)**：支援透過車內平板掛點使用 MarkPlay。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（ATS Dodge / Ram Road Trip DLC 车型支持）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户。
+- **新增 Dodge / Ram Road Trip DLC 四款车型**：
+  - **Dodge Challenger SRT (2023)** 与 **Ram 1500 (2025)**（竖屏）：支持原厂中控屏幕显示 MarkPlay（含倒车影像自动让位）。
+  - **Dodge Charger (1970)** 与 **Dodge Viper GTS (2002)**：支持通过车内平板支架使用 MarkPlay。
+
+### [ja] 日本語
+- **Beta 先行版（ATS Dodge / Ram Road Trip DLC 車種対応）**：本リリースは Beta 先行版です。「Beta 版アップデートを受け取る」をオンにしているユーザーのみに配信されます。
+- **Dodge / Ram Road Trip DLC の 4 車種を追加**：
+  - **Dodge Challenger SRT (2023)**・**Ram 1500 (2025)**（縦型ディスプレイ）：純正センターディスプレイでの MarkPlay 表示に対応（バックカメラ自動切り替え維持）。
+  - **Dodge Charger (1970)**・**Dodge Viper GTS (2002)**：車内タブレットマウントでの MarkPlay 利用に対応。
+
+### [en] English
+- **Beta Preview (ATS Dodge / Ram Road Trip DLC Support)**: This is a Beta pre-release delivered only to users who opted in to "Receive Beta updates".
+- **Added 4 Dodge / Ram Road Trip DLC Vehicles**:
+  - **Dodge Challenger SRT (2023)** & **Ram 1500 (2025)** (portrait display): Native in-cabin infotainment screen support with parking camera preservation.
+  - **Dodge Charger (1970)** & **Dodge Viper GTS (2002)**: Supported via the in-cabin WestPlay tablet mount.
+
 ## 2.6.0-beta.5 (2026-12-18)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（Apple Music Select 精選／類型電台相容修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。

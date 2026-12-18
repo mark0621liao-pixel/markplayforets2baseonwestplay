@@ -2,7 +2,7 @@
 name = "westplay-app"
 description = "WestPlay companion app: runs the in-cabin UI host and the desktop window"
 # Versioned independently from workspace crates so UI-only releases reuse cached Rust crates without recompiling them.
-version = "2.6.0-beta.5"
+version = "2.6.0-beta.6"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
