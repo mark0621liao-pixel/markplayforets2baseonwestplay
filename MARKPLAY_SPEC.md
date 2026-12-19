@@ -287,3 +287,8 @@
 - **規劃方向**：
   - 修正 `crates/host/src/cab_sound.js` 對跨網域且未帶 CORS 的 `<audio>` 呼叫 `createMediaElementSource()` 導致 WebView2 強制靜音的問題（偵測跨網域試聽流時改為維持原音輸出）。
   - 依實機日誌排查 `crates/host/src/apple_music.js` 的 `playStationViaWeb`（包含 Shadow DOM 播放鈕選取與 Apple 網頁端權限／串流狀態）。
+
+### 9.5 活動限定獨立地圖（如 Winterland）支援
+- **現象**：進入 World of Trucks 聖誕活動等獨立活動地圖（如 `Snowy Peaks, Winterland`）時，車機地圖僅顯示遙測導航路線與本車箭頭，底圖完全空白（藍色海域）。
+- **規劃方向**：
+  - 偵測並一併建置活動 DLC 的獨立地圖檔（如 `map/winterland.mbd`），並在玩家座標超出主地圖或進入活動地圖時動態切換對應地圖圖磚與投影設定。
